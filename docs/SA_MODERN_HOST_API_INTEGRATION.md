@@ -41,6 +41,7 @@ The first host implementation should advertise only capabilities whose operation
 
 - `LIFECYCLE`: runtime state, callback registration and world pause contract.
 - `FRAME_CALLBACKS`: frame information and frame callbacks.
+- `LOCAL_PLAYER` (read-only): generation-checked local-player handle and world-state snapshot. No ped creation or mutation is enabled yet.
 
 Do not advertise local player, remote entity, streaming or remote input capabilities until each operation has a real implementation and tests. In particular, never report success from a placeholder that does not mutate the game.
 
