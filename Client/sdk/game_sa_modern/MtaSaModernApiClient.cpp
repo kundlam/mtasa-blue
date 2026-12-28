@@ -21,35 +21,65 @@ namespace
         return (api.capabilities & capabilities) == capabilities;
     }
 
+    bool HasApiField(const MtaSaModernApi& api, size_t offset, size_t fieldSize)
+    {
+        return api.struct_size >= offset + fieldSize;
+    }
+
+#define MTA_SAMODERN_HAS_FIELD(api, field) \
+    HasApiField(api, offsetof(MtaSaModernApi, field), sizeof((api).field))
+
     MtaSaModernApiError CheckClaimedCapabilityEntries(const MtaSaModernApi& api)
     {
-        if (HasCapability(api, MTA_SAMODERN_CAP_LIFECYCLE) && (!api.get_runtime_state || !api.set_callbacks || !api.set_world_paused))
+        if (HasCapability(api, MTA_SAMODERN_CAP_LIFECYCLE) &&
+            (!MTA_SAMODERN_HAS_FIELD(api, get_runtime_state) || !api.get_runtime_state ||
+             !MTA_SAMODERN_HAS_FIELD(api, set_callbacks) || !api.set_callbacks ||
+             !MTA_SAMODERN_HAS_FIELD(api, set_world_paused) || !api.set_world_paused))
             return MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING;
 
-        if (HasCapability(api, MTA_SAMODERN_CAP_FRAME_CALLBACKS) && (!api.set_callbacks || !api.get_frame_info))
+        if (HasCapability(api, MTA_SAMODERN_CAP_FRAME_CALLBACKS) &&
+            (!MTA_SAMODERN_HAS_FIELD(api, set_callbacks) || !api.set_callbacks ||
+             !MTA_SAMODERN_HAS_FIELD(api, get_frame_info) || !api.get_frame_info))
             return MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING;
 
-        if (HasCapability(api, MTA_SAMODERN_CAP_LOCAL_PLAYER) && (!api.get_local_player || !api.get_entity_state))
+        if (HasCapability(api, MTA_SAMODERN_CAP_LOCAL_PLAYER) &&
+            (!MTA_SAMODERN_HAS_FIELD(api, get_local_player) || !api.get_local_player ||
+             !MTA_SAMODERN_HAS_FIELD(api, get_entity_state) || !api.get_entity_state))
             return MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING;
 
         if (HasCapability(api, MTA_SAMODERN_CAP_LOCAL_PLAYER_MUTATION) &&
-            (!api.get_local_player || !api.get_entity_state || !api.set_entity_transform || !api.set_entity_velocity ||
-             !api.set_entity_health || !api.set_entity_visible || !api.set_entity_uses_collision))
+            (!MTA_SAMODERN_HAS_FIELD(api, get_local_player) || !api.get_local_player ||
+             !MTA_SAMODERN_HAS_FIELD(api, get_entity_state) || !api.get_entity_state ||
+             !MTA_SAMODERN_HAS_FIELD(api, set_entity_transform) || !api.set_entity_transform ||
+             !MTA_SAMODERN_HAS_FIELD(api, set_entity_velocity) || !api.set_entity_velocity ||
+             !MTA_SAMODERN_HAS_FIELD(api, set_entity_health) || !api.set_entity_health ||
+             !MTA_SAMODERN_HAS_FIELD(api, set_entity_visible) || !api.set_entity_visible ||
+             !MTA_SAMODERN_HAS_FIELD(api, set_entity_uses_collision) || !api.set_entity_uses_collision))
             return MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING;
 
         if (HasCapability(api, MTA_SAMODERN_CAP_REMOTE_ENTITIES) &&
-            (!api.create_entity || !api.destroy_entity || !api.get_entity_state || !api.set_entity_transform || !api.set_entity_velocity ||
-             !api.set_entity_health || !api.set_entity_visible || !api.set_entity_uses_collision))
+            (!MTA_SAMODERN_HAS_FIELD(api, create_entity) || !api.create_entity ||
+             !MTA_SAMODERN_HAS_FIELD(api, destroy_entity) || !api.destroy_entity ||
+             !MTA_SAMODERN_HAS_FIELD(api, get_entity_state) || !api.get_entity_state ||
+             !MTA_SAMODERN_HAS_FIELD(api, set_entity_transform) || !api.set_entity_transform ||
+             !MTA_SAMODERN_HAS_FIELD(api, set_entity_velocity) || !api.set_entity_velocity ||
+             !MTA_SAMODERN_HAS_FIELD(api, set_entity_health) || !api.set_entity_health ||
+             !MTA_SAMODERN_HAS_FIELD(api, set_entity_visible) || !api.set_entity_visible))
             return MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING;
 
-        if (HasCapability(api, MTA_SAMODERN_CAP_STREAMING) && (!api.request_model || !api.is_model_loaded))
+        if (HasCapability(api, MTA_SAMODERN_CAP_STREAMING) &&
+            (!MTA_SAMODERN_HAS_FIELD(api, request_model) || !api.request_model ||
+             !MTA_SAMODERN_HAS_FIELD(api, is_model_loaded) || !api.is_model_loaded))
             return MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING;
 
-        if (HasCapability(api, MTA_SAMODERN_CAP_REMOTE_INPUT) && !api.set_remote_input)
+        if (HasCapability(api, MTA_SAMODERN_CAP_REMOTE_INPUT) &&
+            (!MTA_SAMODERN_HAS_FIELD(api, set_remote_input) || !api.set_remote_input))
             return MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING;
 
         return MTA_SAMODERN_API_ERROR_NONE;
     }
+
+#undef MTA_SAMODERN_HAS_FIELD
 
     void SetError(MtaSaModernApiError* errorOut, MtaSaModernApiError error)
     {
@@ -64,8 +94,8 @@ MtaSaModernApiError MtaSaModernValidateApi(const MtaSaModernApi* api, uint64_t r
         return MTA_SAMODERN_API_ERROR_NULL_TABLE;
 
     /* Check the size before reading any field beyond struct_size. */
-    const size_t requiredV1Size = offsetof(MtaSaModernApi, set_entity_uses_collision) + sizeof(((MtaSaModernApi*)nullptr)->set_entity_uses_collision);
-    if (api->struct_size < requiredV1Size)
+    const size_t minimumHeaderSize = offsetof(MtaSaModernApi, context) + sizeof(api->context);
+    if (api->struct_size < minimumHeaderSize)
         return MTA_SAMODERN_API_ERROR_STRUCT_TOO_SMALL;
 
     if (api->abi_version != MTA_SAMODERN_ABI_VERSION)
