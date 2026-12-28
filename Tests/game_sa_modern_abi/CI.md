@@ -9,4 +9,4 @@ The MTA workspace additionally contains an x64-Windows-only Premake static-libra
 A successful ABI test does not mean the separate sa_modern host export exists, nor does it mean the MTA client is playable. The host implementation and the 137-method `CGame` adapter remain separate milestones.
 
 
-The MTA-side `MtaSaModernGameApi` wrapper is compiled into the test library and is exercised against a fake versioned host table. Tests cover attach/bind, lifecycle state, frame snapshots, pause forwarding, local-player state snapshots, reset, and unsupported capability results.
+The MTA-side `MtaSaModernGameApi` wrapper is compiled into the test library and is exercised against a fake versioned host table. Tests cover attach/bind, lifecycle state, frame snapshots, pause forwarding, local-player state snapshots, position/heading, velocity, health/armour, visibility and collision setter forwarding, reset, unsupported capability results, and struct-size compatibility.
