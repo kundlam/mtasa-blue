@@ -1,6 +1,6 @@
 # sa_modern host-side integration map
 
-Status: initial host implementation committed to `kundlam/sa_modern` branch `dev/mta-x64-host-api`, with a shared C ABI, lifecycle/frame callbacks, main-thread pause and a read-only local-player snapshot. The MTA-side resolver/validator and Windows x64 Premake SDK target are committed in this repository. The host build is being checked through the cross-repository CI workflow; there is still no MTA CGame adapter, embedded MTA Core or playable client.
+Status: initial host implementation committed to `kundlam/sa_modern` branch `dev/mta-x64-host-api`, with a shared C ABI, lifecycle/frame callbacks, main-thread pause and a read-only local-player snapshot. The MTA-side resolver/validator, typed `MtaSaModernGameApi` consumer wrapper, ABI tests and Windows x64 Premake SDK target are committed in this repository. The host build is being checked through the cross-repository CI workflow; there is still no MTA CGame adapter, embedded MTA Core or playable client.
 
 ## Verified host lifecycle seams
 
@@ -37,7 +37,7 @@ The adapter should be introduced in stages: (1) prove that the x64 game module l
 
 ## First supported capability set
 
-The first host implementation should advertise only capabilities whose operations are truly implemented:
+The host currently advertises only capabilities with real implementations. The MTA-side `MtaSaModernGameApi` wrapper binds the table and exposes typed methods for runtime state, callbacks, frame info, pause and local-player snapshots:
 
 - `LIFECYCLE`: runtime state, callback registration and world pause contract.
 - `FRAME_CALLBACKS`: frame information and frame callbacks.
