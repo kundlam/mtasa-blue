@@ -11,6 +11,8 @@ The tests cover:
 - null, short, and version-mismatched API tables;
 - required capability checks;
 - rejection of capabilities whose function slots are missing;
+- typed MTA consumer wrapper calls for runtime state, frame snapshots, pause and local-player state;
+- explicit `UNSUPPORTED` results when a wrapper requests an unadvertised capability;
 - forward-compatible appended table size.
 
 Build and run with CMake:
