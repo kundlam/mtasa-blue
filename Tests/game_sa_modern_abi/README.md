@@ -11,7 +11,7 @@ The tests cover:
 - null, short, and version-mismatched API tables;
 - required capability checks;
 - rejection of capabilities whose function slots are missing;
-- typed MTA consumer wrapper calls for runtime state, frame snapshots, pause, local-player snapshots and mutation setters;
+- typed MTA consumer wrapper calls for runtime state, frame snapshots, pause, local-player snapshots/mutation setters and non-blocking model streaming requests/status;
 - explicit `UNSUPPORTED` results when a wrapper requests an unadvertised capability;
 - compatibility with a shorter older ABI v1 table for lifecycle/frame use;
 - rejection of a truncated local-player mutation table.
