@@ -80,7 +80,7 @@ The old x86 DLL names and build rules remain untouched. The new module names pre
 
 Do not expose sa_modern C++ classes, C++ standard-library types, RenderWare structures, or raw engine pointers directly across a DLL boundary. The engine is statically built into sa_modern, and its internal C++ ABI is not the same thing as MTA's SDK ABI.
 
-Create a versioned C ABI owned by the sa_modern executable. Keep the public header in the MTA fork under a dedicated folder such as Client/sdk/game_sa_modern/. The game executable exports a function returning a const MtaSaModernApi*; the table contains struct_size, abi_version, a context pointer, lifecycle callbacks, frame/time queries, and opaque entity handles.
+A draft versioned C ABI is now defined in Client/sdk/game_sa_modern/MtaSaModernApi.h, with its rules documented in Client/sdk/game_sa_modern/README.md. The header is only a contract at this stage: neither sa_modern nor an MTA module implements or consumes it yet. The intended host export is MTA_SaModern_GetApi, returning a const MtaSaModernApi*; the table contains struct_size, abi_version, a context pointer, lifecycle callbacks, frame/time queries, and opaque entity handles.
 
 Initial API groups, in implementation order:
 
