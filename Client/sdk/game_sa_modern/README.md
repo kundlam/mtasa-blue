@@ -4,9 +4,10 @@ This folder contains the versioned C ABI shared between the sa_modern game execu
 
 - MtaSaModernApi.h defines ABI version 1 and the initial lifecycle, frame, local-player, entity, streaming and input function table.
 - MtaSaModernApiClient.h/.cpp implements the MTA-side export resolver and defensive API-table validator. It can resolve MTA_SaModern_GetApi from the current process executable or an explicitly supplied Windows module handle.
+- MtaSaModernGameApi.h/.cpp is the typed consumer wrapper used by the future game adapter. It exposes runtime state, callback registration, frame info, pause and the read-only local-player snapshot without exposing raw engine pointers.
 - premake5.lua defines an x64-Windows-only static library target, included in the main MTA workspace, so the resolver is compiled by the real Windows x64 Premake build. It is not linked into Client Core yet.
 - The first host implementation is committed in the companion fork at `kundlam/sa_modern`, branch `dev/mta-x64-host-api`: it exports MTA_SaModern_GetApi and implements lifecycle/frame callbacks and the main-thread pause call. The local-player capability is read-only and returns a generation-checked handle plus a player state snapshot; remote entity creation/mutation, streaming and remote input remain unavailable.
-- No MTA CGame implementation consumes the table yet. This is not a game adapter and not a playable client.
+- No MTA CGame implementation consumes the wrapper yet. This is not a game adapter and not a playable client.
 
 ## ABI rules
 
@@ -27,7 +28,7 @@ The validator rejects a null table, undersized v1 table, ABI mismatch, missing r
 
 ## Tests
 
-A standalone CMake test project is in Tests/game_sa_modern_abi. It verifies C11 header compatibility, ABI layout assumptions, version/size checks, required capabilities and capability/function-slot consistency. The Windows x64 workflow runs these tests when the bridge SDK or tests change.
+A standalone CMake test project is in Tests/game_sa_modern_abi. It verifies C11 header compatibility, ABI layout assumptions, version/size checks, required capabilities, capability/function-slot consistency, and the typed consumer wrapper's lifecycle/frame/pause/local-player calls. The Windows x64 workflow runs these tests when the bridge SDK or tests change.
 
 ## Next implementation steps
 
