@@ -1,4 +1,4 @@
-#include "MtaSaModernApiClient.h"
+#include "MtaSaModernGameApi.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -7,6 +7,8 @@
 namespace
 {
     int g_failures = 0;
+    bool g_lastPaused = false;
+    const MtaSaModernEntityHandle g_testLocalPlayerHandle = UINT64_C(0x0000000100000001);
 
 #define CHECK(condition) \
     do \
@@ -35,34 +37,48 @@ namespace
         if (frameOut)
         {
             frameOut->struct_size = sizeof(MtaSaModernFrameInfo);
-            frameOut->frame_number = 1;
+            frameOut->frame_number = 23;
+            frameOut->delta_seconds = 0.04;
+            frameOut->elapsed_seconds = 12.5;
         }
         return MTA_SAMODERN_OK;
     }
 
-    MtaSaModernResult MTA_SAMODERN_CALL SetWorldPaused(void*, int32_t)
+    MtaSaModernResult MTA_SAMODERN_CALL SetWorldPaused(void*, int32_t paused)
     {
+        if (paused != 0 && paused != 1)
+            return MTA_SAMODERN_INVALID_ARGUMENT;
+        g_lastPaused = paused != 0;
         return MTA_SAMODERN_OK;
     }
 
     MtaSaModernResult MTA_SAMODERN_CALL GetLocalPlayer(
-    void*, MtaSaModernEntityHandle* entityOut)
-{
-    if (!entityOut)
-        return MTA_SAMODERN_INVALID_ARGUMENT;
-    *entityOut = 1;
-    return MTA_SAMODERN_OK;
-}
+        void*, MtaSaModernEntityHandle* entityOut)
+    {
+        if (!entityOut)
+            return MTA_SAMODERN_INVALID_ARGUMENT;
+        *entityOut = g_testLocalPlayerHandle;
+        return MTA_SAMODERN_OK;
+    }
 
-MtaSaModernResult MTA_SAMODERN_CALL GetEntityState(
-    void*, MtaSaModernEntityHandle, MtaSaModernEntityState* stateOut)
-{
-    if (!stateOut)
-        return MTA_SAMODERN_INVALID_ARGUMENT;
-    stateOut->struct_size = static_cast<uint32_t>(sizeof(*stateOut));
-    stateOut->kind = MTA_SAMODERN_ENTITY_PED;
-    return MTA_SAMODERN_OK;
-}
+    MtaSaModernResult MTA_SAMODERN_CALL GetEntityState(
+        void*, MtaSaModernEntityHandle entity, MtaSaModernEntityState* stateOut)
+    {
+        if (!stateOut)
+            return MTA_SAMODERN_INVALID_ARGUMENT;
+        if (entity != g_testLocalPlayerHandle)
+            return MTA_SAMODERN_INVALID_HANDLE;
+
+        stateOut->struct_size = static_cast<uint32_t>(sizeof(*stateOut));
+        stateOut->kind = MTA_SAMODERN_ENTITY_PED;
+        stateOut->model_id = 7;
+        stateOut->transform.position = {10.0f, 20.0f, 30.0f};
+        stateOut->transform.rotation = {0.0f, 0.0f, 1.5f};
+        stateOut->velocity = {1.0f, 2.0f, 3.0f};
+        stateOut->health = 87.0f;
+        stateOut->armour = 25.0f;
+        return MTA_SAMODERN_OK;
+    }
 
 MtaSaModernApi MakeLifecycleApi()
     {
@@ -152,6 +168,63 @@ MtaSaModernApi MakeLifecycleApi()
         CHECK(MtaSaModernValidateApi(&api, MTA_SAMODERN_CAP_LIFECYCLE) == MTA_SAMODERN_API_ERROR_NONE);
     }
 
+    void TestHighLevelConsumerWrapper()
+    {
+        MtaSaModernApi api = MakeLifecycleApi();
+        api.capabilities |= MTA_SAMODERN_CAP_LOCAL_PLAYER;
+        api.get_local_player = &GetLocalPlayer;
+        api.get_entity_state = &GetEntityState;
+
+        MtaSaModernGameApi gameApi;
+        MtaSaModernApiError error = MTA_SAMODERN_API_ERROR_NONE;
+        const uint64_t required =
+            MTA_SAMODERN_CAP_LIFECYCLE | MTA_SAMODERN_CAP_FRAME_CALLBACKS |
+            MTA_SAMODERN_CAP_LOCAL_PLAYER;
+
+        CHECK(gameApi.BindApi(&api, required, &error));
+        CHECK(error == MTA_SAMODERN_API_ERROR_NONE);
+        CHECK(gameApi.IsAttached());
+        CHECK(gameApi.HasCapability(MTA_SAMODERN_CAP_LOCAL_PLAYER));
+
+        uint32_t runtimeState = MTA_SAMODERN_STATE_FAILED;
+        CHECK(gameApi.GetRuntimeState(&runtimeState) == MTA_SAMODERN_OK);
+        CHECK(runtimeState == MTA_SAMODERN_STATE_READY);
+
+        MtaSaModernFrameInfo frame{};
+        CHECK(gameApi.GetFrameInfo(&frame) == MTA_SAMODERN_OK);
+        CHECK(frame.frame_number == 23);
+        CHECK(frame.delta_seconds == 0.04);
+
+        g_lastPaused = false;
+        CHECK(gameApi.SetWorldPaused(true) == MTA_SAMODERN_OK);
+        CHECK(g_lastPaused);
+
+        MtaSaModernEntityState player{};
+        CHECK(gameApi.GetLocalPlayerState(&player) == MTA_SAMODERN_OK);
+        CHECK(player.kind == MTA_SAMODERN_ENTITY_PED);
+        CHECK(player.model_id == 7);
+        CHECK(player.transform.position.x == 10.0f);
+        CHECK(player.transform.position.y == 20.0f);
+        CHECK(player.transform.position.z == 30.0f);
+        CHECK(player.velocity.x == 1.0f);
+        CHECK(player.health == 87.0f);
+        CHECK(player.armour == 25.0f);
+
+        gameApi.Reset();
+        CHECK(!gameApi.IsAttached());
+        CHECK(gameApi.GetRuntimeState(&runtimeState) == MTA_SAMODERN_NOT_READY);
+    }
+
+    void TestHighLevelWrapperReportsUnsupportedCapability()
+    {
+        MtaSaModernApi api = MakeLifecycleApi();
+        MtaSaModernGameApi gameApi;
+        CHECK(gameApi.BindApi(&api, MTA_SAMODERN_CAP_LIFECYCLE, nullptr));
+
+        MtaSaModernEntityState player{};
+        CHECK(gameApi.GetLocalPlayerState(&player) == MTA_SAMODERN_UNSUPPORTED);
+    }
+
 #if defined(_WIN32) && defined(_WIN64)
     void TestResolvesExportFromCurrentExecutable()
     {
@@ -196,6 +269,8 @@ int main()
     TestRejectsClaimedCapabilityWithoutFunctions();
     TestRejectsEntityCapabilityWithoutCompleteSlots();
     TestAcceptsAppendedFutureFields();
+    TestHighLevelConsumerWrapper();
+    TestHighLevelWrapperReportsUnsupportedCapability();
 
 #if defined(_WIN32) && defined(_WIN64)
     TestResolvesExportFromCurrentExecutable();
