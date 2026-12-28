@@ -42,7 +42,8 @@ The host currently advertises only capabilities with real implementations. The M
 - `LIFECYCLE`: runtime state, callback registration and world pause contract.
 - `FRAME_CALLBACKS`: frame information and frame callbacks.
 - `LOCAL_PLAYER` (read-only): generation-checked local-player handle and world-state snapshot. Handles are invalidated on ped destruction, game restart and engine shutdown.
-- `LOCAL_PLAYER_MUTATION`: position/heading, velocity, health/armour, visibility and collision setters for that local-player handle. No remote entity creation, model changes, task/weapon/animation changes or vehicle occupancy operations are enabled.
+- `LOCAL_PLAYER_MUTATION`: position/heading, velocity, health/armour, visibility and collision setters for that local-player handle.
+- `STREAMING`: non-blocking DFF model requests and loaded-state queries. The request only queues the model with optional priority; it does not pin a model reference or assign the model to the ped. Model assignment/reference management, custom archives and remote entities are still unavailable.
 
 Remote entity creation/mutation, streaming and remote input remain unavailable until each operation has a real implementation and tests. In particular, never report success from a placeholder that does not mutate the game.
 
