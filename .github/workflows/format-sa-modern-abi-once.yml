@@ -1,0 +1,38 @@
+name: format sa_modern bridge (one-time)
+
+on:
+  push:
+    branches:
+      - dev/x64-client-port
+    paths:
+      - "Client/sdk/game_sa_modern/**"
+      - "Tests/game_sa_modern_abi/**"
+      - ".github/workflows/format-sa-modern-abi-once.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply repository clang-format rules
+        shell: pwsh
+        run: ./utils/clang-format.ps1 -Verbose
+        continue-on-error: true
+      - name: Commit only bridge formatting changes
+        shell: bash
+        run: |
+          git add Client/sdk/game_sa_modern/MtaSaModernApi.h
+          git add Client/sdk/game_sa_modern/MtaSaModernApiClient.cpp
+          git add Client/sdk/game_sa_modern/MtaSaModernApiClient.h
+          git add Tests/game_sa_modern_abi/api_client_tests.cpp
+          if git diff --cached --quiet; then
+            echo "No bridge formatting changes."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Apply clang-format to sa_modern bridge sources"
+          git push origin HEAD:dev/x64-client-port
