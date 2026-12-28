@@ -32,9 +32,14 @@ namespace
         if (HasCapability(api, MTA_SAMODERN_CAP_LOCAL_PLAYER) && (!api.get_local_player || !api.get_entity_state))
             return MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING;
 
+        if (HasCapability(api, MTA_SAMODERN_CAP_LOCAL_PLAYER_MUTATION) &&
+            (!api.get_local_player || !api.get_entity_state || !api.set_entity_transform || !api.set_entity_velocity ||
+             !api.set_entity_health || !api.set_entity_visible || !api.set_entity_uses_collision))
+            return MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING;
+
         if (HasCapability(api, MTA_SAMODERN_CAP_REMOTE_ENTITIES) &&
             (!api.create_entity || !api.destroy_entity || !api.get_entity_state || !api.set_entity_transform || !api.set_entity_velocity ||
-             !api.set_entity_health || !api.set_entity_visible))
+             !api.set_entity_health || !api.set_entity_visible || !api.set_entity_uses_collision))
             return MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING;
 
         if (HasCapability(api, MTA_SAMODERN_CAP_STREAMING) && (!api.request_model || !api.is_model_loaded))
@@ -59,7 +64,7 @@ MtaSaModernApiError MtaSaModernValidateApi(const MtaSaModernApi* api, uint64_t r
         return MTA_SAMODERN_API_ERROR_NULL_TABLE;
 
     /* Check the size before reading any field beyond struct_size. */
-    const size_t requiredV1Size = offsetof(MtaSaModernApi, set_remote_input) + sizeof(((MtaSaModernApi*)nullptr)->set_remote_input);
+    const size_t requiredV1Size = offsetof(MtaSaModernApi, set_entity_uses_collision) + sizeof(((MtaSaModernApi*)nullptr)->set_entity_uses_collision);
     if (api->struct_size < requiredV1Size)
         return MTA_SAMODERN_API_ERROR_STRUCT_TOO_SMALL;
 
