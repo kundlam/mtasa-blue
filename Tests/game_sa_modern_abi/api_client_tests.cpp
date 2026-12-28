@@ -226,7 +226,7 @@ MtaSaModernApi MakeLifecycleApi()
     void TestRejectsShortTable()
     {
         MtaSaModernApi api = MakeLifecycleApi();
-        api.struct_size = static_cast<uint32_t>(offsetof(MtaSaModernApi, set_remote_input));
+        api.struct_size = static_cast<uint32_t>(offsetof(MtaSaModernApi, context));
         CHECK(MtaSaModernValidateApi(&api, 0) == MTA_SAMODERN_API_ERROR_STRUCT_TOO_SMALL);
     }
 
@@ -255,6 +255,27 @@ MtaSaModernApi MakeLifecycleApi()
         MtaSaModernApi api = MakeLifecycleApi();
         api.capabilities |= MTA_SAMODERN_CAP_REMOTE_ENTITIES;
         CHECK(MtaSaModernValidateApi(&api, 0) == MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING);
+    }
+
+    void TestAcceptsOlderV1TableWithLifecycleAndFrameOnly()
+    {
+        MtaSaModernApi api = MakeLifecycleApi();
+        api.struct_size = static_cast<uint32_t>(offsetof(MtaSaModernApi, get_local_player));
+        CHECK(MtaSaModernValidateApi(
+                  &api,
+                  MTA_SAMODERN_CAP_LIFECYCLE |
+                      MTA_SAMODERN_CAP_FRAME_CALLBACKS) ==
+              MTA_SAMODERN_API_ERROR_NONE);
+    }
+
+    void TestRejectsTruncatedLocalPlayerMutationTable()
+    {
+        MtaSaModernApi api = MakeLocalPlayerMutationApi();
+        api.struct_size =
+            static_cast<uint32_t>(offsetof(MtaSaModernApi, set_entity_uses_collision));
+        CHECK(MtaSaModernValidateApi(
+                  &api, MTA_SAMODERN_CAP_LOCAL_PLAYER_MUTATION) ==
+              MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING);
     }
 
     void TestAcceptsAppendedFutureFields()
@@ -394,6 +415,8 @@ int main()
     TestRejectsClaimedCapabilityWithoutFunctions();
     TestRejectsEntityCapabilityWithoutCompleteSlots();
     TestAcceptsAppendedFutureFields();
+    TestAcceptsOlderV1TableWithLifecycleAndFrameOnly();
+    TestRejectsTruncatedLocalPlayerMutationTable();
     TestHighLevelConsumerWrapper();
     TestHighLevelWrapperReportsUnsupportedCapability();
 
