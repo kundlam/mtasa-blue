@@ -29,7 +29,7 @@ namespace
         if (HasCapability(api, MTA_SAMODERN_CAP_FRAME_CALLBACKS) && (!api.set_callbacks || !api.get_frame_info))
             return MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING;
 
-        if (HasCapability(api, MTA_SAMODERN_CAP_LOCAL_PLAYER) && !api.get_local_player)
+        if (HasCapability(api, MTA_SAMODERN_CAP_LOCAL_PLAYER) && (!api.get_local_player || !api.get_entity_state))
             return MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING;
 
         if (HasCapability(api, MTA_SAMODERN_CAP_REMOTE_ENTITIES) &&
