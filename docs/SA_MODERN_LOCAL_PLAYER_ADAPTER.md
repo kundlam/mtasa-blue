@@ -1,6 +1,6 @@
 # sa_modern: local-player ownership and the MTA adapter
 
-This document records the ownership semantics the modern x64 adapter must preserve. The current host API exposes a read-only player handle and snapshot; it does not yet implement the MTA CPlayerPed adapter or multiplayer player ownership.
+This document records the ownership semantics the modern x64 adapter must preserve. The current host API exposes a generation-checked player handle, a read-only snapshot and basic local-player mutation; it does not yet implement the MTA CPlayerPed adapter or multiplayer player ownership.
 
 ## What the retail x86 adapter actually does
 
@@ -27,7 +27,7 @@ The new host boundary must preserve the same ownership rule without exporting an
 
 ## Required API work before the full local-player adapter
 
-The current ABI supports read-only local-player state. The remaining operations are not yet implemented and must be real before the corresponding MTA code paths are enabled:
+The current ABI supports read-only local-player state plus basic position/heading, velocity, health/armour, visibility and collision mutation. The following operations are not yet implemented and must be real before the corresponding MTA code paths are enabled:
 
 1. **Model request and assignment.** request_model / is_model_loaded must map to sa_modern's streaming system, and an explicit model assignment operation must be available. A model request alone must not be reported as a successful model change.
 2. **Player state and tasks.** The adapter needs supported task-manager, weapon, animation, clothes and player-data operations used by CClientPed.
@@ -38,6 +38,6 @@ The adapter should advertise only the subset for which every required operation 
 
 ## Current milestone
 
-Implemented: versioned host export, game-thread lifecycle/frame callbacks, pause control, read-only local-player handle/snapshot, and an MTA-side typed consumer wrapper.
+Implemented: versioned host export, game-thread lifecycle/frame callbacks, pause control, generation-checked local-player handle/snapshot, local-player position/heading/velocity/health/armour/visibility/collision setters, and an MTA-side typed consumer wrapper.
 
 Not implemented: concrete CPlayerPed / CPed adapter, model streaming/assignment bridge, task/weapon/clothes/animation synchronization, vehicle occupancy synchronization, remote entities and network synchronization. No playable x64 MTA client is available yet.
