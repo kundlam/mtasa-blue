@@ -1,6 +1,6 @@
 # sa_modern host-side integration map
 
-Status: initial host implementation committed to `kundlam/sa_modern` branch `dev/mta-x64-host-api`, with a shared C ABI, lifecycle/frame callbacks, main-thread pause and a read-only local-player snapshot. The MTA-side resolver/validator, typed `MtaSaModernGameApi` consumer wrapper, ABI tests and Windows x64 Premake SDK target are committed in this repository. The original x86 MTA local-player ownership path has been audited and documented; there is still no modern CPlayerPed/CPed adapter, embedded MTA Core or playable client. Cross-repository build and latest wrapper tests are queued or pending.
+Status: initial host implementation committed to `kundlam/sa_modern` branch `dev/mta-x64-host-api`, with a shared C ABI, lifecycle/frame callbacks, main-thread pause, read-only local-player snapshots and basic local-player mutation. The MTA-side resolver/validator, typed `MtaSaModernGameApi` consumer wrapper, ABI tests and Windows x64 Premake SDK target are committed in this repository. The original x86 MTA local-player ownership path has been audited and documented; there is still no modern CPlayerPed/CPed adapter, embedded MTA Core or playable client. Cross-repository build and latest wrapper tests are queued or pending.
 
 ## Verified host lifecycle seams
 
@@ -22,7 +22,7 @@ The current sa_modern source already embeds gtasamf using a versioned C ABI. Tha
 3. The first `CGame::Process` call marks the host `READY` after game initialization and before the normal frame body. The next state is `RUNNING`.
 4. The future MTA Core module will resolve the export using `MtaSaModernLoadApiFromModule(nullptr, ...)` and register callbacks through `set_callbacks`.
 5. Each `CGame::Process` frame updates the snapshot and invokes the registered frame-begin callback on the game thread.
-6. The current read-only local-player functions return generation-checked handles and vehicle-aware snapshots. They do not spawn or mutate a multiplayer ped.
+6. The current local-player functions return generation-checked handles and vehicle-aware snapshots. Basic position/heading, velocity, health/armour, visibility and collision setters mutate only the native local player; they do not spawn or mutate a multiplayer ped.
 7. Shutdown and restart paths invalidate handles and notify registered consumers before engine objects are destroyed; Core shutdown ordering is still to be implemented.
 
 The current engine-ready point is the first `CGame::Process` call, after the game's initialization path has completed. The host API exists earlier in `WinMain`, but reports `READY` only at that first game-frame boundary.
@@ -37,7 +37,7 @@ The adapter should be introduced in stages: (1) prove that the x64 game module l
 
 ## First supported capability set
 
-The host currently advertises only capabilities with real implementations. The MTA-side `MtaSaModernGameApi` wrapper binds the table and exposes typed methods for runtime state, callbacks, frame info, pause and local-player snapshots:
+The host currently advertises only capabilities with real implementations. The MTA-side `MtaSaModernGameApi` wrapper binds the table and exposes typed methods for runtime state, callbacks, frame info, pause and local-player snapshots/mutations:
 
 - `LIFECYCLE`: runtime state, callback registration and world pause contract.
 - `FRAME_CALLBACKS`: frame information and frame callbacks.
