@@ -1,6 +1,6 @@
 # sa_modern host-side integration map
 
-Status: source-level integration audit only. Nothing in this document means the host export has been added to Almamu/sa_modern. The MTA-side resolver/validator lives in this repository; the host implementation must be developed in a fork of sa_modern.
+Status: initial host implementation committed to `kundlam/sa_modern` branch `dev/mta-x64-host-api`, with a shared C ABI, lifecycle/frame callbacks, main-thread pause and a read-only local-player snapshot. The MTA-side resolver/validator and Windows x64 Premake SDK target are committed in this repository. The host build is being checked through the cross-repository CI workflow; there is still no MTA CGame adapter, embedded MTA Core or playable client.
 
 ## Verified host lifecycle seams
 
@@ -8,10 +8,10 @@ The current sa_modern source already embeds gtasamf using a versioned C ABI. Tha
 
 | sa_modern source | Existing behaviour | MTA bridge use |
 |---|---|---|
-| `src/Game/win/osw.cpp::WinMain` | Starts gtasamf after `isAlreadyRunning()` and before `RsEventHandler(rsINITIALIZE)`; cleans it through `EndBeforeLoop()` on early exits. | Export `MTA_SaModern_GetApi` from the executable. Construct/own the host API state for the process lifetime. Bootstrap and shutdown ordering must be integrated with every early-return path. |
-| `src/Game/Core/Game.cpp::CGame::Process` | Calls `gtasamf_embed_frame()` at the start of each game frame, before `CPad::UpdatePads()`. | Invoke the registered MTA frame-begin callback on the game thread. Snapshot frame data once per frame. |
-| `src/Game/Core/Game.cpp::CGame::Shutdown` | Calls `gtasamf_embed_game_end()` at shutdown. | Notify the MTA host that the engine is shutting down before engine-owned objects become invalid. |
-| `src/Game/Core/Game.cpp::CGame::ShutDownForRestart` | Also sends the gtasamf game-end notification before restart teardown. | Notify MTA before a game restart; distinguish a world restart from process shutdown in the bridge state. |
+| `src/Game/win/osw.cpp::WinMain` | Starts gtasamf after `isAlreadyRunning()` and before `RsEventHandler(rsINITIALIZE)`; now also captures the MTA host thread and shuts down the host on early exits and normal exit. | Process-lifetime host API table is exported as `MTA_SaModern_GetApi`; MTA Core is not yet loaded. |
+| `src/Game/Core/Game.cpp::CGame::Process` | Calls `gtasamf_embed_frame()` at the start of each game frame, before `CPad::UpdatePads()`; now calls `MtaSaModernHostOnFrameBegin()` at the same seam. | First process frame marks the engine `READY`; subsequent calls update the frame snapshot and call registered MTA frame-begin callbacks. |
+| `src/Game/Core/Game.cpp::CGame::Shutdown` | Calls `gtasamf_embed_game_end()` at shutdown; now calls `MtaSaModernHostOnEngineShutdown()` before world teardown. | MTA shutdown callback is delivered before engine-owned objects are invalidated. |
+| `src/Game/Core/Game.cpp::CGame::ShutDownForRestart` | Sends the gtasamf game-end notification before restart teardown; now invalidates the exposed local-player handle. | Stale local-player handles do not survive a world restart. |
 | `src/Game/Core/Main.cpp` | Draws the HUD and owns the central game rendering flow. | Add a renderer callback only after selecting an exact safe render phase; do not assume the D3D9-only MTA hooks apply to Vulkan. |
 | `src/Game/Core/Timer.h` / `.cpp` | Exposes frame counter, game clocks, elapsed milliseconds and time-step values. | Populate frame number, game delta and elapsed time without exposing CTimer or other C++ types across the ABI. |
 
@@ -19,13 +19,13 @@ The current sa_modern source already embeds gtasamf using a versioned C ABI. Tha
 
 1. The executable starts and resolves its data/user paths through the existing Windows startup.
 2. The executable-owned MTA API table becomes available from `MTA_SaModern_GetApi`; its initial state is `STARTING`.
-3. MTA Core is loaded inside the same x64 process. It resolves the exported table using `MtaSaModernLoadApiFromModule(nullptr, ...)`.
-4. The MTA adapter registers callbacks through `set_callbacks`.
-5. The host reports `READY` only after the actual game/render initialization point has been verified. This point must be confirmed against the full startup path; do not equate gtasamf's `STARTUP_OUTCOME: ready` with game-engine readiness.
-6. Each `CGame::Process` frame calls the MTA frame callback on the game thread.
-7. Shutdown and restart paths notify MTA before invalidating game-owned references, and the Core is stopped before process teardown.
+3. The first `CGame::Process` call marks the host `READY` after game initialization and before the normal frame body. The next state is `RUNNING`.
+4. The future MTA Core module will resolve the export using `MtaSaModernLoadApiFromModule(nullptr, ...)` and register callbacks through `set_callbacks`.
+5. Each `CGame::Process` frame updates the snapshot and invokes the registered frame-begin callback on the game thread.
+6. The current read-only local-player functions return generation-checked handles and vehicle-aware snapshots. They do not spawn or mutate a multiplayer ped.
+7. Shutdown and restart paths invalidate handles and notify registered consumers before engine objects are destroyed; Core shutdown ordering is still to be implemented.
 
-The exact engine-ready point remains an implementation decision to verify in the host fork. The early gtasamf start in `WinMain` proves that a host API can exist before engine initialization; it does not prove that the engine is ready at that point.
+The current engine-ready point is the first `CGame::Process` call, after the game's initialization path has completed. The host API exists earlier in `WinMain`, but reports `READY` only at that first game-frame boundary.
 
 ## MTA adapter scope
 
@@ -41,9 +41,9 @@ The first host implementation should advertise only capabilities whose operation
 
 - `LIFECYCLE`: runtime state, callback registration and world pause contract.
 - `FRAME_CALLBACKS`: frame information and frame callbacks.
-- `LOCAL_PLAYER` (read-only): generation-checked local-player handle and world-state snapshot. No ped creation or mutation is enabled yet.
+- `LOCAL_PLAYER` (read-only): generation-checked local-player handle and world-state snapshot. Handles are invalidated on ped destruction, game restart and engine shutdown. No multiplayer ped creation or mutation is enabled yet.
 
-Do not advertise local player, remote entity, streaming or remote input capabilities until each operation has a real implementation and tests. In particular, never report success from a placeholder that does not mutate the game.
+Remote entity creation/mutation, streaming and remote input remain unavailable until each operation has a real implementation and tests. In particular, never report success from a placeholder that does not mutate the game.
 
 ## ABI and threading rules
 
@@ -58,4 +58,4 @@ Do not advertise local player, remote entity, streaming or remote input capabili
 
 ## Why this has not been committed to sa_modern
 
-The GitHub connection currently has read access, not push access, to `Almamu/sa_modern`. Its source has been inspected, but a host implementation cannot be committed there from this repository connection. The MTA-side consumer code and tests are committed to `kundlam/mtasa-blue` on `dev/x64-client-port`; host implementation must be made in a fork of `Almamu/sa_modern` before the two sides can be built and tested together.
+The upstream `Almamu/sa_modern` repository remains untouched. The initial host implementation is committed to the user's fork `kundlam/sa_modern` on `dev/mta-x64-host-api` and is tracked in draft PR #1. The MTA-side consumer code and tests are committed to `kundlam/mtasa-blue` on `dev/x64-client-port`. The two sides are connected by the shared header and a cross-repository Windows x64 build workflow; CI has not yet been confirmed green.
