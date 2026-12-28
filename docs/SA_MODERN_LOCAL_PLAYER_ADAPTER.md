@@ -27,7 +27,7 @@ The new host boundary must preserve the same ownership rule without exporting an
 
 ## Required API work before the full local-player adapter
 
-The current ABI supports read-only local-player state, basic position/heading, velocity, health/armour, visibility and collision mutation, plus non-blocking DFF model request/loaded-state checks. The following operations are not yet implemented and must be real before the corresponding MTA code paths are enabled:
+The current ABI supports read-only local-player state, basic position/heading, velocity, health/armour, visibility and collision mutation, plus non-blocking DFF model request/loaded-state checks. These requests do not acquire a persistent model reference and cannot be treated as an assignment. The following operations are not yet implemented and must be real before the corresponding MTA code paths are enabled:
 
 1. **Model request and assignment.** request_model / is_model_loaded must map to sa_modern's streaming system, and an explicit model assignment operation must be available. A model request alone must not be reported as a successful model change.
 2. **Player state and tasks.** The adapter needs supported task-manager, weapon, animation, clothes and player-data operations used by CClientPed.
