@@ -147,7 +147,8 @@ Do not call a milestone complete unless these pass:
 ## Current milestone
 
 - Source audit: complete enough to define the runtime boundary.
-- Module architecture: proposed, not implemented.
-- x64 Core and game adapter: not implemented.
-- Multiplayer protocol integration: not implemented.
+- sa_modern host ABI v1: implemented for lifecycle, frame callbacks, pause and read-only local-player snapshots; Windows x64 build validation is pending.
+- MTA-side ABI resolver/validator and typed consumer wrapper: implemented in the x64-only SDK target; host-table and wrapper tests are being run in Windows x64 CI.
+- x64 Core and concrete 137-method `CGame` adapter: not implemented.
+- Multiplayer protocol integration, remote entity creation, streaming and input synchronization: not implemented.
 - Playable x64 MTA client: not available.
