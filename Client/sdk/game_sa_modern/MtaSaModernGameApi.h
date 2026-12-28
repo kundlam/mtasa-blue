@@ -58,6 +58,12 @@ public:
     /* Reads the current local player into a caller-owned structure. */
     MtaSaModernResult GetLocalPlayerState(
         MtaSaModernEntityState* stateOut) const;
+    MtaSaModernResult RequestModel(
+        uint32_t modelId,
+        uint32_t flags = 0) const;
+    MtaSaModernResult IsModelLoaded(
+        uint32_t modelId,
+        int32_t* loadedOut) const;
 
 private:
     const MtaSaModernApi* m_api = nullptr;
