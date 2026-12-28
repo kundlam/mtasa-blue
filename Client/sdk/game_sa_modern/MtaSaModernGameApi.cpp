@@ -1,0 +1,121 @@
+#include "MtaSaModernGameApi.h"
+
+MtaSaModernResult MtaSaModernGameApi::GetRuntimeState(uint32_t* stateOut) const
+{
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
+    if (!HasCapability(MTA_SAMODERN_CAP_LIFECYCLE) || !m_api->get_runtime_state)
+        return MTA_SAMODERN_UNSUPPORTED;
+    return m_api->get_runtime_state(m_api->context, stateOut);
+}
+
+bool MtaSaModernGameApi::AttachFromCurrentProcess(
+    uint64_t requiredCapabilities,
+    MtaSaModernApiError* errorOut)
+{
+    Reset();
+
+    MtaSaModernApiError error = MTA_SAMODERN_API_ERROR_NONE;
+    const MtaSaModernApi* api =
+        MtaSaModernLoadApiFromModule(nullptr, requiredCapabilities, &error);
+    if (!api)
+    {
+        if (errorOut)
+            *errorOut = error;
+        return false;
+    }
+
+    return BindApi(api, requiredCapabilities, errorOut);
+}
+
+bool MtaSaModernGameApi::BindApi(
+    const MtaSaModernApi* api,
+    uint64_t requiredCapabilities,
+    MtaSaModernApiError* errorOut)
+{
+    Reset();
+
+    const MtaSaModernApiError error =
+        MtaSaModernValidateApi(api, requiredCapabilities);
+    if (errorOut)
+        *errorOut = error;
+    if (error != MTA_SAMODERN_API_ERROR_NONE)
+        return false;
+
+    m_api = api;
+    m_capabilities = api->capabilities;
+    return true;
+}
+
+void MtaSaModernGameApi::Reset()
+{
+    m_api = nullptr;
+    m_capabilities = 0;
+}
+
+bool MtaSaModernGameApi::IsAttached() const
+{
+    return m_api != nullptr;
+}
+
+bool MtaSaModernGameApi::HasCapability(uint64_t capability) const
+{
+    return m_api && (m_capabilities & capability) == capability;
+}
+
+MtaSaModernResult MtaSaModernGameApi::RegisterCallbacks(
+    const MtaSaModernCallbacks* callbacks,
+    void* user) const
+{
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
+    if (!HasCapability(MTA_SAMODERN_CAP_LIFECYCLE) || !m_api->set_callbacks)
+        return MTA_SAMODERN_UNSUPPORTED;
+    return m_api->set_callbacks(m_api->context, callbacks, user);
+}
+
+MtaSaModernResult MtaSaModernGameApi::GetFrameInfo(
+    MtaSaModernFrameInfo* frameOut) const
+{
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
+    if (!HasCapability(MTA_SAMODERN_CAP_FRAME_CALLBACKS) || !m_api->get_frame_info)
+        return MTA_SAMODERN_UNSUPPORTED;
+    if (!frameOut)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
+
+    frameOut->struct_size = static_cast<uint32_t>(sizeof(*frameOut));
+    return m_api->get_frame_info(m_api->context, frameOut);
+}
+
+MtaSaModernResult MtaSaModernGameApi::SetWorldPaused(bool paused) const
+{
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
+    if (!HasCapability(MTA_SAMODERN_CAP_LIFECYCLE) || !m_api->set_world_paused)
+        return MTA_SAMODERN_UNSUPPORTED;
+    return m_api->set_world_paused(m_api->context, paused ? 1 : 0);
+}
+
+MtaSaModernResult MtaSaModernGameApi::GetLocalPlayerState(
+    MtaSaModernEntityState* stateOut) const
+{
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
+    if (!HasCapability(MTA_SAMODERN_CAP_LOCAL_PLAYER) ||
+        !m_api->get_local_player || !m_api->get_entity_state)
+        return MTA_SAMODERN_UNSUPPORTED;
+    if (!stateOut)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
+
+    MtaSaModernEntityHandle localPlayer = MTA_SAMODERN_INVALID_ENTITY;
+    const MtaSaModernResult getPlayerResult =
+        m_api->get_local_player(m_api->context, &localPlayer);
+    if (getPlayerResult != MTA_SAMODERN_OK)
+        return getPlayerResult;
+    if (localPlayer == MTA_SAMODERN_INVALID_ENTITY)
+        return MTA_SAMODERN_NOT_READY;
+
+    stateOut->struct_size = static_cast<uint32_t>(sizeof(*stateOut));
+    return m_api->get_entity_state(m_api->context, localPlayer, stateOut);
+}
