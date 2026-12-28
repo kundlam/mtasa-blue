@@ -8,6 +8,12 @@ namespace
 {
     int g_failures = 0;
     bool g_lastPaused = false;
+    MtaSaModernTransform g_lastTransform{};
+    MtaSaModernVec3 g_lastVelocity{};
+    float g_lastHealth = 0.0f;
+    float g_lastArmour = 0.0f;
+    bool g_lastVisible = false;
+    bool g_lastUsesCollision = false;
     const MtaSaModernEntityHandle g_testLocalPlayerHandle = UINT64_C(0x0000000100000001);
 
 #define CHECK(condition) \
@@ -80,6 +86,60 @@ namespace
         return MTA_SAMODERN_OK;
     }
 
+    MtaSaModernResult MTA_SAMODERN_CALL SetEntityTransform(
+        void*, MtaSaModernEntityHandle entity, const MtaSaModernTransform* transform)
+    {
+        if (!transform)
+            return MTA_SAMODERN_INVALID_ARGUMENT;
+        if (entity != g_testLocalPlayerHandle)
+            return MTA_SAMODERN_INVALID_HANDLE;
+        g_lastTransform = *transform;
+        return MTA_SAMODERN_OK;
+    }
+
+    MtaSaModernResult MTA_SAMODERN_CALL SetEntityVelocity(
+        void*, MtaSaModernEntityHandle entity, const MtaSaModernVec3* velocity)
+    {
+        if (!velocity)
+            return MTA_SAMODERN_INVALID_ARGUMENT;
+        if (entity != g_testLocalPlayerHandle)
+            return MTA_SAMODERN_INVALID_HANDLE;
+        g_lastVelocity = *velocity;
+        return MTA_SAMODERN_OK;
+    }
+
+    MtaSaModernResult MTA_SAMODERN_CALL SetEntityHealth(
+        void*, MtaSaModernEntityHandle entity, float health, float armour)
+    {
+        if (entity != g_testLocalPlayerHandle)
+            return MTA_SAMODERN_INVALID_HANDLE;
+        g_lastHealth = health;
+        g_lastArmour = armour;
+        return MTA_SAMODERN_OK;
+    }
+
+    MtaSaModernResult MTA_SAMODERN_CALL SetEntityVisible(
+        void*, MtaSaModernEntityHandle entity, int32_t visible)
+    {
+        if (entity != g_testLocalPlayerHandle)
+            return MTA_SAMODERN_INVALID_HANDLE;
+        if (visible != 0 && visible != 1)
+            return MTA_SAMODERN_INVALID_ARGUMENT;
+        g_lastVisible = visible != 0;
+        return MTA_SAMODERN_OK;
+    }
+
+    MtaSaModernResult MTA_SAMODERN_CALL SetEntityUsesCollision(
+        void*, MtaSaModernEntityHandle entity, int32_t enabled)
+    {
+        if (entity != g_testLocalPlayerHandle)
+            return MTA_SAMODERN_INVALID_HANDLE;
+        if (enabled != 0 && enabled != 1)
+            return MTA_SAMODERN_INVALID_ARGUMENT;
+        g_lastUsesCollision = enabled != 0;
+        return MTA_SAMODERN_OK;
+    }
+
 MtaSaModernApi MakeLifecycleApi()
     {
         MtaSaModernApi api{};
@@ -90,6 +150,21 @@ MtaSaModernApi MakeLifecycleApi()
         api.set_callbacks = &SetCallbacks;
         api.get_frame_info = &GetFrameInfo;
         api.set_world_paused = &SetWorldPaused;
+        return api;
+    }
+
+    MtaSaModernApi MakeLocalPlayerMutationApi()
+    {
+        MtaSaModernApi api = MakeLifecycleApi();
+        api.capabilities |= MTA_SAMODERN_CAP_LOCAL_PLAYER |
+                            MTA_SAMODERN_CAP_LOCAL_PLAYER_MUTATION;
+        api.get_local_player = &GetLocalPlayer;
+        api.get_entity_state = &GetEntityState;
+        api.set_entity_transform = &SetEntityTransform;
+        api.set_entity_velocity = &SetEntityVelocity;
+        api.set_entity_health = &SetEntityHealth;
+        api.set_entity_visible = &SetEntityVisible;
+        api.set_entity_uses_collision = &SetEntityUsesCollision;
         return api;
     }
 
@@ -112,6 +187,27 @@ MtaSaModernApi MakeLifecycleApi()
         api.get_local_player = &GetLocalPlayer;
         api.get_entity_state = &GetEntityState;
         CHECK(MtaSaModernValidateApi(&api, MTA_SAMODERN_CAP_LOCAL_PLAYER) == MTA_SAMODERN_API_ERROR_NONE);
+    }
+
+    void TestValidLocalPlayerMutationTable()
+    {
+        const MtaSaModernApi api = MakeLocalPlayerMutationApi();
+        CHECK(MtaSaModernValidateApi(
+                  &api,
+                  MTA_SAMODERN_CAP_LOCAL_PLAYER |
+                      MTA_SAMODERN_CAP_LOCAL_PLAYER_MUTATION) ==
+              MTA_SAMODERN_API_ERROR_NONE);
+    }
+
+    void TestRejectsIncompleteLocalPlayerMutationTable()
+    {
+        MtaSaModernApi api = MakeLifecycleApi();
+        api.capabilities |= MTA_SAMODERN_CAP_LOCAL_PLAYER |
+                            MTA_SAMODERN_CAP_LOCAL_PLAYER_MUTATION;
+        api.get_local_player = &GetLocalPlayer;
+        api.get_entity_state = &GetEntityState;
+        CHECK(MtaSaModernValidateApi(&api, 0) ==
+              MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING);
     }
 
     void TestRejectsLocalPlayerWithoutStateReader()
@@ -170,16 +266,13 @@ MtaSaModernApi MakeLifecycleApi()
 
     void TestHighLevelConsumerWrapper()
     {
-        MtaSaModernApi api = MakeLifecycleApi();
-        api.capabilities |= MTA_SAMODERN_CAP_LOCAL_PLAYER;
-        api.get_local_player = &GetLocalPlayer;
-        api.get_entity_state = &GetEntityState;
+        MtaSaModernApi api = MakeLocalPlayerMutationApi();
 
         MtaSaModernGameApi gameApi;
         MtaSaModernApiError error = MTA_SAMODERN_API_ERROR_NONE;
         const uint64_t required =
             MTA_SAMODERN_CAP_LIFECYCLE | MTA_SAMODERN_CAP_FRAME_CALLBACKS |
-            MTA_SAMODERN_CAP_LOCAL_PLAYER;
+            MTA_SAMODERN_CAP_LOCAL_PLAYER | MTA_SAMODERN_CAP_LOCAL_PLAYER_MUTATION;
 
         CHECK(gameApi.BindApi(&api, required, &error));
         CHECK(error == MTA_SAMODERN_API_ERROR_NONE);
@@ -219,6 +312,26 @@ MtaSaModernApi MakeLifecycleApi()
         CHECK(player.velocity.x == 1.0f);
         CHECK(player.health == 87.0f);
         CHECK(player.armour == 25.0f);
+
+        MtaSaModernTransform newTransform{};
+        newTransform.position = {100.0f, 200.0f, 300.0f};
+        newTransform.rotation = {0.0f, 0.0f, 2.0f};
+        CHECK(gameApi.SetEntityTransform(playerHandle, &newTransform) == MTA_SAMODERN_OK);
+        CHECK(g_lastTransform.position.x == 100.0f);
+        CHECK(g_lastTransform.rotation.z == 2.0f);
+
+        MtaSaModernVec3 newVelocity{4.0f, 5.0f, 6.0f};
+        CHECK(gameApi.SetEntityVelocity(playerHandle, &newVelocity) == MTA_SAMODERN_OK);
+        CHECK(g_lastVelocity.y == 5.0f);
+
+        CHECK(gameApi.SetEntityHealth(playerHandle, 65.0f, 30.0f) == MTA_SAMODERN_OK);
+        CHECK(g_lastHealth == 65.0f);
+        CHECK(g_lastArmour == 30.0f);
+
+        CHECK(gameApi.SetEntityVisible(playerHandle, false) == MTA_SAMODERN_OK);
+        CHECK(!g_lastVisible);
+        CHECK(gameApi.SetEntityUsesCollision(playerHandle, true) == MTA_SAMODERN_OK);
+        CHECK(g_lastUsesCollision);
 
         gameApi.Reset();
         CHECK(!gameApi.IsAttached());
@@ -271,6 +384,8 @@ int main()
 
     TestValidLifecycleTable();
     TestValidLocalPlayerTable();
+    TestValidLocalPlayerMutationTable();
+    TestRejectsIncompleteLocalPlayerMutationTable();
     TestRejectsLocalPlayerWithoutStateReader();
     TestNullTable();
     TestRejectsShortTable();
