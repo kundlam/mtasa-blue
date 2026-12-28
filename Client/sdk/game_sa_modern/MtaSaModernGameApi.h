@@ -37,6 +37,24 @@ public:
         MtaSaModernEntityHandle entity,
         MtaSaModernEntityState* stateOut) const;
 
+
+    MtaSaModernResult SetEntityTransform(
+        MtaSaModernEntityHandle entity,
+        const MtaSaModernTransform* transform) const;
+    MtaSaModernResult SetEntityVelocity(
+        MtaSaModernEntityHandle entity,
+        const MtaSaModernVec3* velocity) const;
+    MtaSaModernResult SetEntityHealth(
+        MtaSaModernEntityHandle entity,
+        float health,
+        float armour) const;
+    MtaSaModernResult SetEntityVisible(
+        MtaSaModernEntityHandle entity,
+        bool visible) const;
+    MtaSaModernResult SetEntityUsesCollision(
+        MtaSaModernEntityHandle entity,
+        bool enabled) const;
+
     /* Reads the current local player into a caller-owned structure. */
     MtaSaModernResult GetLocalPlayerState(
         MtaSaModernEntityState* stateOut) const;
