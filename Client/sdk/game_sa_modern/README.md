@@ -5,7 +5,7 @@ This folder contains the versioned C ABI shared between the sa_modern game execu
 - MtaSaModernApi.h defines ABI version 1 and the initial lifecycle, frame, local-player, entity, streaming and input function table.
 - MtaSaModernApiClient.h/.cpp implements the MTA-side export resolver and defensive API-table validator. It can resolve MTA_SaModern_GetApi from the current process executable or an explicitly supplied Windows module handle.
 - premake5.lua defines an x64-Windows-only static library target, included in the main MTA workspace, so the resolver is compiled by the real Windows x64 Premake build. It is not linked into Client Core yet.
-- The first host implementation is committed in the companion fork at `kundlam/sa_modern`, branch `dev/mta-x64-host-api`: it exports MTA_SaModern_GetApi and implements lifecycle/frame callbacks and the main-thread pause call. The entity, streaming and remote-input capabilities remain unavailable.
+- The first host implementation is committed in the companion fork at `kundlam/sa_modern`, branch `dev/mta-x64-host-api`: it exports MTA_SaModern_GetApi and implements lifecycle/frame callbacks and the main-thread pause call. The local-player capability is read-only and returns a generation-checked handle plus a player state snapshot; remote entity creation/mutation, streaming and remote input remain unavailable.
 - No MTA CGame implementation consumes the table yet. This is not a game adapter and not a playable client.
 
 ## ABI rules
