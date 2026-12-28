@@ -80,22 +80,22 @@ The old x86 DLL names and build rules remain untouched. The new module names pre
 
 Do not expose sa_modern C++ classes, C++ standard-library types, RenderWare structures, or raw engine pointers directly across a DLL boundary. The engine is statically built into sa_modern, and its internal C++ ABI is not the same thing as MTA's SDK ABI.
 
-A versioned C ABI is defined in Client/sdk/game_sa_modern/MtaSaModernApi.h. The MTA-side consumer helper now exists in MtaSaModernApiClient.h/.cpp: it resolves MTA_SaModern_GetApi from the current Windows x64 process (or an explicit module handle), then validates ABI version, table size, required capabilities, and the function slots claimed by those capabilities. Standalone C11/C++ tests are in Tests/game_sa_modern_abi and a Windows x64 GitHub Actions workflow runs them. The host side is still only a contract: sa_modern does not yet export MTA_SaModern_GetApi, and no CGame adapter consumes the table.
+A versioned C ABI is defined in Client/sdk/game_sa_modern/MtaSaModernApi.h. The MTA-side consumer helper now exists in MtaSaModernApiClient.h/.cpp: it resolves MTA_SaModern_GetApi from the current Windows x64 process (or an explicit module handle), then validates ABI version, table size, required capabilities, and the function slots claimed by those capabilities. Standalone C11/C++ tests are in Tests/game_sa_modern_abi and a Windows x64 GitHub Actions workflow runs them. The host export MTA_SaModern_GetApi is implemented in the companion sa_modern fork (branch dev/mta-x64-host-api). It currently provides lifecycle, frame, pause and read-only local-player operations. The MTA-side typed consumer wrapper exists, but no concrete CGame/CPlayerPed adapter consumes it yet.
 
 Initial API groups, in implementation order:
 
-1. **Lifecycle** — API version query, engine-ready state, start/stop notification, frame-begin/frame-end notification.
-2. **Local player and time** — local player handle, game state, frame counter, delta/time-step and pause state.
-3. **Entity handles** — type/model queries, transform and velocity get/set, health/armour, visibility, create/remove remote ped/vehicle/object.
-4. **Input and control** — remote-player control state, weapon/aim/fire state, animation/task selection, local-player input gating.
-5. **Streaming** — request/release model, query model readiness, controlled memory-pressure callback.
-6. **Presentation** — HUD/radar/chat/nametag overlay draw callbacks and a renderer-neutral texture/material upload contract.
+1. **Lifecycle** — implemented: API version query, runtime state, callback registration, engine-ready/shutdown notification, frame-begin callback and main-thread pause.
+2. **Local player and time** — partially implemented: generation-checked local-player handle, read-only world snapshot, frame counter, delta/time-step and elapsed game time. Local-player mutation and model changes are not exposed.
+3. **Entity handles** — not implemented beyond local-player read-only state: transform and velocity mutation, health/armour mutation, visibility, remote ped/vehicle/object create/remove.
+4. **Input and control** — not implemented: remote-player control state, weapon/aim/fire state, animation/task selection and local-player input routing.
+5. **Streaming** — not implemented: request/release model, query model readiness and memory-pressure management.
+6. **Presentation** — not implemented: HUD/radar/chat/nametag overlay and renderer-neutral texture/material integration.
 
 Handles should be opaque fixed-width IDs (for example uint64_t), not DWORD* and not dereferenceable pointers. The API must reject stale handles and calls from the wrong thread. Every function should be optional only when a corresponding capability flag is absent; the adapter must not silently return fake success.
 
 ## MTA interface coverage matrix
 
-The first adapter must implement the CGame interface groups that are needed to join a server, create the local player, and render remote entities:
+The first adapter must implement the CGame interface groups needed for startup and basic player ownership. The retail x86 local-player path has been audited and its ownership rule is documented in docs/SA_MODERN_LOCAL_PLAYER_ADAPTER.md: MTA wraps the game's existing player ped rather than spawning a second local ped, and detaching MTA must not destroy the engine-owned player. The x64 adapter must preserve that rule using the opaque handle, not a raw engine pointer. It will eventually need:
 
 - GetPools, GetPlayerInfo, GetWorld, GetCamera, GetPad, GetStreaming, GetModelInfo, GetRenderWare.
 - Game state, pause, time-step, FPS and game lifecycle methods.
@@ -148,7 +148,8 @@ Do not call a milestone complete unless these pass:
 
 - Source audit: complete enough to define the runtime boundary.
 - sa_modern host ABI v1: implemented for lifecycle, frame callbacks, pause and read-only local-player snapshots; Windows x64 build validation is pending.
-- MTA-side ABI resolver/validator and typed consumer wrapper: implemented in the x64-only SDK target; host-table and wrapper tests are being run in Windows x64 CI.
+- MTA-side ABI resolver/validator and typed consumer wrapper: implemented in the x64-only SDK target; latest host-table and wrapper test runs are pending.
+- Retail x86 local-player ownership semantics: audited and documented; modern CPlayerPed/CPed wrapper is not yet implemented.
 - x64 Core and concrete 137-method `CGame` adapter: not implemented.
 - Multiplayer protocol integration, remote entity creation, streaming and input synchronization: not implemented.
 - Playable x64 MTA client: not available.
