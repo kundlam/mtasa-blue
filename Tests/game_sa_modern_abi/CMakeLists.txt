@@ -1,0 +1,24 @@
+cmake_minimum_required(VERSION 3.16)
+project(MtaSaModernAbiContract LANGUAGES C CXX)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+enable_testing()
+
+set(SA_MODERN_SDK_DIR "${CMAKE_CURRENT_LIST_DIR}/../../Client/sdk/game_sa_modern")
+
+add_library(mta_sa_modern_api_client STATIC
+    "${SA_MODERN_SDK_DIR}/MtaSaModernApiClient.cpp")
+target_include_directories(mta_sa_modern_api_client PUBLIC "${SA_MODERN_SDK_DIR}")
+
+add_executable(mta_sa_modern_api_client_tests api_client_tests.cpp)
+target_link_libraries(mta_sa_modern_api_client_tests PRIVATE mta_sa_modern_api_client)
+add_test(NAME mta_sa_modern_api_client_tests COMMAND mta_sa_modern_api_client_tests)
+
+add_executable(mta_sa_modern_api_c_header_smoke api_header_c_smoke.c)
+target_include_directories(mta_sa_modern_api_c_header_smoke PRIVATE "${SA_MODERN_SDK_DIR}")
+add_test(NAME mta_sa_modern_api_c_header_smoke COMMAND mta_sa_modern_api_c_header_smoke)
