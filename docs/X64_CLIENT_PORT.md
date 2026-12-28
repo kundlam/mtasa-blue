@@ -43,3 +43,37 @@ Keep these boundaries explicit:
 
 ## Current status
 Architecture audit only. No x64 MTA client has been implemented or built yet.
+
+
+## Critical CI finding (2026-12-28 audit)
+
+The upstream Windows x64 CI success on 2026-12-25 is **not a successful x64 MTA client build**:
+- Workflow: https://github.com/multitheftauto/mtasa-blue/blob/master/.github/workflows/build.yaml
+- Run: https://github.com/multitheftauto/mtasa-blue/actions/runs/51726118322/job/159904048114
+- The job log explicitly says these projects are "not selected for building in solution configuration Release|x64":
+  - Client Launcher
+  - Client Core
+  - Client Deathmatch
+  - Client SDK
+  - Client Webbrowser
+  - Game SA
+  - Loader
+  - Loader Proxy
+  - Multiplayer SA
+  - GUI / CEGUI-related client projects
+  - Lua_Client and other client-only vendor projects
+- The project scripts explain why: Client/game_sa/premake5.lua, Client/core/premake5.lua, Client/multiplayer_sa/premake5.lua, Client/loader/premake5.lua, and Client/mods/deathmatch/premake5.lua each contain an architecture:not x86 filter followed by ExcludeFromBuild.
+- Therefore the Windows x64 matrix entry builds only the projects allowed in the x64 solution configuration. It does not produce a usable MTA x64 client. Treating the green x64 matrix job as x64 client support would be incorrect.
+
+## Revised critical path
+
+1. Preserve the current x86 client exactly as-is.
+2. Create a separate Game SA Modern adapter project for Windows x64. Do not remove the existing architecture:not x86 exclusions until the replacement adapter exists.
+3. Build/host the sa_modern engine as the game process. sa_modern currently builds a complete gta_sa.exe, not a drop-in game_sa.dll; its Windows x64 build uses its own source/project model and three renderers.
+4. Integrate MTA networking and gameplay above the new engine adapter. The current gtasamf embed framework is lifecycle/modding infrastructure, not an MTA protocol implementation and not a substitute for the MTA client.
+5. The first meaningful x64 milestone is a standalone host process that starts the sa_modern engine and loads a native MTA bridge. Only after frame, input, entity, streaming and render interfaces are exposed should the MTA network client be attached.
+6. Re-enable x64 builds for one client component at a time only after it has no dependency on the x86 engine adapter.
+
+## Known engine integration distinction
+
+gtasa-multiplatform-modding (gtasamf) supports an embedded x64 framework inside sa_modern. It has a versioned C ABI and lifecycle/frame hooks, but its documented gameplay interface is intentionally narrow (for example, gang-war callbacks and HUD/menu integration). It does not currently expose the full set of entity, ped, vehicle, model-streaming, collision and rendering operations required by the MTA client. Extending or bypassing that interface is part of the engine bridge work; do not describe gtasamf alone as an MTA port.
