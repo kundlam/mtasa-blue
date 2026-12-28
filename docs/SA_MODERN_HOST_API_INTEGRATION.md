@@ -1,6 +1,6 @@
 # sa_modern host-side integration map
 
-Status: initial host implementation committed to `kundlam/sa_modern` branch `dev/mta-x64-host-api`, with a shared C ABI, lifecycle/frame callbacks, main-thread pause and a read-only local-player snapshot. The MTA-side resolver/validator, typed `MtaSaModernGameApi` consumer wrapper, ABI tests and Windows x64 Premake SDK target are committed in this repository. The host build is being checked through the cross-repository CI workflow; there is still no MTA CGame adapter, embedded MTA Core or playable client.
+Status: initial host implementation committed to `kundlam/sa_modern` branch `dev/mta-x64-host-api`, with a shared C ABI, lifecycle/frame callbacks, main-thread pause and a read-only local-player snapshot. The MTA-side resolver/validator, typed `MtaSaModernGameApi` consumer wrapper, ABI tests and Windows x64 Premake SDK target are committed in this repository. The original x86 MTA local-player ownership path has been audited and documented; there is still no modern CPlayerPed/CPed adapter, embedded MTA Core or playable client. Cross-repository build and latest wrapper tests are queued or pending.
 
 ## Verified host lifecycle seams
 
@@ -29,11 +29,11 @@ The current engine-ready point is the first `CGame::Process` call, after the gam
 
 ## MTA adapter scope
 
-The current MTA SDK contract in `Client/sdk/game/CGame.h` contains 137 pure virtual methods. A concrete `CGame` adapter must implement the full vtable even if the first runtime milestone supports only a subset. Returning success from empty stubs would make the client appear initialized while leaving gameplay calls unsupported; the adapter must instead return explicit failure/default behaviour and gate dependent MTA subsystems until their operations exist.
+The current MTA SDK contract in `Client/sdk/game/CGame.h` contains 137 pure virtual methods. The inherited ped hierarchy is also substantial: `CPed.h` declares 80 pure virtual methods and `CPlayerPed.h` adds 6 of its own (in addition to inherited methods). A concrete `CGame` adapter must implement the full vtable even if the first runtime milestone supports only a subset. A local-player wrapper therefore needs a real CPed/CPlayerPed implementation, not just a handle-forwarding shell. Returning success from empty stubs would make the client appear initialized while leaving gameplay calls unsupported; the adapter must instead return explicit failure/default behaviour and gate dependent MTA subsystems until their operations exist.
 
 The current Premake layout is also explicit: the root workspace offers an x64 platform, but `Client/core`, `Client/game_sa`, `Client/multiplayer_sa`, `Client/loader` and `Client/mods/deathmatch` mark non-x86 builds as `ExcludeFromBuild`. `Client/sdk` itself is excluded from build as a header-only project. Enabling the platform selector alone therefore does not produce an x64 MTA client. The bridge work needs a new x64 game adapter target and a separate, carefully scoped Core port; the retail game adapter must remain x86-only.
 
-The adapter should be introduced in stages: (1) prove that the x64 game module loads and resolves the host ABI; (2) implement lifecycle, timing and pause/state calls; (3) implement streaming and local-player essentials; (4) add remote ped/vehicle/object operations; (5) enable MTA subsystems only as their dependencies are genuinely supported. Multiplayer hooks that assume retail absolute addresses must be replaced with host callbacks, not re-enabled on x64.
+The adapter should be introduced in stages: (1) prove that the x64 game module loads and resolves the host ABI; (2) implement lifecycle, timing and pause/state calls; (3) build a native-player wrapper that preserves the existing GTA player object and the x86 MTA ownership semantics; (4) implement model streaming/assignment and the task, weapon, clothes and animation operations required by CClientPed; (5) add remote ped/vehicle/object operations; (6) enable MTA subsystems only as their dependencies are genuinely supported. Multiplayer hooks that assume retail absolute addresses must be replaced with host callbacks, not re-enabled on x64.
 
 ## First supported capability set
 
