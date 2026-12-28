@@ -31,6 +31,12 @@ public:
     MtaSaModernResult GetFrameInfo(MtaSaModernFrameInfo* frameOut) const;
     MtaSaModernResult SetWorldPaused(bool paused) const;
 
+    MtaSaModernResult GetLocalPlayerHandle(
+        MtaSaModernEntityHandle* entityOut) const;
+    MtaSaModernResult GetEntityState(
+        MtaSaModernEntityHandle entity,
+        MtaSaModernEntityState* stateOut) const;
+
     /* Reads the current local player into a caller-owned structure. */
     MtaSaModernResult GetLocalPlayerState(
         MtaSaModernEntityState* stateOut) const;
