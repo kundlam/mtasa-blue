@@ -88,7 +88,7 @@ Initial API groups, in implementation order:
 2. **Local player and time** — partially implemented: generation-checked local-player handle, world snapshot, frame counter, delta/time-step and elapsed game time. Basic local-player transform (position/heading), velocity, health/armour, visibility and collision changes are exposed through a separate capability; model changes, tasks, weapons and vehicle occupancy are not exposed.
 3. **Entity handles** — local-player mutation is implemented; remote ped/vehicle/object create/remove and remote entity mutation remain unavailable.
 4. **Input and control** — not implemented: remote-player control state, weapon/aim/fire state, animation/task selection and local-player input routing.
-5. **Streaming** — partially implemented: non-blocking DFF model request and loaded-state query. No model reference acquisition/release, model assignment, memory-pressure management or custom-archive model support is exposed.
+5. **Streaming** — partially implemented: non-blocking DFF model request and loaded-state query. Requests can be prioritized, but they do not pin references. No model reference acquisition/release, model assignment, memory-pressure management or custom-archive model support is exposed.
 6. **Presentation** — not implemented: HUD/radar/chat/nametag overlay and renderer-neutral texture/material integration.
 
 Handles should be opaque fixed-width IDs (for example uint64_t), not DWORD* and not dereferenceable pointers. The API must reject stale handles and calls from the wrong thread. Every function should be optional only when a corresponding capability flag is absent; the adapter must not silently return fake success.
