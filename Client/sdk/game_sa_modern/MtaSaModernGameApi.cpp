@@ -97,25 +97,52 @@ MtaSaModernResult MtaSaModernGameApi::SetWorldPaused(bool paused) const
     return m_api->set_world_paused(m_api->context, paused ? 1 : 0);
 }
 
-MtaSaModernResult MtaSaModernGameApi::GetLocalPlayerState(
+MtaSaModernResult MtaSaModernGameApi::GetLocalPlayerHandle(
+    MtaSaModernEntityHandle* entityOut) const
+{
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
+    if (!HasCapability(MTA_SAMODERN_CAP_LOCAL_PLAYER) || !m_api->get_local_player)
+        return MTA_SAMODERN_UNSUPPORTED;
+    if (!entityOut)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
+
+    *entityOut = MTA_SAMODERN_INVALID_ENTITY;
+    return m_api->get_local_player(m_api->context, entityOut);
+}
+
+MtaSaModernResult MtaSaModernGameApi::GetEntityState(
+    MtaSaModernEntityHandle entity,
     MtaSaModernEntityState* stateOut) const
 {
     if (!m_api)
         return MTA_SAMODERN_NOT_READY;
-    if (!HasCapability(MTA_SAMODERN_CAP_LOCAL_PLAYER) ||
-        !m_api->get_local_player || !m_api->get_entity_state)
+    if (!HasCapability(MTA_SAMODERN_CAP_LOCAL_PLAYER) &&
+        !HasCapability(MTA_SAMODERN_CAP_REMOTE_ENTITIES))
         return MTA_SAMODERN_UNSUPPORTED;
+    if (!m_api->get_entity_state)
+        return MTA_SAMODERN_UNSUPPORTED;
+    if (!stateOut)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
+    if (entity == MTA_SAMODERN_INVALID_ENTITY)
+        return MTA_SAMODERN_INVALID_HANDLE;
+
+    stateOut->struct_size = static_cast<uint32_t>(sizeof(*stateOut));
+    return m_api->get_entity_state(m_api->context, entity, stateOut);
+}
+
+MtaSaModernResult MtaSaModernGameApi::GetLocalPlayerState(
+    MtaSaModernEntityState* stateOut) const
+{
     if (!stateOut)
         return MTA_SAMODERN_INVALID_ARGUMENT;
 
     MtaSaModernEntityHandle localPlayer = MTA_SAMODERN_INVALID_ENTITY;
-    const MtaSaModernResult getPlayerResult =
-        m_api->get_local_player(m_api->context, &localPlayer);
+    const MtaSaModernResult getPlayerResult = GetLocalPlayerHandle(&localPlayer);
     if (getPlayerResult != MTA_SAMODERN_OK)
         return getPlayerResult;
     if (localPlayer == MTA_SAMODERN_INVALID_ENTITY)
         return MTA_SAMODERN_NOT_READY;
 
-    stateOut->struct_size = static_cast<uint32_t>(sizeof(*stateOut));
-    return m_api->get_entity_state(m_api->context, localPlayer, stateOut);
+    return GetEntityState(localPlayer, stateOut);
 }
