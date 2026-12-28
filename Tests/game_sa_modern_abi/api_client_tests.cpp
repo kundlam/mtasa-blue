@@ -14,6 +14,9 @@ namespace
     float g_lastArmour = 0.0f;
     bool g_lastVisible = false;
     bool g_lastUsesCollision = false;
+    uint32_t g_lastRequestedModelId = 0;
+    uint32_t g_lastModelRequestFlags = 0;
+    bool g_testModelLoaded = true;
     const MtaSaModernEntityHandle g_testLocalPlayerHandle = UINT64_C(0x0000000100000001);
 
 #define CHECK(condition) \
@@ -140,6 +143,25 @@ namespace
         return MTA_SAMODERN_OK;
     }
 
+    MtaSaModernResult MTA_SAMODERN_CALL RequestModel(
+        void*, uint32_t modelId, uint32_t flags)
+    {
+        g_lastRequestedModelId = modelId;
+        g_lastModelRequestFlags = flags;
+        return MTA_SAMODERN_OK;
+    }
+
+    MtaSaModernResult MTA_SAMODERN_CALL IsModelLoaded(
+        void*, uint32_t modelId, int32_t* loadedOut)
+    {
+        if (!loadedOut)
+            return MTA_SAMODERN_INVALID_ARGUMENT;
+        if (modelId != 7)
+            return MTA_SAMODERN_INVALID_ARGUMENT;
+        *loadedOut = g_testModelLoaded ? 1 : 0;
+        return MTA_SAMODERN_OK;
+    }
+
 MtaSaModernApi MakeLifecycleApi()
     {
         MtaSaModernApi api{};
@@ -153,7 +175,16 @@ MtaSaModernApi MakeLifecycleApi()
         return api;
     }
 
-    MtaSaModernApi MakeLocalPlayerMutationApi()
+        MtaSaModernApi MakeStreamingApi()
+    {
+        MtaSaModernApi api = MakeLifecycleApi();
+        api.capabilities |= MTA_SAMODERN_CAP_STREAMING;
+        api.request_model = &RequestModel;
+        api.is_model_loaded = &IsModelLoaded;
+        return api;
+    }
+
+MtaSaModernApi MakeLocalPlayerMutationApi()
     {
         MtaSaModernApi api = MakeLifecycleApi();
         api.capabilities |= MTA_SAMODERN_CAP_LOCAL_PLAYER |
@@ -197,6 +228,22 @@ MtaSaModernApi MakeLifecycleApi()
                   MTA_SAMODERN_CAP_LOCAL_PLAYER |
                       MTA_SAMODERN_CAP_LOCAL_PLAYER_MUTATION) ==
               MTA_SAMODERN_API_ERROR_NONE);
+    }
+
+    void TestValidStreamingTable()
+    {
+        const MtaSaModernApi api = MakeStreamingApi();
+        CHECK(MtaSaModernValidateApi(&api, MTA_SAMODERN_CAP_STREAMING) ==
+              MTA_SAMODERN_API_ERROR_NONE);
+    }
+
+    void TestRejectsStreamingCapabilityWithoutLoadedQuery()
+    {
+        MtaSaModernApi api = MakeLifecycleApi();
+        api.capabilities |= MTA_SAMODERN_CAP_STREAMING;
+        api.request_model = &RequestModel;
+        CHECK(MtaSaModernValidateApi(&api, 0) ==
+              MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING);
     }
 
     void TestRejectsIncompleteLocalPlayerMutationTable()
@@ -354,6 +401,28 @@ MtaSaModernApi MakeLifecycleApi()
         CHECK(gameApi.SetEntityUsesCollision(playerHandle, true) == MTA_SAMODERN_OK);
         CHECK(g_lastUsesCollision);
 
+        MtaSaModernApi streamingApi = MakeStreamingApi();
+        CHECK(gameApi.BindApi(
+            &streamingApi,
+            MTA_SAMODERN_CAP_LIFECYCLE |
+                MTA_SAMODERN_CAP_FRAME_CALLBACKS |
+                MTA_SAMODERN_CAP_STREAMING,
+            &error));
+        g_lastRequestedModelId = 0;
+        g_lastModelRequestFlags = 0;
+        CHECK(gameApi.RequestModel(7, MTA_SAMODERN_MODEL_REQUEST_PRIORITY) ==
+              MTA_SAMODERN_OK);
+        CHECK(g_lastRequestedModelId == 7);
+        CHECK(g_lastModelRequestFlags == MTA_SAMODERN_MODEL_REQUEST_PRIORITY);
+
+        int32_t loaded = 0;
+        g_testModelLoaded = true;
+        CHECK(gameApi.IsModelLoaded(7, &loaded) == MTA_SAMODERN_OK);
+        CHECK(loaded == 1);
+        g_testModelLoaded = false;
+        CHECK(gameApi.IsModelLoaded(7, &loaded) == MTA_SAMODERN_OK);
+        CHECK(loaded == 0);
+
         gameApi.Reset();
         CHECK(!gameApi.IsAttached());
         CHECK(gameApi.GetRuntimeState(&runtimeState) == MTA_SAMODERN_NOT_READY);
@@ -367,6 +436,9 @@ MtaSaModernApi MakeLifecycleApi()
 
         MtaSaModernEntityState player{};
         CHECK(gameApi.GetLocalPlayerState(&player) == MTA_SAMODERN_UNSUPPORTED);
+        CHECK(gameApi.RequestModel(7) == MTA_SAMODERN_UNSUPPORTED);
+        int32_t loaded = 0;
+        CHECK(gameApi.IsModelLoaded(7, &loaded) == MTA_SAMODERN_UNSUPPORTED);
     }
 
 #if defined(_WIN32) && defined(_WIN64)
@@ -406,6 +478,8 @@ int main()
     TestValidLifecycleTable();
     TestValidLocalPlayerTable();
     TestValidLocalPlayerMutationTable();
+    TestValidStreamingTable();
+    TestRejectsStreamingCapabilityWithoutLoadedQuery();
     TestRejectsIncompleteLocalPlayerMutationTable();
     TestRejectsLocalPlayerWithoutStateReader();
     TestNullTable();
