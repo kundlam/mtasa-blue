@@ -17,6 +17,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: dev/x64-client-port
+          fetch-depth: 0
       - name: Apply repository clang-format rules
         shell: pwsh
         run: ./utils/clang-format.ps1 -Verbose
