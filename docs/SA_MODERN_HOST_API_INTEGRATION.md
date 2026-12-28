@@ -27,6 +27,14 @@ The current sa_modern source already embeds gtasamf using a versioned C ABI. Tha
 
 The exact engine-ready point remains an implementation decision to verify in the host fork. The early gtasamf start in `WinMain` proves that a host API can exist before engine initialization; it does not prove that the engine is ready at that point.
 
+## MTA adapter scope
+
+The current MTA SDK contract in `Client/sdk/game/CGame.h` contains 137 pure virtual methods. A concrete `CGame` adapter must implement the full vtable even if the first runtime milestone supports only a subset. Returning success from empty stubs would make the client appear initialized while leaving gameplay calls unsupported; the adapter must instead return explicit failure/default behaviour and gate dependent MTA subsystems until their operations exist.
+
+The current Premake layout is also explicit: the root workspace offers an x64 platform, but `Client/core`, `Client/game_sa`, `Client/multiplayer_sa`, `Client/loader` and `Client/mods/deathmatch` mark non-x86 builds as `ExcludeFromBuild`. `Client/sdk` itself is excluded from build as a header-only project. Enabling the platform selector alone therefore does not produce an x64 MTA client. The bridge work needs a new x64 game adapter target and a separate, carefully scoped Core port; the retail game adapter must remain x86-only.
+
+The adapter should be introduced in stages: (1) prove that the x64 game module loads and resolves the host ABI; (2) implement lifecycle, timing and pause/state calls; (3) implement streaming and local-player essentials; (4) add remote ped/vehicle/object operations; (5) enable MTA subsystems only as their dependencies are genuinely supported. Multiplayer hooks that assume retail absolute addresses must be replaced with host callbacks, not re-enabled on x64.
+
 ## First supported capability set
 
 The first host implementation should advertise only capabilities whose operations are truly implemented:
