@@ -12,7 +12,8 @@ enable_testing()
 set(SA_MODERN_SDK_DIR "${CMAKE_CURRENT_LIST_DIR}/../../Client/sdk/game_sa_modern")
 
 add_library(mta_sa_modern_api_client STATIC
-    "${SA_MODERN_SDK_DIR}/MtaSaModernApiClient.cpp")
+    "${SA_MODERN_SDK_DIR}/MtaSaModernApiClient.cpp"
+    "${SA_MODERN_SDK_DIR}/MtaSaModernGameApi.cpp")
 target_include_directories(mta_sa_modern_api_client PUBLIC "${SA_MODERN_SDK_DIR}")
 
 add_executable(mta_sa_modern_api_client_tests api_client_tests.cpp)
