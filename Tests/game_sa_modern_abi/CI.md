@@ -7,3 +7,6 @@ It configures the CMake test project with the Visual Studio x64 generator, build
 The MTA workspace additionally contains an x64-Windows-only Premake static-library target at `Client/sdk/game_sa_modern`. That target compiles the production API resolver/validator into the actual MTA Windows x64 solution. It is not yet linked into Client Core or a game adapter.
 
 A successful ABI test does not mean the separate sa_modern host export exists, nor does it mean the MTA client is playable. The host implementation and the 137-method `CGame` adapter remain separate milestones.
+
+
+The MTA-side `MtaSaModernGameApi` wrapper is compiled into the test library and is exercised against a fake versioned host table. Tests cover attach/bind, lifecycle state, frame snapshots, pause forwarding, local-player state snapshots, reset, and unsupported capability results.
