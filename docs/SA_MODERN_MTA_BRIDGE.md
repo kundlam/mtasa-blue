@@ -1,6 +1,6 @@
 # sa_modern ↔ MTA x64 bridge: source-level integration map
 
-Status: source audit, versioned host contract, MTA-side API resolver/validator and ABI tests, and an initial sa_modern host export with lifecycle, frame and read-only local-player support. The MTA CGame adapter, multiplayer adapter and playable client are still not implemented.
+Status: source audit, versioned host contract, MTA-side API resolver/validator, typed consumer wrapper and ABI tests, and an initial sa_modern host export with lifecycle, frame and read-only local-player support. The MTA CGame adapter, multiplayer adapter and playable client are still not implemented.
 
 ## Executive decision
 
