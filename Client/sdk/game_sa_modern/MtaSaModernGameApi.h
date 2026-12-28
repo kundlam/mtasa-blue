@@ -1,0 +1,41 @@
+/*
+ * High-level MTA-side wrapper for the sa_modern host ABI.
+ *
+ * The wrapper owns no engine objects and never exposes a raw sa_modern pointer.
+ */
+#pragma once
+
+#include "MtaSaModernApiClient.h"
+
+class MtaSaModernGameApi
+{
+public:
+    bool AttachFromCurrentProcess(
+        uint64_t requiredCapabilities,
+        MtaSaModernApiError* errorOut = nullptr);
+
+    bool BindApi(
+        const MtaSaModernApi* api,
+        uint64_t requiredCapabilities,
+        MtaSaModernApiError* errorOut = nullptr);
+
+    void Reset();
+
+    bool IsAttached() const;
+    bool HasCapability(uint64_t capability) const;
+
+    MtaSaModernResult GetRuntimeState(uint32_t* stateOut) const;
+    MtaSaModernResult RegisterCallbacks(
+        const MtaSaModernCallbacks* callbacks,
+        void* user) const;
+    MtaSaModernResult GetFrameInfo(MtaSaModernFrameInfo* frameOut) const;
+    MtaSaModernResult SetWorldPaused(bool paused) const;
+
+    /* Reads the current local player into a caller-owned structure. */
+    MtaSaModernResult GetLocalPlayerState(
+        MtaSaModernEntityState* stateOut) const;
+
+private:
+    const MtaSaModernApi* m_api = nullptr;
+    uint64_t m_capabilities = 0;
+};
