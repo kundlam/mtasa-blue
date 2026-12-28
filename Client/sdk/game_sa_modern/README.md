@@ -4,6 +4,7 @@ This folder contains the versioned C ABI shared between the sa_modern game execu
 
 - MtaSaModernApi.h defines ABI version 1 and the initial lifecycle, frame, local-player, entity, streaming and input function table.
 - MtaSaModernApiClient.h/.cpp implements the MTA-side export resolver and defensive API-table validator. It can resolve MTA_SaModern_GetApi from the current process executable or an explicitly supplied Windows module handle.
+- premake5.lua defines an x64-Windows-only static library target, included in the main MTA workspace, so the resolver is compiled by the real Windows x64 Premake build. It is not linked into Client Core yet.
 - The host implementation is still missing: the sa_modern executable does not yet export MTA_SaModern_GetApi.
 - No MTA CGame implementation consumes the table yet. This is not a game adapter and not a playable client.
 
