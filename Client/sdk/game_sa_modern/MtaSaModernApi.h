@@ -64,7 +64,11 @@ extern "C"
         MTA_SAMODERN_CAP_LOCAL_PLAYER_MUTATION = (uint64_t)1 << 6
     };
 
-    enum MtaSaModernEntityKind
+    enum MtaSaModernModelRequestFlag {
+    MTA_SAMODERN_MODEL_REQUEST_PRIORITY = (uint32_t)1 << 0
+};
+
+enum MtaSaModernEntityKind
     {
         MTA_SAMODERN_ENTITY_PED = 1,
         MTA_SAMODERN_ENTITY_VEHICLE = 2,
