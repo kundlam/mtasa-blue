@@ -27,9 +27,7 @@ enum MtaSaModernApiError
  * it. Unknown capability bits and appended fields are intentionally tolerated
  * so a newer host can remain compatible with an older consumer.
  */
-MtaSaModernApiError MtaSaModernValidateApi(
-    const MtaSaModernApi* api,
-    uint64_t requiredCapabilities);
+MtaSaModernApiError MtaSaModernValidateApi(const MtaSaModernApi* api, uint64_t requiredCapabilities);
 
 const char* MtaSaModernApiErrorString(MtaSaModernApiError error);
 
@@ -38,7 +36,4 @@ const char* MtaSaModernApiErrorString(MtaSaModernApiError error);
  * inspect the current process executable (the intended sa_modern deployment).
  * The returned table is owned by the host and remains valid until host shutdown.
  */
-const MtaSaModernApi* MtaSaModernLoadApiFromModule(
-    void* hostModule,
-    uint64_t requiredCapabilities,
-    MtaSaModernApiError* errorOut);
+const MtaSaModernApi* MtaSaModernLoadApiFromModule(void* hostModule, uint64_t requiredCapabilities, MtaSaModernApiError* errorOut);

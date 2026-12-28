@@ -3,71 +3,63 @@
 #include <stddef.h>
 
 #if defined(_WIN32)
-#    ifndef WIN32_LEAN_AND_MEAN
-#        define WIN32_LEAN_AND_MEAN
-#    endif
-#    include <windows.h>
+    #ifndef WIN32_LEAN_AND_MEAN
+        #define WIN32_LEAN_AND_MEAN
+    #endif
+    #include <windows.h>
 #endif
 
 namespace
 {
-bool HasCapability(const MtaSaModernApi& api, uint64_t capability)
-{
-    return (api.capabilities & capability) != 0;
-}
+    bool HasCapability(const MtaSaModernApi& api, uint64_t capability)
+    {
+        return (api.capabilities & capability) != 0;
+    }
 
-bool HasAllCapabilities(const MtaSaModernApi& api, uint64_t capabilities)
-{
-    return (api.capabilities & capabilities) == capabilities;
-}
+    bool HasAllCapabilities(const MtaSaModernApi& api, uint64_t capabilities)
+    {
+        return (api.capabilities & capabilities) == capabilities;
+    }
 
-MtaSaModernApiError CheckClaimedCapabilityEntries(const MtaSaModernApi& api)
-{
-    if (HasCapability(api, MTA_SAMODERN_CAP_LIFECYCLE) &&
-        (!api.get_runtime_state || !api.set_callbacks || !api.set_world_paused))
-        return MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING;
+    MtaSaModernApiError CheckClaimedCapabilityEntries(const MtaSaModernApi& api)
+    {
+        if (HasCapability(api, MTA_SAMODERN_CAP_LIFECYCLE) && (!api.get_runtime_state || !api.set_callbacks || !api.set_world_paused))
+            return MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING;
 
-    if (HasCapability(api, MTA_SAMODERN_CAP_FRAME_CALLBACKS) &&
-        (!api.set_callbacks || !api.get_frame_info))
-        return MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING;
+        if (HasCapability(api, MTA_SAMODERN_CAP_FRAME_CALLBACKS) && (!api.set_callbacks || !api.get_frame_info))
+            return MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING;
 
-    if (HasCapability(api, MTA_SAMODERN_CAP_LOCAL_PLAYER) && !api.get_local_player)
-        return MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING;
+        if (HasCapability(api, MTA_SAMODERN_CAP_LOCAL_PLAYER) && !api.get_local_player)
+            return MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING;
 
-    if (HasCapability(api, MTA_SAMODERN_CAP_REMOTE_ENTITIES) &&
-        (!api.create_entity || !api.destroy_entity || !api.get_entity_state ||
-         !api.set_entity_transform || !api.set_entity_velocity ||
-         !api.set_entity_health || !api.set_entity_visible))
-        return MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING;
+        if (HasCapability(api, MTA_SAMODERN_CAP_REMOTE_ENTITIES) &&
+            (!api.create_entity || !api.destroy_entity || !api.get_entity_state || !api.set_entity_transform || !api.set_entity_velocity ||
+             !api.set_entity_health || !api.set_entity_visible))
+            return MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING;
 
-    if (HasCapability(api, MTA_SAMODERN_CAP_STREAMING) &&
-        (!api.request_model || !api.is_model_loaded))
-        return MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING;
+        if (HasCapability(api, MTA_SAMODERN_CAP_STREAMING) && (!api.request_model || !api.is_model_loaded))
+            return MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING;
 
-    if (HasCapability(api, MTA_SAMODERN_CAP_REMOTE_INPUT) && !api.set_remote_input)
-        return MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING;
+        if (HasCapability(api, MTA_SAMODERN_CAP_REMOTE_INPUT) && !api.set_remote_input)
+            return MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING;
 
-    return MTA_SAMODERN_API_ERROR_NONE;
-}
+        return MTA_SAMODERN_API_ERROR_NONE;
+    }
 
-void SetError(MtaSaModernApiError* errorOut, MtaSaModernApiError error)
-{
-    if (errorOut)
-        *errorOut = error;
-}
-} // namespace
+    void SetError(MtaSaModernApiError* errorOut, MtaSaModernApiError error)
+    {
+        if (errorOut)
+            *errorOut = error;
+    }
+}  // namespace
 
-MtaSaModernApiError MtaSaModernValidateApi(
-    const MtaSaModernApi* api,
-    uint64_t requiredCapabilities)
+MtaSaModernApiError MtaSaModernValidateApi(const MtaSaModernApi* api, uint64_t requiredCapabilities)
 {
     if (!api)
         return MTA_SAMODERN_API_ERROR_NULL_TABLE;
 
     /* Check the size before reading any field beyond struct_size. */
-    const size_t requiredV1Size =
-        offsetof(MtaSaModernApi, set_remote_input) +
-        sizeof(((MtaSaModernApi*)nullptr)->set_remote_input);
+    const size_t requiredV1Size = offsetof(MtaSaModernApi, set_remote_input) + sizeof(((MtaSaModernApi*)nullptr)->set_remote_input);
     if (api->struct_size < requiredV1Size)
         return MTA_SAMODERN_API_ERROR_STRUCT_TOO_SMALL;
 
@@ -112,10 +104,7 @@ const char* MtaSaModernApiErrorString(MtaSaModernApiError error)
     }
 }
 
-const MtaSaModernApi* MtaSaModernLoadApiFromModule(
-    void* hostModule,
-    uint64_t requiredCapabilities,
-    MtaSaModernApiError* errorOut)
+const MtaSaModernApi* MtaSaModernLoadApiFromModule(void* hostModule, uint64_t requiredCapabilities, MtaSaModernApiError* errorOut)
 {
 #if defined(_WIN32) && defined(_WIN64)
     HMODULE module = static_cast<HMODULE>(hostModule);
@@ -128,8 +117,7 @@ const MtaSaModernApi* MtaSaModernLoadApiFromModule(
         return nullptr;
     }
 
-    const auto getApi = reinterpret_cast<MtaSaModernGetApiFn>(
-        GetProcAddress(module, MTA_SAMODERN_GET_API_SYMBOL));
+    const auto getApi = reinterpret_cast<MtaSaModernGetApiFn>(GetProcAddress(module, MTA_SAMODERN_GET_API_SYMBOL));
     if (!getApi)
     {
         SetError(errorOut, MTA_SAMODERN_API_ERROR_EXPORT_NOT_FOUND);
@@ -143,8 +131,7 @@ const MtaSaModernApi* MtaSaModernLoadApiFromModule(
         return nullptr;
     }
 
-    const MtaSaModernApiError validationError =
-        MtaSaModernValidateApi(api, requiredCapabilities);
+    const MtaSaModernApiError validationError = MtaSaModernValidateApi(api, requiredCapabilities);
     SetError(errorOut, validationError);
     return validationError == MTA_SAMODERN_API_ERROR_NONE ? api : nullptr;
 #else
