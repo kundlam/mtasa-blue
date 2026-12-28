@@ -199,6 +199,16 @@ MtaSaModernApi MakeLifecycleApi()
         CHECK(gameApi.SetWorldPaused(true) == MTA_SAMODERN_OK);
         CHECK(g_lastPaused);
 
+        MtaSaModernEntityHandle playerHandle = MTA_SAMODERN_INVALID_ENTITY;
+        CHECK(gameApi.GetLocalPlayerHandle(&playerHandle) == MTA_SAMODERN_OK);
+        CHECK(playerHandle == g_testLocalPlayerHandle);
+
+        MtaSaModernEntityState rawState{};
+        CHECK(gameApi.GetEntityState(playerHandle, &rawState) == MTA_SAMODERN_OK);
+        CHECK(rawState.model_id == 7);
+        CHECK(gameApi.GetEntityState(MTA_SAMODERN_INVALID_ENTITY, &rawState) ==
+              MTA_SAMODERN_INVALID_HANDLE);
+
         MtaSaModernEntityState player{};
         CHECK(gameApi.GetLocalPlayerState(&player) == MTA_SAMODERN_OK);
         CHECK(player.kind == MTA_SAMODERN_ENTITY_PED);
