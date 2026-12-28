@@ -34,7 +34,10 @@ MtaSaModernResult MTA_SAMODERN_CALL SetCallbacks(
 MtaSaModernResult MTA_SAMODERN_CALL GetFrameInfo(void*, MtaSaModernFrameInfo* frameOut)
 {
     if (frameOut)
+    {
+        frameOut->struct_size = sizeof(MtaSaModernFrameInfo);
         frameOut->frame_number = 1;
+    }
     return MTA_SAMODERN_OK;
 }
 
@@ -53,6 +56,12 @@ MtaSaModernApi MakeLifecycleApi()
     api.set_callbacks = &SetCallbacks;
     api.get_frame_info = &GetFrameInfo;
     api.set_world_paused = &SetWorldPaused;
+    return api;
+}
+
+MtaSaModernApi& HostApi()
+{
+    static MtaSaModernApi api = MakeLifecycleApi();
     return api;
 }
 
@@ -111,7 +120,38 @@ void TestAcceptsAppendedFutureFields()
     CHECK(MtaSaModernValidateApi(&api, MTA_SAMODERN_CAP_LIFECYCLE) ==
           MTA_SAMODERN_API_ERROR_NONE);
 }
+
+#if defined(_WIN32) && defined(_WIN64)
+void TestResolvesExportFromCurrentExecutable()
+{
+    MtaSaModernApiError error = MTA_SAMODERN_API_ERROR_NONE;
+    const uint64_t required =
+        MTA_SAMODERN_CAP_LIFECYCLE | MTA_SAMODERN_CAP_FRAME_CALLBACKS;
+    const MtaSaModernApi* api = MtaSaModernLoadApiFromModule(nullptr, required, &error);
+
+    CHECK(api != nullptr);
+    CHECK(error == MTA_SAMODERN_API_ERROR_NONE);
+    if (api)
+    {
+        uint32_t state = MTA_SAMODERN_STATE_FAILED;
+        CHECK(api->get_runtime_state(api->context, &state) == MTA_SAMODERN_OK);
+        CHECK(state == MTA_SAMODERN_STATE_READY);
+    }
+}
+#endif
 } // namespace
+
+#if defined(_WIN32) && defined(_WIN64)
+/* Export a controlled host entry point from this test executable. */
+extern "C" __declspec(dllexport) const MtaSaModernApi* MTA_SAMODERN_CALL
+MTA_SaModern_GetApi(uint32_t requestedAbiVersion, uint32_t callerStructSize)
+{
+    if (requestedAbiVersion != MTA_SAMODERN_ABI_VERSION ||
+        callerStructSize < sizeof(MtaSaModernApi))
+        return nullptr;
+    return &HostApi();
+}
+#endif
 
 int main()
 {
@@ -127,7 +167,9 @@ int main()
     TestRejectsEntityCapabilityWithoutCompleteSlots();
     TestAcceptsAppendedFutureFields();
 
-#if !defined(_WIN32) || !defined(_WIN64)
+#if defined(_WIN32) && defined(_WIN64)
+    TestResolvesExportFromCurrentExecutable();
+#else
     MtaSaModernApiError loadError = MTA_SAMODERN_API_ERROR_NONE;
     CHECK(MtaSaModernLoadApiFromModule(nullptr, 0, &loadError) == nullptr);
     CHECK(loadError == MTA_SAMODERN_API_ERROR_PLATFORM_UNSUPPORTED);
