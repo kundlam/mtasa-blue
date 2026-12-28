@@ -131,6 +131,91 @@ MtaSaModernResult MtaSaModernGameApi::GetEntityState(
     return m_api->get_entity_state(m_api->context, entity, stateOut);
 }
 
+MtaSaModernResult MtaSaModernGameApi::SetEntityTransform(
+    MtaSaModernEntityHandle entity,
+    const MtaSaModernTransform* transform) const
+{
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
+    if (!HasCapability(MTA_SAMODERN_CAP_LOCAL_PLAYER_MUTATION) &&
+        !HasCapability(MTA_SAMODERN_CAP_REMOTE_ENTITIES))
+        return MTA_SAMODERN_UNSUPPORTED;
+    if (!m_api->set_entity_transform)
+        return MTA_SAMODERN_UNSUPPORTED;
+    if (!transform)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
+    if (entity == MTA_SAMODERN_INVALID_ENTITY)
+        return MTA_SAMODERN_INVALID_HANDLE;
+    return m_api->set_entity_transform(m_api->context, entity, transform);
+}
+
+MtaSaModernResult MtaSaModernGameApi::SetEntityVelocity(
+    MtaSaModernEntityHandle entity,
+    const MtaSaModernVec3* velocity) const
+{
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
+    if (!HasCapability(MTA_SAMODERN_CAP_LOCAL_PLAYER_MUTATION) &&
+        !HasCapability(MTA_SAMODERN_CAP_REMOTE_ENTITIES))
+        return MTA_SAMODERN_UNSUPPORTED;
+    if (!m_api->set_entity_velocity)
+        return MTA_SAMODERN_UNSUPPORTED;
+    if (!velocity)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
+    if (entity == MTA_SAMODERN_INVALID_ENTITY)
+        return MTA_SAMODERN_INVALID_HANDLE;
+    return m_api->set_entity_velocity(m_api->context, entity, velocity);
+}
+
+MtaSaModernResult MtaSaModernGameApi::SetEntityHealth(
+    MtaSaModernEntityHandle entity,
+    float health,
+    float armour) const
+{
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
+    if (!HasCapability(MTA_SAMODERN_CAP_LOCAL_PLAYER_MUTATION) &&
+        !HasCapability(MTA_SAMODERN_CAP_REMOTE_ENTITIES))
+        return MTA_SAMODERN_UNSUPPORTED;
+    if (!m_api->set_entity_health)
+        return MTA_SAMODERN_UNSUPPORTED;
+    if (entity == MTA_SAMODERN_INVALID_ENTITY)
+        return MTA_SAMODERN_INVALID_HANDLE;
+    return m_api->set_entity_health(m_api->context, entity, health, armour);
+}
+
+MtaSaModernResult MtaSaModernGameApi::SetEntityVisible(
+    MtaSaModernEntityHandle entity,
+    bool visible) const
+{
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
+    if (!HasCapability(MTA_SAMODERN_CAP_LOCAL_PLAYER_MUTATION) &&
+        !HasCapability(MTA_SAMODERN_CAP_REMOTE_ENTITIES))
+        return MTA_SAMODERN_UNSUPPORTED;
+    if (!m_api->set_entity_visible)
+        return MTA_SAMODERN_UNSUPPORTED;
+    if (entity == MTA_SAMODERN_INVALID_ENTITY)
+        return MTA_SAMODERN_INVALID_HANDLE;
+    return m_api->set_entity_visible(m_api->context, entity, visible ? 1 : 0);
+}
+
+MtaSaModernResult MtaSaModernGameApi::SetEntityUsesCollision(
+    MtaSaModernEntityHandle entity,
+    bool enabled) const
+{
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
+    if (!HasCapability(MTA_SAMODERN_CAP_LOCAL_PLAYER_MUTATION) &&
+        !HasCapability(MTA_SAMODERN_CAP_REMOTE_ENTITIES))
+        return MTA_SAMODERN_UNSUPPORTED;
+    if (!m_api->set_entity_uses_collision)
+        return MTA_SAMODERN_UNSUPPORTED;
+    if (entity == MTA_SAMODERN_INVALID_ENTITY)
+        return MTA_SAMODERN_INVALID_HANDLE;
+    return m_api->set_entity_uses_collision(m_api->context, entity, enabled ? 1 : 0);
+}
+
 MtaSaModernResult MtaSaModernGameApi::GetLocalPlayerState(
     MtaSaModernEntityState* stateOut) const
 {
