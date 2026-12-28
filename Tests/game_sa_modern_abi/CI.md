@@ -1,0 +1,9 @@
+# sa_modern bridge CI coverage
+
+The Windows x64 job is defined in `.github/workflows/sa-modern-abi-tests.yml`.
+
+It configures the CMake test project with the Visual Studio x64 generator, builds the C11 and C++ ABI test executables, and runs CTest. On Windows x64, `api_client_tests.cpp` also exports a test implementation of `MTA_SaModern_GetApi` from the test executable and verifies that `MtaSaModernLoadApiFromModule(nullptr, ...)` resolves the symbol from the current process and can call the returned API table.
+
+The MTA workspace additionally contains an x64-Windows-only Premake static-library target at `Client/sdk/game_sa_modern`. That target compiles the production API resolver/validator into the actual MTA Windows x64 solution. It is not yet linked into Client Core or a game adapter.
+
+A successful ABI test does not mean the separate sa_modern host export exists, nor does it mean the MTA client is playable. The host implementation and the 137-method `CGame` adapter remain separate milestones.
