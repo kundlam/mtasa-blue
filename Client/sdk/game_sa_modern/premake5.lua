@@ -14,7 +14,9 @@ project "Game SA Modern Bridge SDK"
 		"premake5.lua",
 		"MtaSaModernApi.h",
 		"MtaSaModernApiClient.h",
-		"MtaSaModernApiClient.cpp"
+		"MtaSaModernApiClient.cpp",
+		"MtaSaModernGameApi.h",
+		"MtaSaModernGameApi.cpp"
 	}
 
 	includedirs {
