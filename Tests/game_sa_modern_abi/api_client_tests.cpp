@@ -45,7 +45,26 @@ namespace
         return MTA_SAMODERN_OK;
     }
 
-    MtaSaModernApi MakeLifecycleApi()
+    MtaSaModernResult MTA_SAMODERN_CALL GetLocalPlayer(
+    void*, MtaSaModernEntityHandle* entityOut)
+{
+    if (!entityOut)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
+    *entityOut = 1;
+    return MTA_SAMODERN_OK;
+}
+
+MtaSaModernResult MTA_SAMODERN_CALL GetEntityState(
+    void*, MtaSaModernEntityHandle, MtaSaModernEntityState* stateOut)
+{
+    if (!stateOut)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
+    stateOut->struct_size = static_cast<uint32_t>(sizeof(*stateOut));
+    stateOut->kind = MTA_SAMODERN_ENTITY_PED;
+    return MTA_SAMODERN_OK;
+}
+
+MtaSaModernApi MakeLifecycleApi()
     {
         MtaSaModernApi api{};
         api.struct_size = static_cast<uint32_t>(sizeof(api));
@@ -68,6 +87,23 @@ namespace
     {
         const MtaSaModernApi api = MakeLifecycleApi();
         CHECK(MtaSaModernValidateApi(&api, MTA_SAMODERN_CAP_LIFECYCLE | MTA_SAMODERN_CAP_FRAME_CALLBACKS) == MTA_SAMODERN_API_ERROR_NONE);
+    }
+
+    void TestValidLocalPlayerTable()
+    {
+        MtaSaModernApi api = MakeLifecycleApi();
+        api.capabilities |= MTA_SAMODERN_CAP_LOCAL_PLAYER;
+        api.get_local_player = &GetLocalPlayer;
+        api.get_entity_state = &GetEntityState;
+        CHECK(MtaSaModernValidateApi(&api, MTA_SAMODERN_CAP_LOCAL_PLAYER) == MTA_SAMODERN_API_ERROR_NONE);
+    }
+
+    void TestRejectsLocalPlayerWithoutStateReader()
+    {
+        MtaSaModernApi api = MakeLifecycleApi();
+        api.capabilities |= MTA_SAMODERN_CAP_LOCAL_PLAYER;
+        api.get_local_player = &GetLocalPlayer;
+        CHECK(MtaSaModernValidateApi(&api, 0) == MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING);
     }
 
     void TestNullTable()
@@ -151,6 +187,8 @@ int main()
     static_assert(sizeof(MtaSaModernVec3) == 12, "vector layout is part of ABI v1");
 
     TestValidLifecycleTable();
+    TestValidLocalPlayerTable();
+    TestRejectsLocalPlayerWithoutStateReader();
     TestNullTable();
     TestRejectsShortTable();
     TestRejectsAbiMismatch();
