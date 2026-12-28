@@ -20,6 +20,8 @@ add_executable(mta_sa_modern_api_client_tests api_client_tests.cpp)
 target_link_libraries(mta_sa_modern_api_client_tests PRIVATE mta_sa_modern_api_client)
 add_test(NAME mta_sa_modern_api_client_tests COMMAND mta_sa_modern_api_client_tests)
 
+# Exercises lifecycle, local-player, mutation, streaming and struct-size compatibility.
+
 add_executable(mta_sa_modern_api_c_header_smoke api_header_c_smoke.c)
 target_include_directories(mta_sa_modern_api_c_header_smoke PRIVATE "${SA_MODERN_SDK_DIR}")
 add_test(NAME mta_sa_modern_api_c_header_smoke COMMAND mta_sa_modern_api_c_header_smoke)
