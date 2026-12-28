@@ -59,7 +59,8 @@ extern "C"
         MTA_SAMODERN_CAP_LOCAL_PLAYER = (uint64_t)1 << 2,
         MTA_SAMODERN_CAP_REMOTE_ENTITIES = (uint64_t)1 << 3,
         MTA_SAMODERN_CAP_STREAMING = (uint64_t)1 << 4,
-        MTA_SAMODERN_CAP_REMOTE_INPUT = (uint64_t)1 << 5
+        MTA_SAMODERN_CAP_REMOTE_INPUT = (uint64_t)1 << 5,
+        MTA_SAMODERN_CAP_LOCAL_PLAYER_MUTATION = (uint64_t)1 << 6
     };
 
     enum MtaSaModernEntityKind
@@ -173,6 +174,7 @@ extern "C"
         MtaSaModernResult(MTA_SAMODERN_CALL* request_model)(void* context, uint32_t model_id, uint32_t flags);
         MtaSaModernResult(MTA_SAMODERN_CALL* is_model_loaded)(void* context, uint32_t model_id, int32_t* loaded_out);
         MtaSaModernResult(MTA_SAMODERN_CALL* set_remote_input)(void* context, MtaSaModernEntityHandle ped, const MtaSaModernRemoteInput* input);
+        MtaSaModernResult(MTA_SAMODERN_CALL* set_entity_uses_collision)(void* context, MtaSaModernEntityHandle entity, int32_t enabled);
     } MtaSaModernApi;
 
     /*
