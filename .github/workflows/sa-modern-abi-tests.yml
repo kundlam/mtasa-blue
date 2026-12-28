@@ -1,0 +1,27 @@
+name: sa_modern ABI consumer tests
+
+on:
+  push:
+    branches:
+      - dev/x64-client-port
+    paths:
+      - "Client/sdk/game_sa_modern/**"
+      - "Tests/game_sa_modern_abi/**"
+      - ".github/workflows/sa-modern-abi-tests.yml"
+  pull_request:
+    paths:
+      - "Client/sdk/game_sa_modern/**"
+      - "Tests/game_sa_modern_abi/**"
+      - ".github/workflows/sa-modern-abi-tests.yml"
+
+jobs:
+  abi-tests:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure x64 tests
+        run: cmake -S Tests/game_sa_modern_abi -B build/sa-modern-abi -A x64
+      - name: Build tests
+        run: cmake --build build/sa-modern-abi --config Release
+      - name: Run tests
+        run: ctest --test-dir build/sa-modern-abi -C Release --output-on-failure
