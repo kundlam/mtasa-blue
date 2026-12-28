@@ -216,6 +216,32 @@ MtaSaModernResult MtaSaModernGameApi::SetEntityUsesCollision(
     return m_api->set_entity_uses_collision(m_api->context, entity, enabled ? 1 : 0);
 }
 
+MtaSaModernResult MtaSaModernGameApi::RequestModel(
+    uint32_t modelId,
+    uint32_t flags) const
+{
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
+    if (!HasCapability(MTA_SAMODERN_CAP_STREAMING) || !m_api->request_model)
+        return MTA_SAMODERN_UNSUPPORTED;
+    return m_api->request_model(m_api->context, modelId, flags);
+}
+
+MtaSaModernResult MtaSaModernGameApi::IsModelLoaded(
+    uint32_t modelId,
+    int32_t* loadedOut) const
+{
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
+    if (!HasCapability(MTA_SAMODERN_CAP_STREAMING) || !m_api->is_model_loaded)
+        return MTA_SAMODERN_UNSUPPORTED;
+    if (!loadedOut)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
+
+    *loadedOut = 0;
+    return m_api->is_model_loaded(m_api->context, modelId, loadedOut);
+}
+
 MtaSaModernResult MtaSaModernGameApi::GetLocalPlayerState(
     MtaSaModernEntityState* stateOut) const
 {
