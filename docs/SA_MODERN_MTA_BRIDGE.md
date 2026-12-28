@@ -1,6 +1,6 @@
 # sa_modern ↔ MTA x64 bridge: source-level integration map
 
-Status: source audit and proposed host contract. This is not yet a compiled adapter or a playable client.
+Status: source audit, versioned host contract, MTA-side API resolver/validator and ABI tests. The sa_modern host export, CGame adapter, and playable client are still not implemented.
 
 ## Executive decision
 
@@ -80,7 +80,7 @@ The old x86 DLL names and build rules remain untouched. The new module names pre
 
 Do not expose sa_modern C++ classes, C++ standard-library types, RenderWare structures, or raw engine pointers directly across a DLL boundary. The engine is statically built into sa_modern, and its internal C++ ABI is not the same thing as MTA's SDK ABI.
 
-A draft versioned C ABI is now defined in Client/sdk/game_sa_modern/MtaSaModernApi.h, with its rules documented in Client/sdk/game_sa_modern/README.md. The header is only a contract at this stage: neither sa_modern nor an MTA module implements or consumes it yet. The intended host export is MTA_SaModern_GetApi, returning a const MtaSaModernApi*; the table contains struct_size, abi_version, a context pointer, lifecycle callbacks, frame/time queries, and opaque entity handles.
+A versioned C ABI is defined in Client/sdk/game_sa_modern/MtaSaModernApi.h. The MTA-side consumer helper now exists in MtaSaModernApiClient.h/.cpp: it resolves MTA_SaModern_GetApi from the current Windows x64 process (or an explicit module handle), then validates ABI version, table size, required capabilities, and the function slots claimed by those capabilities. Standalone C11/C++ tests are in Tests/game_sa_modern_abi and a Windows x64 GitHub Actions workflow runs them. The host side is still only a contract: sa_modern does not yet export MTA_SaModern_GetApi, and no CGame adapter consumes the table.
 
 Initial API groups, in implementation order:
 
