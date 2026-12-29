@@ -136,6 +136,9 @@ public:
         if (!m_controller || keyToken == INVALID_KEY_TOKEN)
             return false;
 
+        if (baseContext.mouseWheel)
+            m_controller->NotifyMouseWheelEvent();
+
         std::size_t processed = 0;
         for (const Entry& entry : m_entries)
         {
