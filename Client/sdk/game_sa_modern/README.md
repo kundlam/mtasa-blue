@@ -32,7 +32,8 @@ A standalone CMake test project is in Tests/game_sa_modern_abi. It verifies C11 
 
 ## Next implementation steps
 
-1. Export MTA_SaModern_GetApi from the sa_modern x64 executable and implement lifecycle/frame callbacks.
-2. Add the x64 game_sa_modern MTA module which resolves the export and implements the lifecycle part of MTA's CGame SDK.
-3. Add entity and streaming operations used by local-player creation and the first remote ped.
-4. Replace retail address-hook dependencies in multiplayer_sa with sa_modern callbacks.
+1. Add the x64 `game_sa_modern` MTA game module. Resolve the host export and implement the lifecycle/timing/pause subset of the MTA `CGame` interface.
+2. Embed MTA Core into the sa_modern process with explicit startup, shutdown and restart ordering; keep the retail x86 launcher/injection path separate.
+3. Wire the host's local-player snapshot, mutation, streaming, model-reference and model-assignment calls into an MTA-side `CPlayerPed/CPed` adapter and the existing `CClientPed::_CreateLocalModel/_DestroyLocalModel` lifecycle. Retain the active skin lease and release the old lease only after a successful swap.
+4. Add the missing task manager, weapon, clothes, animation and vehicle occupancy operations before enabling those CClientPed paths.
+5. Implement remote ped/vehicle/object handles and networking/resource synchronization, then replace retail absolute-address hooks with sa_modern callbacks.
