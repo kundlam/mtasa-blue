@@ -31,7 +31,7 @@ The validator rejects a null or header-truncated table, ABI mismatch, missing re
 
 A standalone CMake test project is in Tests/game_sa_modern_abi. It verifies C11 header compatibility, ABI layout assumptions, version/size checks, required capabilities, capability/function-slot consistency, and the typed consumer wrapper's lifecycle/frame/pause/local-player snapshot/mutation, streaming model-reference lease calls, lease-backed local-player model assignment, and session lifecycle/frame callback forwarding. The Windows x64 workflow runs these tests when the bridge SDK or tests change.
 
-Port planning: see [the source-derived CGame and ped adapter matrix](../../../docs/SA_MODERN_CGAME_PORT_MATRIX.md) for all 137 CGame methods and the 171-slot CPlayerPed inheritance chain, and [the Core embedding audit](../../../docs/SA_MODERN_CORE_EMBEDDING.md) for the actual Core initialization, D3D9 and shutdown blockers.
+Port planning: see [the source-derived CGame and ped adapter matrix](../../../docs/SA_MODERN_CGAME_PORT_MATRIX.md) for all 137 CGame methods and the 171-slot CPlayerPed inheritance chain, [the deathmatch bootstrap audit](../../../docs/SA_MODERN_DEATHMATCH_BOOTSTRAP.md) for constructor-time engine/GUI/network dependencies, and [the Core embedding audit](../../../docs/SA_MODERN_CORE_EMBEDDING.md) for the actual Core initialization, D3D9 and shutdown blockers.
 
 ## Next implementation steps
 
