@@ -17,6 +17,14 @@ namespace
     uint32_t g_lastRequestedModelId = 0;
     uint32_t g_lastModelRequestFlags = 0;
     bool g_testModelLoaded = true;
+    MtaSaModernModelReferenceHandle g_nextTestModelReference = 100;
+    MtaSaModernModelReferenceHandle g_lastAcquiredModelReference =
+        MTA_SAMODERN_INVALID_MODEL_REFERENCE;
+    MtaSaModernModelReferenceHandle g_lastReleasedModelReference =
+        MTA_SAMODERN_INVALID_MODEL_REFERENCE;
+    uint32_t g_modelReferenceAcquireCalls = 0;
+    uint32_t g_modelReferenceReleaseCalls = 0;
+    uint32_t g_lastModelReferenceModelId = 0;
     const MtaSaModernEntityHandle g_testLocalPlayerHandle = UINT64_C(0x0000000100000001);
 
 #define CHECK(condition) \
@@ -162,6 +170,38 @@ namespace
         return MTA_SAMODERN_OK;
     }
 
+    MtaSaModernResult MTA_SAMODERN_CALL AcquireModelReference(
+        void*,
+        uint32_t modelId,
+        uint32_t flags,
+        MtaSaModernModelReferenceHandle* referenceOut)
+    {
+        if (!referenceOut)
+            return MTA_SAMODERN_INVALID_ARGUMENT;
+        if (flags & ~MTA_SAMODERN_MODEL_REQUEST_PRIORITY)
+            return MTA_SAMODERN_INVALID_ARGUMENT;
+
+        *referenceOut = g_nextTestModelReference++;
+        g_lastAcquiredModelReference = *referenceOut;
+        g_lastModelReferenceModelId = modelId;
+        ++g_modelReferenceAcquireCalls;
+        return MTA_SAMODERN_OK;
+    }
+
+    MtaSaModernResult MTA_SAMODERN_CALL ReleaseModelReference(
+        void*,
+        MtaSaModernModelReferenceHandle reference)
+    {
+        if (reference == MTA_SAMODERN_INVALID_MODEL_REFERENCE ||
+            reference != g_lastAcquiredModelReference ||
+            reference == g_lastReleasedModelReference)
+            return MTA_SAMODERN_INVALID_HANDLE;
+
+        g_lastReleasedModelReference = reference;
+        ++g_modelReferenceReleaseCalls;
+        return MTA_SAMODERN_OK;
+    }
+
 MtaSaModernApi MakeLifecycleApi()
     {
         MtaSaModernApi api{};
@@ -181,6 +221,15 @@ MtaSaModernApi MakeLifecycleApi()
         api.capabilities |= MTA_SAMODERN_CAP_STREAMING;
         api.request_model = &RequestModel;
         api.is_model_loaded = &IsModelLoaded;
+        return api;
+    }
+
+    MtaSaModernApi MakeModelReferencesApi()
+    {
+        MtaSaModernApi api = MakeStreamingApi();
+        api.capabilities |= MTA_SAMODERN_CAP_MODEL_REFERENCES;
+        api.acquire_model_reference = &AcquireModelReference;
+        api.release_model_reference = &ReleaseModelReference;
         return api;
     }
 
@@ -332,6 +381,63 @@ MtaSaModernApi MakeLocalPlayerMutationApi()
         CHECK(MtaSaModernValidateApi(&api, MTA_SAMODERN_CAP_LIFECYCLE) == MTA_SAMODERN_API_ERROR_NONE);
     }
 
+    void TestValidModelReferencesTable()
+    {
+        const MtaSaModernApi api = MakeModelReferencesApi();
+        CHECK(MtaSaModernValidateApi(
+                  &api,
+                  MTA_SAMODERN_CAP_STREAMING |
+                      MTA_SAMODERN_CAP_MODEL_REFERENCES) ==
+              MTA_SAMODERN_API_ERROR_NONE);
+    }
+
+    void TestRejectsModelReferencesWithoutReleaseSlot()
+    {
+        MtaSaModernApi api = MakeModelReferencesApi();
+        api.release_model_reference = nullptr;
+        CHECK(MtaSaModernValidateApi(&api, 0) ==
+              MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING);
+    }
+
+    void TestHighLevelModelReferenceLeases()
+    {
+        MtaSaModernApi api = MakeModelReferencesApi();
+        MtaSaModernGameApi gameApi;
+        MtaSaModernApiError error = MTA_SAMODERN_API_ERROR_NONE;
+        CHECK(gameApi.BindApi(
+            &api,
+            MTA_SAMODERN_CAP_STREAMING |
+                MTA_SAMODERN_CAP_MODEL_REFERENCES,
+            &error));
+        CHECK(error == MTA_SAMODERN_API_ERROR_NONE);
+
+        g_modelReferenceAcquireCalls = 0;
+        g_modelReferenceReleaseCalls = 0;
+        g_lastReleasedModelReference = MTA_SAMODERN_INVALID_MODEL_REFERENCE;
+
+        MtaSaModernModelReferenceHandle first =
+            MTA_SAMODERN_INVALID_MODEL_REFERENCE;
+        MtaSaModernModelReferenceHandle second =
+            MTA_SAMODERN_INVALID_MODEL_REFERENCE;
+        CHECK(gameApi.AcquireModelReference(
+                  7, MTA_SAMODERN_MODEL_REQUEST_PRIORITY, &first) ==
+              MTA_SAMODERN_OK);
+        CHECK(gameApi.AcquireModelReference(7, 0, &second) == MTA_SAMODERN_OK);
+        CHECK(first != MTA_SAMODERN_INVALID_MODEL_REFERENCE);
+        CHECK(second != MTA_SAMODERN_INVALID_MODEL_REFERENCE);
+        CHECK(first != second);
+        CHECK(g_modelReferenceAcquireCalls == 2);
+        CHECK(g_lastModelReferenceModelId == 7);
+
+        CHECK(gameApi.ReleaseModelReference(first) == MTA_SAMODERN_OK);
+        CHECK(gameApi.ReleaseModelReference(first) == MTA_SAMODERN_INVALID_HANDLE);
+        CHECK(gameApi.ReleaseModelReference(second) == MTA_SAMODERN_OK);
+        CHECK(g_modelReferenceReleaseCalls == 2);
+        CHECK(gameApi.ReleaseModelReference(
+                  MTA_SAMODERN_INVALID_MODEL_REFERENCE) ==
+              MTA_SAMODERN_INVALID_HANDLE);
+    }
+
     void TestHighLevelConsumerWrapper()
     {
         MtaSaModernApi api = MakeLocalPlayerMutationApi();
@@ -439,6 +545,9 @@ MtaSaModernApi MakeLocalPlayerMutationApi()
         CHECK(gameApi.RequestModel(7) == MTA_SAMODERN_UNSUPPORTED);
         int32_t loaded = 0;
         CHECK(gameApi.IsModelLoaded(7, &loaded) == MTA_SAMODERN_UNSUPPORTED);
+        MtaSaModernModelReferenceHandle reference = MTA_SAMODERN_INVALID_MODEL_REFERENCE;
+        CHECK(gameApi.AcquireModelReference(7, 0, &reference) == MTA_SAMODERN_UNSUPPORTED);
+        CHECK(gameApi.ReleaseModelReference(1) == MTA_SAMODERN_UNSUPPORTED);
     }
 
 #if defined(_WIN32) && defined(_WIN64)
@@ -479,6 +588,9 @@ int main()
     TestValidLocalPlayerTable();
     TestValidLocalPlayerMutationTable();
     TestValidStreamingTable();
+    TestValidModelReferencesTable();
+    TestRejectsModelReferencesWithoutReleaseSlot();
+    TestHighLevelModelReferenceLeases();
     TestRejectsStreamingCapabilityWithoutLoadedQuery();
     TestRejectsIncompleteLocalPlayerMutationTable();
     TestRejectsLocalPlayerWithoutStateReader();
