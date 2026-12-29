@@ -194,3 +194,14 @@ The modern SDK now has an allocation-free `MtaSaModernControlBindingState` track
 `MtaSaModernInputController` now accepts individual bind updates through `BindControl`, `SetBindingPressed`, `SetBindingEnabled`, and `UnbindControl`. It merges those states with any already-aggregated logical states immediately before composition. Leaving gameplay resets held states to prevent stuck controls. The controller tests now exercise two separate bindings mapped to forward, including the case where one is released while the other remains held.
 
 This is still not a live Core event hook: no `CKeyBinds` code is compiled into the x64 path, and the Core remains excluded. A future adapter must assign stable IDs to actual `CGTAControlBind` objects and feed key-down/key-up, enable/disable, and focus-loss transitions on the game thread. Existing GUI/cursor policy and mouse-wheel special handling must be applied before marking a binding pressed. The standalone binding tracker does not claim to implement those policies.
+
+
+### Alignment with legacy `CKeyBinds` semantics
+
+A follow-up source inspection of `CKeyBinds::CallGTAControlBind`, `GetMultiGTAControlState`, `SetControlEnabled`, `SetAllControlsEnabled`, and `OnLoseFocus` refined the modern tracker contract:
+
+- Legacy aggregation is by `eControllerAction`, not by the address of an individual bind. The modern control index represents that logical action slot, so multiple bind IDs targeting one index are OR-aggregated.
+- A bind's pressed state is recorded even when the target gameplay control is disabled. The control-level enabled flag gates whether the aggregate reaches the composed pad state. Re-enabling a control makes a still-held bind contribute again, matching the legacy reset/rebuild behavior.
+- Per-bind activity and per-control gameplay enablement are separate concepts. The tracker exposes `SetEnabled` / `SetAllEnabled` for individual binding activity, and `SetControlEnabled` / `SetAllControlsEnabled` for the logical GTA-control gate.
+- Focus loss in the legacy path synthesizes key-up transitions through `ProcessKeyStroke`; the modern producer should do the same for every active bind, or call `ResetBindingStates` as a fail-safe when the source key state is no longer trustworthy.
+- GUI focus, cursor visibility/toggle policy, key-stroke vetoes, and mouse-wheel zoom suppression are evaluated in `ProcessKeyStroke` / `CallGTAControlBind`. They remain producer responsibilities and must be applied before calling `SetBindingPressed`. The modern tracker deliberately does not pretend to know window or GUI state.
