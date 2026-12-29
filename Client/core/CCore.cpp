@@ -1180,7 +1180,7 @@ bool CCore::IsModernGameplayActive() const
     // menu, console or chat-entry field owns keyboard focus.
     if (m_pLocalGUI)
     {
-        if (m_pLocalGUI->GetMainMenu() && m_pLocalGUI->GetMainMenu()->IsVisible())
+        if (m_pLocalGUI->GetMainMenu() && m_pLocalGUI->GetMainMenu()->IsGameplayInputBlocked())
             return false;
         if (m_pLocalGUI->GetConsole() && m_pLocalGUI->GetConsole()->IsVisible())
             return false;
