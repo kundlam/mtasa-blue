@@ -569,7 +569,13 @@ void CCore::EnableChatInput(char* szCommand, DWORD dwColor)
 {
     if (m_pLocalGUI)
     {
-        if (m_pGame->GetSystemState() == SystemState::GS_PLAYING_GAME && m_pModManager->IsLoaded() && !IsOfflineMod() && !m_pGame->IsAtMenu() &&
+#if defined(MTA_SAMODERN_CORE_INPUT)
+        const bool gameplayAvailable = IsModernGameplayActive() && !IsModernGameMenuOpen();
+#else
+        const bool gameplayAvailable =
+            m_pGame->GetSystemState() == SystemState::GS_PLAYING_GAME && !m_pGame->IsAtMenu();
+#endif
+        if (gameplayAvailable && m_pModManager->IsLoaded() && !IsOfflineMod() &&
             !m_pLocalGUI->GetMainMenu()->IsVisible() && !m_pLocalGUI->GetConsole()->IsVisible() && !m_pLocalGUI->IsChatBoxInputEnabled())
         {
             CChat* pChat = m_pLocalGUI->GetChat();
@@ -1525,7 +1531,12 @@ void CCore::DoPostFramePulse()
     }
 
     // This is the first frame in the menu?
-    if (m_pGame->GetSystemState() == SystemState::GS_FRONTEND)
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    const bool isFrontend = IsModernFrontendActive();
+#else
+    const bool isFrontend = m_pGame->GetSystemState() == SystemState::GS_FRONTEND;
+#endif
+    if (isFrontend)
     {
         if (m_menuFrame < 255)
             ++m_menuFrame;
@@ -1544,8 +1555,11 @@ void CCore::DoPostFramePulse()
                 }
             }
 
-            // Disable vsync while it's all dark
+            // Disable vsync while it's all dark. The modern renderer owns
+            // presentation policy and has no legacy CGame interface.
+#if !defined(MTA_SAMODERN_CORE_INPUT)
             m_pGame->DisableVSync();
+#endif
         }
 
         if (!m_bCrashDumpEncryptionDone && m_menuFrame >= 5 && m_pNet && m_pNet->IsReady())
@@ -1624,17 +1638,13 @@ void CCore::DoPostFramePulse()
                 "MTA_SAMODERN_MODULE", modulePath, static_cast<DWORD>(sizeof(modulePath)));
             if (pathLength > 0 && pathLength < static_cast<DWORD>(sizeof(modulePath)))
             {
-                const bool gameplayActive =
-                    m_pGame && m_pGame->GetSystemState() == SystemState::GS_PLAYING_GAME;
-                AttachModernGameModule(modulePath, gameplayActive);
+                AttachModernGameModule(modulePath);
             }
         }
     }
     else if (m_pModernInputRuntime && m_pModernInputRuntime->IsAttached())
     {
-        const bool gameplayActive =
-            m_pGame && m_pGame->GetSystemState() == SystemState::GS_PLAYING_GAME;
-        SetModernGameplayActive(gameplayActive);
+        SetModernGameplayActive(IsModernGameplayActive());
     }
 #endif
 
