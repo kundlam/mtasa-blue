@@ -18,6 +18,12 @@
 class MtaSaModernControlBindingState
 {
 public:
+    MtaSaModernControlBindingState() noexcept
+    {
+        for (bool& enabled : m_controlEnabled)
+            enabled = true;
+    }
+
     static constexpr std::size_t MAX_BINDINGS = 256;
     static constexpr uint32_t INVALID_BINDING = UINT32_MAX;
 
@@ -75,6 +81,20 @@ public:
         return true;
     }
 
+    bool SetControlEnabled(uint32_t control, bool enabled) noexcept
+    {
+        if (control >= MtaSaModernControlComposer::CONTROL_COUNT)
+            return false;
+        m_controlEnabled[control] = enabled;
+        return true;
+    }
+
+    void SetAllControlsEnabled(bool enabled) noexcept
+    {
+        for (bool& controlEnabled : m_controlEnabled)
+            controlEnabled = enabled;
+    }
+
     void SetAllEnabled(bool enabled) noexcept
     {
         for (Binding& binding : m_bindings)
@@ -106,6 +126,8 @@ public:
             return false;
 
         pressedOut = false;
+        if (!m_controlEnabled[control])
+            return true;
         for (const Binding& binding : m_bindings)
         {
             if (binding.occupied && binding.enabled &&
@@ -122,7 +144,8 @@ public:
     {
         for (const Binding& binding : m_bindings)
         {
-            if (binding.occupied && binding.enabled && binding.pressed)
+            if (binding.occupied && binding.enabled && binding.pressed &&
+                m_controlEnabled[binding.control])
                 controls[binding.control] = true;
         }
     }
@@ -150,5 +173,6 @@ private:
     }
 
     Binding m_bindings[MAX_BINDINGS]{};
+    bool m_controlEnabled[MtaSaModernControlComposer::CONTROL_COUNT]{};
     std::size_t m_bindingCount = 0;
 };
