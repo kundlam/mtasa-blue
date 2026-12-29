@@ -6,13 +6,20 @@ on:
       - dev/x64-client-port
     paths:
       - "Client/sdk/game_sa_modern/**"
-      - "docs/SA_MODERN_MTA_BRIDGE.md"
-      - "docs/SA_MODERN_HOST_API_INTEGRATION.md"
+      - "Tests/game_sa_modern_abi/**"
+      - "docs/SA_MODERN_*.md"
+      - "utils/clang-format-sa-modern-abi.ps1"
       - ".github/workflows/sa-modern-host-build.yml"
+      - ".github/workflows/sa-modern-abi-tests.yml"
       - ".github/workflows/format-sa-modern-abi-once.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: sa-modern-host-build-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   windows-x64:
@@ -23,20 +30,17 @@ jobs:
       - name: Checkout MTA bridge branch
         uses: actions/checkout@v4
         with:
+          ref: dev/x64-client-port
           persist-credentials: false
 
-      - name: Checkout companion sa_modern host branch
+      - name: Checkout companion sa_modern host and all pinned submodules
         uses: actions/checkout@v4
         with:
           repository: kundlam/sa_modern
           ref: dev/mta-x64-host-api
           path: sa_modern
           persist-credentials: false
-          submodules: false
-
-      - name: Checkout embedded gtasamf dependency
-        shell: bash
-        run: git -C sa_modern submodule update --init --depth 1 thirdparty/gtasamf
+          submodules: recursive
 
       - name: Cache Windows build libraries
         uses: actions/cache@v4
@@ -44,17 +48,41 @@ jobs:
           path: sa_modern/build/windows-libs/downloads
           key: sa-modern-windows-libs-${{ hashFiles('sa_modern/ide/vs2025/windows-libs.targets') }}
 
+      - name: Verify source dependencies
+        shell: pwsh
+        working-directory: sa_modern
+        run: |
+          $required = @(
+            "scm/compiler/CMakeLists.txt",
+            "scm/sources",
+            "datafiles/sources",
+            "thirdparty/gtasamf/CMakeLists.txt"
+          )
+          foreach ($item in $required) {
+            if (-not (Test-Path $item)) {
+              throw "Required submodule content is missing: $item"
+            }
+          }
+          git submodule status
+
       - name: Build sa_modern x64 executable
         working-directory: sa_modern
         run: python tools/windows.py --arch x64
 
-      - name: Verify executable architecture
-        shell: bash
+      - name: Verify executable architecture and host export
+        shell: pwsh
         run: |
-          test -f sa_modern/build/windows-x64/gta_sa.exe
-          test -f sa_modern/build/windows-x64/gta_sa.pdb
-          test -f sa_modern/build/windows-x64/gta_sa.symbols.txt
-          grep -q 'MTA_SaModern_GetApi' sa_modern/build/windows-x64/gta_sa.symbols.txt
+          $exe = "sa_modern/build/windows-x64/gta_sa.exe"
+          $pdb = "sa_modern/build/windows-x64/gta_sa.pdb"
+          $symbols = "sa_modern/build/windows-x64/gta_sa.symbols.txt"
+          foreach ($file in @($exe, $pdb, $symbols)) {
+            if (-not (Test-Path $file)) {
+              throw "Expected build output not found: $file"
+            }
+          }
+          if (-not (Select-String -Path $symbols -Pattern "MTA_SaModern_GetApi" -Quiet)) {
+            throw "MTA_SaModern_GetApi was not found in the linked symbol table."
+          }
 
       - name: Upload sa_modern x64 build
         uses: actions/upload-artifact@v4
