@@ -31,6 +31,17 @@ public:
         void* user);
     MtaSaModernResult Unregister();
 
+    // Call only after the module reports STOPPED: the host has already
+    // removed its callback table, so no callback can reach this bridge again.
+    void AbandonAfterHostShutdown() noexcept
+    {
+        m_registered = false;
+        m_handler = nullptr;
+        m_user = nullptr;
+        m_client = nullptr;
+        m_lastResult = MTA_SAMODERN_NOT_READY;
+    }
+
     bool IsRegistered() const noexcept { return m_registered; }
     MtaSaModernResult GetLastCallbackResult() const noexcept { return m_lastResult; }
 
