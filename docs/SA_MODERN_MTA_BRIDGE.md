@@ -151,5 +151,5 @@ Do not call a milestone complete unless these pass:
 - MTA-side ABI resolver/validator and typed consumer wrapper: implemented in the x64-only SDK target; latest host-table and wrapper test runs are pending.
 - Retail x86 local-player ownership semantics: audited and documented; modern CPlayerPed/CPed wrapper is not yet implemented.
 - x64 Core and concrete 137-method `CGame` adapter: not implemented.
-- Multiplayer protocol integration, remote entity creation, streaming and input synchronization: not implemented.
+- MTA multiplayer protocol integration, remote entity creation, remote-input synchronization and renderer integration: not implemented. Basic DFF streaming and model-reference leases are implemented; model assignment, memory-pressure management and custom archives are not.
 - Playable x64 MTA client: not available.
