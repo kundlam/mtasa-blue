@@ -89,13 +89,6 @@ public:
             (context.entityFlags & MTA_SAMODERN_ENTITY_FLAG_AIMING_GUN) != 0 &&
             controls[CONTROL_AIM];
 
-        if (!m_hasVehicleState || inVehicle != m_wasInVehicle)
-        {
-            m_wasInVehicle = inVehicle;
-            m_hasVehicleState = true;
-            ResetOpposingDirectionHistory();
-        }
-
         if (!inVehicle)
         {
             output.button_circle = controls[CONTROL_FIRE] && !detonator ? 255 : 0;
@@ -193,15 +186,6 @@ private:
         return preferNegative ? negativeValue : positiveValue;
     }
 
-    void ResetOpposingDirectionHistory() noexcept
-    {
-        m_lastForward = m_lastBackward = false;
-        m_lastLeft = m_lastRight = false;
-        m_moveForward = m_moveLeft = false;
-    }
-
-    bool m_hasVehicleState = false;
-    bool m_wasInVehicle = false;
     bool m_lastForward = false;
     bool m_lastBackward = false;
     bool m_lastLeft = false;
