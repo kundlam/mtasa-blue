@@ -133,11 +133,21 @@ int32_t MTA_SAMODERN_GAME_MODULE_CALL FakeGetControllerKey(
     return MTA_SAMODERN_OK;
 }
 
+int32_t MTA_SAMODERN_GAME_MODULE_CALL FakeGetGameState(uint32_t* flagsOut)
+{
+    if (!flagsOut)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
+    *flagsOut = MTA_SAMODERN_GAME_STATE_GAMEPLAY_ACTIVE |
+                MTA_SAMODERN_GAME_STATE_LOCAL_PLAYER;
+    return MTA_SAMODERN_OK;
+}
+
 int main()
 {
     constexpr uint64_t required =
         MTA_SAMODERN_CAP_LIFECYCLE | MTA_SAMODERN_CAP_FRAME_CALLBACKS |
-        MTA_SAMODERN_CAP_LOCAL_PLAYER | MTA_SAMODERN_CAP_CONTROLLER_CONFIG;
+        MTA_SAMODERN_CAP_LOCAL_PLAYER | MTA_SAMODERN_CAP_CONTROLLER_CONFIG |
+        MTA_SAMODERN_CAP_GAME_STATE;
 
     MtaSaModernGameModuleClient client;
     MtaSaModernGameModuleApiError error = MTA_SAMODERN_GAME_MODULE_API_ERROR_NONE;
@@ -158,13 +168,14 @@ int main()
     api.get_local_player = &FakeGetLocalPlayer;
     api.get_entity_state = &FakeGetEntityState;
     api.get_controller_key = &FakeGetControllerKey;
+    api.get_game_state = &FakeGetGameState;
 
     MtaSaModernGameModuleApi legacyApi = api;
-    legacyApi.capabilities &= ~MTA_SAMODERN_CAP_CONTROLLER_CONFIG;
+    legacyApi.capabilities &= ~(MTA_SAMODERN_CAP_CONTROLLER_CONFIG | MTA_SAMODERN_CAP_GAME_STATE);
     legacyApi.struct_size = static_cast<uint32_t>(
         offsetof(MtaSaModernGameModuleApi, get_local_pad_state));
     constexpr uint64_t legacyRequired =
-        required & ~MTA_SAMODERN_CAP_CONTROLLER_CONFIG;
+        required & ~(MTA_SAMODERN_CAP_CONTROLLER_CONFIG | MTA_SAMODERN_CAP_GAME_STATE);
     if (!client.BindApi(&legacyApi, legacyRequired, &error) ||
         error != MTA_SAMODERN_GAME_MODULE_API_ERROR_NONE)
         return 22;
@@ -204,6 +215,13 @@ int main()
         return 31;
     if (client.GetControllerKey(42u, 3u, nullptr) != MTA_SAMODERN_INVALID_ARGUMENT)
         return 32;
+    uint32_t gameStateFlags = 0;
+    if (client.GetGameState(&gameStateFlags) != MTA_SAMODERN_OK ||
+        gameStateFlags != (MTA_SAMODERN_GAME_STATE_GAMEPLAY_ACTIVE |
+                           MTA_SAMODERN_GAME_STATE_LOCAL_PLAYER))
+        return 33;
+    if (client.GetGameState(nullptr) != MTA_SAMODERN_INVALID_ARGUMENT)
+        return 34;
 
     uint32_t startError = 0;
     if (client.Start(&startError) != MTA_SAMODERN_OK || startError != 42u)
