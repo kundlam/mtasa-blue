@@ -1,8 +1,8 @@
 /*
  * MTA-side loader and validator for the sa_modern host ABI.
  *
- * This is consumer-side code. It does not implement the host export; sa_modern
- * must still provide MTA_SaModern_GetApi from its executable.
+ * This is consumer-side code. It does not implement the host export; the
+ * companion sa_modern host supplies MTA_SaModern_GetApi from its executable.
  */
 #pragma once
 
