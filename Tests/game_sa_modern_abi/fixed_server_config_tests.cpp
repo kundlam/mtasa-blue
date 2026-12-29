@@ -8,6 +8,7 @@ int main()
         MtaFixedServer::IsIPv4Literal("1.2.3") ||
         MtaFixedServer::IsIPv4Literal("1.2.3.256") ||
         MtaFixedServer::IsIPv4Literal("1.2.3.4.5") ||
+        MtaFixedServer::IsIPv4Literal("01.2.3.4") ||
         MtaFixedServer::IsIPv4Literal("host.example"))
         return 1;
 
