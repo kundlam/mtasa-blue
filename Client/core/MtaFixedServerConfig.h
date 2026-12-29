@@ -5,13 +5,12 @@
 /*
  * Single-server client configuration.
  *
- * Replace kServerIp with the server's literal IPv4 address. Keep the port in
- * this one place as well. 0.0.0.0 is an intentional unconfigured sentinel:
- * the client refuses every connection until a real server address is set.
+ * Change kServerIp and kServerPort here when the target server changes.
+ * 127.0.0.1 is the IPv4 loopback address (localhost) for local testing.
  */
 namespace MtaFixedServer
 {
-    inline constexpr char kServerIp[] = "0.0.0.0";
+    inline constexpr char kServerIp[] = "127.0.0.1";
     inline constexpr uint16_t kServerPort = 22003;
 
     inline bool IsIPv4Literal(const char* text) noexcept
