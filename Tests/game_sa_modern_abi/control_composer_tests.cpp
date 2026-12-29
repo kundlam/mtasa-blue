@@ -93,6 +93,17 @@ int main()
         state.right_shoulder2 != 255 || state.left_stick_y != 0)
         return 11;
 
+    // g_bcControls[35..38] are SPECIAL_CONTROL_LEFT/RIGHT/DOWN/UP.
+    // The legacy pad path maps these four controls to the right-stick axes.
+    context.entityFlags = MTA_SAMODERN_ENTITY_FLAG_IN_VEHICLE;
+    controls[MtaSaModernControlComposer::CONTROL_SPECIAL_LEFT] = true;
+    controls[MtaSaModernControlComposer::CONTROL_SPECIAL_UP] = true;
+    if (!composer.Compose(controls, context, state) ||
+        state.right_stick_x != 128 || state.right_stick_y != 128)
+        return 18;
+    controls[MtaSaModernControlComposer::CONTROL_SPECIAL_LEFT] = false;
+    controls[MtaSaModernControlComposer::CONTROL_SPECIAL_UP] = false;
+
     context.entityFlags = 0;
     controls[MtaSaModernControlComposer::CONTROL_FORWARD] = false;
     controls[MtaSaModernControlComposer::CONTROL_BACKWARD] = false;
