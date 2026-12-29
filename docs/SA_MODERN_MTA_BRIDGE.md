@@ -1,6 +1,6 @@
 # sa_modern ↔ MTA x64 bridge: source-level integration map
 
-Status: source audit, versioned host contract, MTA-side API resolver/validator, typed consumer wrapper and ABI tests, and an initial sa_modern host export with lifecycle/frame, pause, local-player snapshots/mutation, non-blocking DFF streaming, leased model references and native local-player ped-model assignment. The MTA CGame/CClientPed adapter, multiplayer adapter and playable client are still not implemented.
+Status: source audit, versioned host contract, MTA-side API resolver/validator, typed consumer wrapper and ABI tests, and an initial sa_modern host export with lifecycle/frame, pause, local-player snapshots/mutation, non-blocking DFF streaming, leased model references and native local-player ped-model assignment. The MTA CGame/CClientPed adapter, multiplayer adapter, Core embedding refactor and playable client are still not implemented. The Core entry-point and D3D9/message-loop hook blockers are documented in `docs/SA_MODERN_CORE_EMBEDDING.md`.
 
 ## Executive decision
 
