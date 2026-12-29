@@ -1048,7 +1048,7 @@ MtaSaModernApi& HostApi()
 
 #if defined(_WIN32) && defined(_WIN64)
 /* Export a controlled host entry point from this test executable. */
-__declspec(dllexport) const MtaSaModernApi* MTA_SAMODERN_CALL MTA_SaModern_GetApi(uint32_t requestedAbiVersion, uint32_t callerStructSize)
+MTA_SAMODERN_EXPORT const MtaSaModernApi* MTA_SAMODERN_CALL MTA_SaModern_GetApi(uint32_t requestedAbiVersion, uint32_t callerStructSize)
 {
     if (requestedAbiVersion != MTA_SAMODERN_ABI_VERSION || callerStructSize < sizeof(MtaSaModernApi))
         return nullptr;
