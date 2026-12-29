@@ -50,7 +50,7 @@ int main()
         !bindings.GetControlState(FORWARD, pressed) || !pressed)
         return 17;
 
-    if (!bindings.SetPressed(12, true))
+    if (!bindings.SetPressed(12, true) || !bindings.SetPressed(10, false))
         return 8;
 
     // Transient wheel-style presses are tracked but omitted from composition.
@@ -62,8 +62,10 @@ int main()
     if (transientControls[FORWARD])
         return 20;
     bindings.ReleaseTransientBindings();
-    if (!bindings.GetControlState(FORWARD, pressed) || !pressed)
+    if (!bindings.GetControlState(FORWARD, pressed) || pressed)
         return 21;
+    if (!bindings.SetPressed(10, true))
+        return 22;
     bindings.SetAllEnabled(false);
     bool controls[MtaSaModernControlComposer::CONTROL_COUNT]{};
     bindings.MergeInto(controls);
