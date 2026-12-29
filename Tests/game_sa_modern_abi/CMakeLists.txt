@@ -15,7 +15,8 @@ add_library(mta_sa_modern_api_client STATIC
     "${SA_MODERN_SDK_DIR}/MtaSaModernApiClient.cpp"
     "${SA_MODERN_SDK_DIR}/MtaSaModernGameApi.cpp"
     "${SA_MODERN_SDK_DIR}/MtaSaModernGameSession.cpp"
-    "${SA_MODERN_SDK_DIR}/MtaSaModernGameModuleClient.cpp")
+    "${SA_MODERN_SDK_DIR}/MtaSaModernGameModuleClient.cpp"
+    "${SA_MODERN_SDK_DIR}/MtaSaModernPadAdapter.cpp")
 target_include_directories(mta_sa_modern_api_client PUBLIC "${SA_MODERN_SDK_DIR}")
 
 add_executable(mta_sa_modern_api_client_tests api_client_tests.cpp)
@@ -41,6 +42,11 @@ target_link_libraries(mta_sa_modern_game_module_client_tests PRIVATE
     mta_sa_modern_api_client)
 add_test(NAME mta_sa_modern_game_module_client_tests
     COMMAND mta_sa_modern_game_module_client_tests)
+
+add_executable(mta_sa_modern_pad_adapter_tests pad_adapter_tests.cpp)
+target_link_libraries(mta_sa_modern_pad_adapter_tests PRIVATE
+    mta_sa_modern_api_client)
+add_test(NAME mta_sa_modern_pad_adapter_tests COMMAND mta_sa_modern_pad_adapter_tests)
 
 # Compile the actual x64 game-module entry point on Windows CI. The object is
 # linked into a smoke-test executable so its exported bootstrap surface can be
