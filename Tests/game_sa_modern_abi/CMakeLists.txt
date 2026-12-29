@@ -57,6 +57,10 @@ add_executable(mta_sa_modern_control_composer_tests control_composer_tests.cpp)
 target_include_directories(mta_sa_modern_control_composer_tests PRIVATE "${SA_MODERN_SDK_DIR}")
 add_test(NAME mta_sa_modern_control_composer_tests COMMAND mta_sa_modern_control_composer_tests)
 
+add_executable(mta_sa_modern_input_controller_tests input_controller_tests.cpp)
+target_link_libraries(mta_sa_modern_input_controller_tests PRIVATE mta_sa_modern_api_client)
+add_test(NAME mta_sa_modern_input_controller_tests COMMAND mta_sa_modern_input_controller_tests)
+
 # Compile the actual x64 game-module entry point on Windows CI. The object is
 # linked into a smoke-test executable so its exported bootstrap surface can be
 # checked without loading a real game process.
