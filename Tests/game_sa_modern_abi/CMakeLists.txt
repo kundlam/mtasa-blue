@@ -81,3 +81,8 @@ target_link_libraries(mta_sa_modern_game_module_smoke PRIVATE
     mta_sa_modern_game_module
     mta_sa_modern_api_client)
 add_test(NAME mta_sa_modern_game_module_smoke COMMAND mta_sa_modern_game_module_smoke)
+
+add_executable(mta_sa_modern_control_binding_state_tests control_binding_state_tests.cpp)
+target_include_directories(mta_sa_modern_control_binding_state_tests PRIVATE "${SA_MODERN_SDK_DIR}")
+add_test(NAME mta_sa_modern_control_binding_state_tests
+    COMMAND mta_sa_modern_control_binding_state_tests)
