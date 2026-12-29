@@ -180,7 +180,8 @@ public:
 
     // Subsystems
 #if defined(MTA_SAMODERN_CORE_INPUT)
-    bool AttachModernInputRuntime(void* loadedModuleHandle, bool gameplayActive);
+    bool StartModernGameModule(const char* modulePath, bool gameplayActive);
+    bool ShutdownModernGameModule();
     void SetModernGameplayActive(bool active);
     bool ShutdownModernInputRuntime();
 #endif
@@ -366,7 +367,9 @@ private:
 
     CKeyBinds*     m_pKeyBinds;
 #if defined(MTA_SAMODERN_CORE_INPUT)
+    CModuleLoader m_ModernGameModule;
     MtaSaModernCoreInputRuntime* m_pModernInputRuntime = nullptr;
+    bool m_bModernGameModuleStarted = false;
 #endif
     CMouseControl* m_pMouseControl;
 
