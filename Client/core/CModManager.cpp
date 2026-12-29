@@ -271,8 +271,15 @@ void CModManager::TryStop()
     // Reset cursor alpha
     CCore::GetSingleton().GetGUI()->SetCursorAlpha(1.0f, true);
 
-    // Reset the modules
+    // Reset the modules. The legacy game reset dereferences game_sa's
+    // 32-bit CGameSA and CPad/CModelInfo implementation; the modern host has
+    // its own lifecycle and currently exposes pause restoration only.
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    if (!CCore::GetSingleton().SetModernGamePaused(false))
+        OutputDebugStringA("MTA: modern host pause reset was unavailable during mod shutdown\n");
+#else
     CCore::GetSingleton().GetGame()->Reset();
+#endif
     CCore::GetSingleton().GetMultiplayer()->Reset();
     CCore::GetSingleton().GetNetwork()->Reset();
     assert(CCore::GetSingleton().GetNetwork()->GetServerBitStreamVersion() == 0);
