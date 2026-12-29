@@ -53,9 +53,9 @@ jobs:
         working-directory: sa_modern
         run: |
           $required = @(
-            "scm/compiler/CMakeLists.txt",
-            "scm/sources",
-            "datafiles/sources",
+            "scm/compiler/xmake.lua",
+            "scm/sources/main.sc",
+            "datafiles/sources/README.md",
             "thirdparty/gtasamf/CMakeLists.txt"
           )
           foreach ($item in $required) {
