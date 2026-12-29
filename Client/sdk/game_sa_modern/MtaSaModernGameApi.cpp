@@ -113,6 +113,19 @@ MtaSaModernResult MtaSaModernGameApi::SetLocalPadState(
     return m_api->set_local_pad_state(m_api->context, state);
 }
 
+MtaSaModernResult MtaSaModernGameApi::SetLocalPadPreviousState(
+    const MtaSaModernControllerState* state) const
+{
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
+    if (!HasCapability(MTA_SAMODERN_CAP_LOCAL_PAD_INPUT) ||
+        !m_api->set_local_pad_previous_state)
+        return MTA_SAMODERN_UNSUPPORTED;
+    if (!state)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
+    return m_api->set_local_pad_previous_state(m_api->context, state);
+}
+
 MtaSaModernResult MtaSaModernGameApi::SetWorldPaused(bool paused) const
 {
     if (!m_api)
