@@ -31,6 +31,8 @@ The validator rejects a null or header-truncated table, ABI mismatch, missing re
 
 A standalone CMake test project is in Tests/game_sa_modern_abi. It verifies C11 header compatibility, ABI layout assumptions, version/size checks, required capabilities, capability/function-slot consistency, and the typed consumer wrapper's lifecycle/frame/pause/local-player snapshot/mutation, streaming model-reference lease calls, lease-backed local-player model assignment, and session lifecycle/frame callback forwarding. The Windows x64 workflow runs these tests when the bridge SDK or tests change.
 
+Port planning: see [the source-derived CGame and ped adapter matrix](../../../docs/SA_MODERN_CGAME_PORT_MATRIX.md) for all 137 CGame methods and the 171-slot CPlayerPed inheritance chain.
+
 ## Next implementation steps
 
 1. Add the x64 `game_sa_modern` MTA game module. Resolve the host export and implement the lifecycle/timing/pause subset of the MTA `CGame` interface.
