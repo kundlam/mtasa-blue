@@ -23,7 +23,6 @@ jobs:
       - name: Apply repository clang-format rules
         shell: pwsh
         run: ./utils/clang-format.ps1 -Verbose
-        continue-on-error: true
       - name: Commit only bridge formatting changes
         shell: bash
         run: |
