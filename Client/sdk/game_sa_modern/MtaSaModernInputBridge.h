@@ -20,6 +20,11 @@ public:
     explicit MtaSaModernInputBridge(
         MtaSaModernGameModuleClient* client = nullptr) noexcept;
 
+    MtaSaModernInputBridge(const MtaSaModernInputBridge&) = delete;
+    MtaSaModernInputBridge& operator=(const MtaSaModernInputBridge&) = delete;
+    MtaSaModernInputBridge(MtaSaModernInputBridge&&) = delete;
+    MtaSaModernInputBridge& operator=(MtaSaModernInputBridge&&) = delete;
+
     MtaSaModernResult Attach(MtaSaModernGameModuleClient* client) noexcept;
     MtaSaModernResult Register(
         MtaSaModernPadUpdateHandler handler,
