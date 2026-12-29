@@ -45,7 +45,8 @@ public:
             MTA_SAMODERN_CAP_LOCAL_PLAYER |
             MTA_SAMODERN_CAP_LOCAL_PAD_INPUT |
             MTA_SAMODERN_CAP_PAD_UPDATE_CALLBACK |
-            MTA_SAMODERN_CAP_CONTROLLER_CONFIG;
+            MTA_SAMODERN_CAP_CONTROLLER_CONFIG |
+            MTA_SAMODERN_CAP_GAME_STATE;
 
         MtaSaModernGameModuleApiError error = MTA_SAMODERN_GAME_MODULE_API_ERROR_NONE;
         if (!m_client.BindFromModule(
@@ -112,6 +113,13 @@ public:
         if (!m_attached)
             return MTA_SAMODERN_NOT_READY;
         return m_client.GetControllerKey(action, controllerType, keyOut);
+    }
+
+    MtaSaModernResult GetGameState(uint32_t* flagsOut) const noexcept
+    {
+        if (!m_attached)
+            return MTA_SAMODERN_NOT_READY;
+        return m_client.GetGameState(flagsOut);
     }
 
     MtaSaModernResult GetLocalPlayerFlags(uint32_t* flagsOut) const noexcept
