@@ -3886,8 +3886,15 @@ void CSettings::SetVisible(bool bVisible)
             _("Settings unavailable"),
             _("The modern game backend does not expose the legacy GTA settings services yet."),
             MB_BUTTON_OK | MB_ICON_INFO);
-        return;
     }
+    else
+    {
+        // Keep the blocked legacy settings page out of every modern lifecycle
+        // path, including menu teardown and repeated close notifications.
+        m_pWindow->SetVisible(false);
+        m_pWindow->SetZOrderingEnabled(true);
+    }
+    return;
 #endif
     // Hide / show the form
     m_pWindow->SetVisible(bVisible);
