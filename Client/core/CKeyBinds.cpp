@@ -2220,10 +2220,15 @@ void CKeyBinds::DoPostFramePulse()
     // Core's control-function context and default bindings in sync with it.
     if (m_bWaitingToLoadDefaults && m_pCore->IsModernGameModuleAttached())
     {
-        if (m_bModernDefaultBindResetPending)
-            LoadDefaultBinds();
-        else if (LoadControlsFromGTA())
-            m_bWaitingToLoadDefaults = false;
+        const ULONGLONG now = GetTickCount64_();
+        if (now >= m_uiNextModernControlMappingAttempt)
+        {
+            m_uiNextModernControlMappingAttempt = now + 1000;
+            if (m_bModernDefaultBindResetPending)
+                LoadDefaultBinds();
+            else if (LoadControlsFromGTA())
+                m_bWaitingToLoadDefaults = false;
+        }
     }
 
     if (m_pCore->IsModernGameModuleAttached())
