@@ -3,6 +3,12 @@
 #include <cstddef>
 #include <cstdint>
 
+#if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <Windows.h>
+#endif
+
 namespace
 {
 int32_t MTA_SAMODERN_GAME_MODULE_CALL FakeStart(uint32_t* errorOut)
@@ -112,6 +118,12 @@ int main()
     client.Reset();
     if (client.IsBound() || client.Start() != MTA_SAMODERN_NOT_READY)
         return 15;
+
+#if defined(_WIN32)
+    if (client.BindFromModule(GetModuleHandleA(nullptr), required, &error) ||
+        error != MTA_SAMODERN_GAME_MODULE_API_ERROR_ENTRY_POINT_MISSING)
+        return 16;
+#endif
 
     return 0;
 }
