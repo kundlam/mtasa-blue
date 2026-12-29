@@ -10,12 +10,16 @@
  *****************************************************************************/
 
 #include "StdInc.h"
+#include <game/CControllerConfigManager.h>
+
+#if !defined(MTA_SAMODERN_CORE_INPUT)
 #include <game/CGame.h>
 #include <game/CPed.h>
 #include <game/CPedIntelligence.h>
 #include <game/CPools.h>
 #include <game/CTaskManager.h>
 #include <game/Task.h>
+#endif
 
 #if defined(MTA_SAMODERN_CORE_INPUT)
 // MTA and sa_modern share the retail GTA action ordinals. Keep the two turret
