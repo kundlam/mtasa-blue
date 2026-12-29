@@ -94,6 +94,16 @@ public:
         m_bindings.SetAllEnabled(enabled);
     }
 
+    bool SetGameplayControlEnabled(uint32_t control, bool enabled) noexcept
+    {
+        return m_bindings.SetControlEnabled(control, enabled);
+    }
+
+    void SetAllGameplayControlsEnabled(bool enabled) noexcept
+    {
+        m_bindings.SetAllControlsEnabled(enabled);
+    }
+
     void ResetBindingStates() noexcept
     {
         m_bindings.ResetPressedStates();
