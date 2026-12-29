@@ -58,6 +58,12 @@ int main()
     if (!Policy::ShouldApplyGtaControlEvent(context))
         return 11;
 
+    if (!Policy::ShouldClearControlsOnCursorTransition(false, true, true) ||
+        Policy::ShouldClearControlsOnCursorTransition(true, true, true) ||
+        Policy::ShouldClearControlsOnCursorTransition(false, true, false) ||
+        Policy::ShouldClearControlsOnCursorTransition(false, false, true))
+        return 14;
+
     if (Policy::IsConsoleInputKey(0x70) ||
         Policy::IsConsoleInputKey(0x7B) ||
         Policy::IsConsoleInputKey(0x01) ||
