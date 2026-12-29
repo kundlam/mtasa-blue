@@ -28,6 +28,9 @@ enum class MtaSaModernGameSessionState : uint32_t
 class MtaSaModernGameSession
 {
 public:
+    // Stop the session explicitly on the game thread before destroying the
+    // owning game module. The destructor fail-fast checks this requirement
+    // because host callbacks retain this object's address as their user data.
     ~MtaSaModernGameSession();
 
     MtaSaModernGameSession() = default;
