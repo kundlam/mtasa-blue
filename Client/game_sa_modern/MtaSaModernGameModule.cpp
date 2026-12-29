@@ -173,6 +173,14 @@ namespace
         return g_session.GetApi().SetLocalPlayerModel(player, modelId, modelReference);
     }
 
+    int32_t MTA_SAMODERN_GAME_MODULE_CALL GetRuntimeState(uint32_t* stateOut)
+    {
+        if (!g_session.IsAttached())
+            return MTA_SAMODERN_NOT_READY;
+
+        return g_session.GetApi().GetRuntimeState(stateOut);
+    }
+
     const MtaSaModernGameModuleApi g_moduleApi = {
         sizeof(MtaSaModernGameModuleApi),
         MTA_SAMODERN_GAME_MODULE_ABI_VERSION,
@@ -199,7 +207,8 @@ namespace
         &IsModelLoaded,
         &AcquireModelReference,
         &ReleaseModelReference,
-        &SetLocalPlayerModel
+        &SetLocalPlayerModel,
+        &GetRuntimeState
     };
 }
 
