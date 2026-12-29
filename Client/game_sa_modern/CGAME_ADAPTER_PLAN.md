@@ -178,3 +178,19 @@ The x64 SDK now contains an engine-independent `MtaSaModernControlComposer`, a b
 - The control indices are aligned to the current `g_bcControls[]` ordering in `CKeyBinds.cpp`; any future change to that table must update the composer and its tests together.
 
 This is an end-to-end modern input pipeline, but not yet a live `CKeyBinds` integration. `SetControlState` expects the final aggregated state of each GTA control, after multiple key binds have been combined and enable/GUI/cursor rules have been applied. The remaining producer must connect the modern input/event path to those final states; it must not simply mirror individual key-down events. Joystick/mouse axes and cursor capture also remain separate policies. Do not call legacy `DoPostFramePulse()` from the modern callback. The x64 Core build exclusion remains in place until those boundaries and the wider Core dependencies are migrated.
+
+
+## Per-binding state and multi-bind aggregation
+
+The modern SDK now has an allocation-free `MtaSaModernControlBindingState` tracker:
+
+- Each configured bind has a stable caller-supplied ID and one logical GTA-control index.
+- Multiple binds may target the same control. The control is active if any assigned bind is both enabled and pressed (OR aggregation).
+- Releasing one bind cannot clear a control while another bind remains pressed.
+- Disabling a bind suppresses it without discarding its physical pressed state; re-enabling it restores the contribution if it is still held.
+- Global enable/disable, focus-loss style pressed-state reset, unbind, and clear operations are explicit.
+- The tracker has a fixed capacity of 256 bindings, performs no dynamic allocation, validates control indices, and is game-thread-only.
+
+`MtaSaModernInputController` now accepts individual bind updates through `BindControl`, `SetBindingPressed`, `SetBindingEnabled`, and `UnbindControl`. It merges those states with any already-aggregated logical states immediately before composition. Leaving gameplay resets held states to prevent stuck controls. The controller tests now exercise two separate bindings mapped to forward, including the case where one is released while the other remains held.
+
+This is still not a live Core event hook: no `CKeyBinds` code is compiled into the x64 path, and the Core remains excluded. A future adapter must assign stable IDs to actual `CGTAControlBind` objects and feed key-down/key-up, enable/disable, and focus-loss transitions on the game thread. Existing GUI/cursor policy and mouse-wheel special handling must be applied before marking a binding pressed. The standalone binding tracker does not claim to implement those policies.
