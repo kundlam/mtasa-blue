@@ -76,6 +76,11 @@ namespace
             (!MTA_SAMODERN_HAS_FIELD(api, set_remote_input) || !api.set_remote_input))
             return MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING;
         if (HasCapability(api, MTA_SAMODERN_CAP_PAD_UPDATE_CALLBACK) &&
+            (!HasCapability(api, MTA_SAMODERN_CAP_LIFECYCLE) ||
+             !HasCapability(api, MTA_SAMODERN_CAP_FRAME_CALLBACKS)))
+            return MTA_SAMODERN_API_ERROR_CAPABILITY_MISSING;
+
+        if (HasCapability(api, MTA_SAMODERN_CAP_PAD_UPDATE_CALLBACK) &&
             (!MTA_SAMODERN_HAS_FIELD(api, set_callbacks) || !api.set_callbacks))
             return MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING;
 
