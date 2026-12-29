@@ -61,10 +61,16 @@ namespace
         ++g_fakeSetCallbacksCalls;
         if (!callbacks)
         {
+            if (g_fakeRuntimeState == MTA_SAMODERN_STATE_STOPPED)
+            {
+                // The host clears callbacks while completing terminal shutdown,
+                // even though a later unregister request returns NOT_READY.
+                g_fakeHostCallbacks = {};
+                g_fakeHostCallbacksUser = nullptr;
+                return MTA_SAMODERN_NOT_READY;
+            }
             if (g_fakeRejectCallbackRemoval)
                 return MTA_SAMODERN_WRONG_THREAD;
-            if (g_fakeRuntimeState == MTA_SAMODERN_STATE_STOPPED)
-                return MTA_SAMODERN_NOT_READY;
             g_fakeHostCallbacks = {};
             g_fakeHostCallbacksUser = nullptr;
             return MTA_SAMODERN_OK;
