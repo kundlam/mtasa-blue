@@ -85,6 +85,18 @@ public:
         return m_bindings.SetPressed(bindingId, pressed);
     }
 
+    bool HandleCursorVisibilityTransition(
+        bool wasForcedVisible,
+        bool isForcedVisible,
+        bool cursorControlsToggled) noexcept
+    {
+        if (!MtaSaModernKeyEventPolicy::ShouldClearControlsOnCursorTransition(
+                wasForcedVisible, isForcedVisible, cursorControlsToggled))
+            return false;
+        ResetControls();
+        return true;
+    }
+
     bool ApplyBindingKeyEvent(
         uint32_t bindingId,
         bool keyDown,
