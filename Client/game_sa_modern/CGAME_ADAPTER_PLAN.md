@@ -376,3 +376,10 @@ This is an intentional partial integration, not a replacement model manager. Res
 The legacy CModManager::TryStop path called CGameSA::Reset, which is not a single pause toggle. It restores camera fade, fire state, HUD visibility, vehicle/model properties, TXD overrides, world/building pools and the dynamic IPL world. The modern host ABI does not currently provide that complete operation, and its general restart APIs are not equivalent to this MTA-specific disconnect reset.
 
 The modern Core therefore does not call the legacy CGameSA::Reset implementation. It only requests SetWorldPaused(false) through the host before resetting the multiplayer and network modules. This prevents a stale pause after disconnect, but it is not a complete world restore. A dedicated host reset-for-disconnect API must be implemented and tested before disconnect/reconnect can be considered feature-complete.
+## Modern MTA overlay input gating (2026-12-29)
+
+The host GAMEPLAY_ACTIVE flag covers the retail GTA frontend/menu/pause/cutscene state, but it does not know about MTA-owned CEGUI overlays. CCore now combines the host flag with MTA main-menu, console and chat-input ownership before enabling the modern pad callback.
+
+The main menu exposes IsGameplayInputBlocked separately from IsVisible. The former remains true for FADE_IN, FADE_VISIBLE and FADE_OUT, and becomes false only at FADE_INVISIBLE. This avoids re-enabling gameplay input during either side of the fade transition while preserving the original IsVisible semantics.
+
+The modern main-menu path no longer calls MultiplayerSA::DisablePadHandler, which patches a fixed retail GTA code address. Initial Core settings application and disconnect cleanup also avoid MultiplayerSA heat-haze/fast-clothes/tyre-smoke patching and MultiplayerSA::Reset until those operations have safe host-side equivalents.
