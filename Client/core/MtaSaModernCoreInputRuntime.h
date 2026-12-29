@@ -118,6 +118,12 @@ public:
             const MtaSaModernResult releaseResult = m_client.ReleaseModelReference(reference);
             if (releaseResult != MTA_SAMODERN_OK && releaseResult != MTA_SAMODERN_INVALID_HANDLE)
             {
+                // A host shutdown can race with the final lease release after
+                // callback removal. STOPPED guarantees the host already flushed
+                // its lease table, so abandoning the remaining handles is safe.
+                if (AbandonIfHostStopped())
+                    return true;
+
                 m_cleanupPending = true;
                 return false;
             }
