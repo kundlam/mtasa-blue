@@ -244,7 +244,22 @@ void CCommandFuncs::Connect(const char* szParameters)
         szPass = &emptyPass;
     }
 
-    // Unload any mod before connecting to a server
+    // Reject a non-fixed target before unloading any currently loaded mod.
+    if (!MtaFixedServer::IsConfigured())
+    {
+        CCore::GetSingleton().GetConsole()->Print(
+            "connect: Set the IPv4 address in Client/core/MtaFixedServerConfig.h first");
+        return;
+    }
+    if (!MtaFixedServer::IsAllowed(szHost, usPort))
+    {
+        CCore::GetSingleton().GetConsole()->Printf(
+            "connect: This client only connects to %s:%u",
+            MtaFixedServer::kServerIp, MtaFixedServer::kServerPort);
+        return;
+    }
+
+    // Unload any mod before connecting to the fixed server
     CModManager::GetSingleton().Unload();
 
     // Only connect if there is no mod loaded
