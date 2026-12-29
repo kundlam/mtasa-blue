@@ -155,8 +155,10 @@ public:
 
     unsigned int Count(KeyBindType bindType = KeyBindType::UNDEFINED);
 
+#if !defined(MTA_SAMODERN_CORE_INPUT)
     bool ControlForwardsBackWards(CControllerState& cs);
     bool ControlLeftAndRight(CControllerState& cs);
+#endif
 
     void DoPreFramePulse();
     void DoPostFramePulse();
