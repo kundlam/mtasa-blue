@@ -1,5 +1,9 @@
 #include "MtaSaModernGameModuleClient.h"
 
+static_assert(MTA_SAMODERN_GAME_MODULE_STATE_DETACHED == 0);
+static_assert(MTA_SAMODERN_GAME_MODULE_STATE_STOPPED == 6);
+static_assert(MTA_SAMODERN_GAME_MODULE_STATE_FAILED == 7);
+
 #include <cstddef>
 #include <cstdint>
 
