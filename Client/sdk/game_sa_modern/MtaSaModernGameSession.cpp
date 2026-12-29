@@ -308,6 +308,9 @@ MtaSaModernResult MtaSaModernGameSession::SetObserverCallbacks(
     if (!m_api.IsAttached())
         return MTA_SAMODERN_NOT_READY;
 
+    const MtaSaModernCallbacks previousCallbacks = m_observerCallbacks;
+    void* const previousUser = m_observerUser;
+
     MtaSaModernApiError error = MTA_SAMODERN_API_ERROR_NONE;
     if (!CopyObserverCallbacks(callbacks, &error))
         return error == MTA_SAMODERN_API_ERROR_CAPABILITY_MISSING
@@ -315,7 +318,17 @@ MtaSaModernResult MtaSaModernGameSession::SetObserverCallbacks(
             : MTA_SAMODERN_INVALID_ARGUMENT;
 
     m_observerUser = callbacks ? observerUser : nullptr;
-    return MTA_SAMODERN_OK;
+
+    // Re-register the existing host trampoline. Besides keeping the host's
+    // callback table synchronized, this enforces its main-thread contract.
+    const MtaSaModernResult result =
+        m_api.RegisterCallbacks(&m_hostCallbacks, this);
+    if (result != MTA_SAMODERN_OK)
+    {
+        m_observerCallbacks = previousCallbacks;
+        m_observerUser = previousUser;
+    }
+    return result;
 }
 
 MtaSaModernGameSessionState MtaSaModernGameSession::GetState() const noexcept
