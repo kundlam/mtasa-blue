@@ -1202,6 +1202,21 @@ bool CCore::GetModernPlayerInVehicle(bool& inVehicle) const
     return true;
 }
 
+MtaSaModernResult CCore::AcquireModernModelReference(
+    uint32_t modelId, uint32_t flags, MtaSaModernModelReferenceHandle* referenceOut) const
+{
+    if (!m_pModernInputRuntime || !m_pModernInputRuntime->IsAttached())
+        return MTA_SAMODERN_NOT_READY;
+    return m_pModernInputRuntime->AcquireModelReference(modelId, flags, referenceOut);
+}
+
+MtaSaModernResult CCore::ReleaseModernModelReference(MtaSaModernModelReferenceHandle reference) const
+{
+    if (!m_pModernInputRuntime)
+        return MTA_SAMODERN_NOT_READY;
+    return m_pModernInputRuntime->ReleaseModelReference(reference);
+}
+
 bool CCore::IsModernGameModuleAttached() const
 {
     return m_pModernInputRuntime && m_pModernInputRuntime->IsAttached();
