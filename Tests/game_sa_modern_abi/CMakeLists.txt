@@ -91,3 +91,9 @@ add_executable(mta_sa_modern_key_event_policy_tests key_event_policy_tests.cpp)
 target_include_directories(mta_sa_modern_key_event_policy_tests PRIVATE "${SA_MODERN_SDK_DIR}")
 add_test(NAME mta_sa_modern_key_event_policy_tests
     COMMAND mta_sa_modern_key_event_policy_tests)
+
+add_executable(mta_sa_modern_fixed_server_config_tests fixed_server_config_tests.cpp)
+target_include_directories(mta_sa_modern_fixed_server_config_tests PRIVATE
+    "${CMAKE_CURRENT_LIST_DIR}/../../Client/core")
+add_test(NAME mta_sa_modern_fixed_server_config_tests
+    COMMAND mta_sa_modern_fixed_server_config_tests)
