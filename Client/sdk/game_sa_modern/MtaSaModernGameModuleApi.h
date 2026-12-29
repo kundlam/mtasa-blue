@@ -65,3 +65,6 @@ typedef struct MtaSaModernGameModuleApi
 
 MTA_SAMODERN_GAME_MODULE_EXPORT const MtaSaModernGameModuleApi* MTA_SAMODERN_GAME_MODULE_CALL
 MtaSaModernGame_GetApi(uint32_t requested_abi_version, uint32_t caller_struct_size);
+
+typedef const MtaSaModernGameModuleApi*(MTA_SAMODERN_GAME_MODULE_CALL*
+    MtaSaModernGameModuleGetApiFn)(uint32_t requested_abi_version, uint32_t caller_struct_size);
