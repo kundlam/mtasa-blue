@@ -10,6 +10,7 @@
  *****************************************************************************/
 
 #include "StdInc.h"
+#include "MtaFixedServerConfig.h"
 #include <game/CGame.h>
 #include <game/CSettings.h>
 #include <Accctrl.h>
@@ -1910,7 +1911,7 @@ void CCore::GetConnectParametersFromURI(const char* szURI, std::string& strHost,
     }
 
     // If we got any port, convert it to an integral type
-    usPort = 22003;
+    usPort = MtaFixedServer::kServerPort;
     if (strlen(szPort) > 0)
     {
         usPort = static_cast<unsigned short>(atoi(szPort));
