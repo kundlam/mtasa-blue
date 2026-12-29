@@ -5,7 +5,7 @@ This is a source-derived implementation inventory for the MTA x64 game adapter. 
 ## Interface size
 
 - `CGame`: 137 pure virtual methods.
-- `CEntity`, `CPhysical`, `CPed` and `CPlayerPed` form the inherited game-object surface. `CPed` adds 80 pure virtuals and `CPlayerPed` adds 6; each inherited layer must also be satisfied by a concrete player adapter.
+- The exact virtual inheritance chain is `CEntity → CPhysical → CPed → CPlayerPed`. `CPed` adds 80 pure virtuals and `CPlayerPed` adds 6; `CPhysical` and `CEntity` add their own inherited slots. Each layer must be satisfied by a concrete player adapter.
 - The retail `CGameSA`, `CPedSA` and related `*SAInterface` classes are tied to the 32-bit GTA executable and are not an x64 implementation.
 
 ## CGame virtual methods by subsystem
@@ -30,9 +30,9 @@ This is a source-derived implementation inventory for the MTA x64 game adapter. 
 
 `CreateWeapon`, `CreateWeaponStat`, `SetWeaponRenderEnabled`, `IsWeaponRenderEnabled`
 
-### Data validation and streaming (11)
+### Data validation and streaming (12)
 
-`VerifySADataFileNames`, `PerformChecks`, `GetCheckStatus`, `SetAsyncLoadingFromScript`, `SuspendASyncLoading`, `IsASyncLoadingEnabled`, `FlushPendingRestreamIPL`, `ResetModelLodDistances`, `ResetModelFlags`, `ResetAlphaTransparencies`, `DisableVSync`
+`VerifySADataFileNames`, `PerformChecks`, `GetCheckStatus`, `SetAsyncLoadingFromScript`, `SuspendASyncLoading`, `IsASyncLoadingEnabled`, `FlushPendingRestreamIPL`, `ResetModelLodDistances`, `ResetModelFlags`, `ResetAlphaTransparencies`, `DisableVSync`, `ResetModelTimes`
 
 ### Ped context and gameplay hooks (7)
 
