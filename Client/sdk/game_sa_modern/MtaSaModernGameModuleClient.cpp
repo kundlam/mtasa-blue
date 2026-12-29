@@ -49,6 +49,9 @@ bool MtaSaModernGameModuleClient::BindApi(
                 api->release_model_reference;
         if (requiredCapabilities & MTA_SAMODERN_CAP_LOCAL_PLAYER_MODEL_ASSIGNMENT)
             entriesPresent = entriesPresent && api->set_local_player_model;
+        if (requiredCapabilities & MTA_SAMODERN_CAP_LOCAL_PAD_INPUT)
+            entriesPresent = entriesPresent && api->get_local_pad_state &&
+                api->set_local_pad_state;
 
         if (!entriesPresent)
             error = MTA_SAMODERN_GAME_MODULE_API_ERROR_ENTRY_POINT_MISSING;
