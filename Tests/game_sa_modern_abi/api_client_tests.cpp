@@ -11,6 +11,8 @@ namespace
     MtaSaModernCallbacks g_fakeHostCallbacks{};
     void* g_fakeHostCallbacksUser = nullptr;
     uint32_t g_fakeSetCallbacksCalls = 0;
+    uint32_t g_fakeRuntimeState = MTA_SAMODERN_STATE_READY;
+    bool g_fakeRejectCallbackRemoval = false;
     bool g_lastPaused = false;
     MtaSaModernTransform g_lastTransform{};
     MtaSaModernVec3 g_lastVelocity{};
@@ -45,8 +47,9 @@ namespace
 
     MtaSaModernResult MTA_SAMODERN_CALL GetRuntimeState(void*, uint32_t* stateOut)
     {
-        if (stateOut)
-            *stateOut = MTA_SAMODERN_STATE_READY;
+        if (!stateOut)
+            return MTA_SAMODERN_INVALID_ARGUMENT;
+        *stateOut = g_fakeRuntimeState;
         return MTA_SAMODERN_OK;
     }
 
@@ -58,10 +61,18 @@ namespace
         ++g_fakeSetCallbacksCalls;
         if (!callbacks)
         {
+            if (g_fakeRejectCallbackRemoval)
+                return MTA_SAMODERN_WRONG_THREAD;
+            if (g_fakeRuntimeState == MTA_SAMODERN_STATE_STOPPED)
+                return MTA_SAMODERN_NOT_READY;
             g_fakeHostCallbacks = {};
             g_fakeHostCallbacksUser = nullptr;
             return MTA_SAMODERN_OK;
         }
+        if (g_fakeRuntimeState == MTA_SAMODERN_STATE_STOPPED ||
+            g_fakeRuntimeState == MTA_SAMODERN_STATE_FAILED ||
+            g_fakeRuntimeState == MTA_SAMODERN_STATE_STOPPING)
+            return MTA_SAMODERN_NOT_READY;
         if (callbacks->struct_size < offsetof(MtaSaModernCallbacks, on_engine_ready))
             return MTA_SAMODERN_INVALID_ARGUMENT;
 
@@ -708,10 +719,106 @@ MtaSaModernApi& HostApi()
             g_fakeHostCallbacks.on_engine_shutdown;
         void* shutdownUser = g_fakeHostCallbacksUser;
         shutdownCallback(shutdownUser);
+        g_fakeHostCallbacks = {};
+        g_fakeHostCallbacksUser = nullptr;
 
         CHECK(stats.shutdownCalls == 1);
         CHECK(!session.IsAttached());
         CHECK(session.GetState() == MtaSaModernGameSessionState::STOPPED);
+    }
+
+    void TestMtaSaModernGameSessionDetachFailureKeepsSessionAttached()
+    {
+        const MtaSaModernApi api = MakeLifecycleApi();
+        MtaSaModernGameSession session;
+
+        g_fakeRuntimeState = MTA_SAMODERN_STATE_READY;
+        g_fakeRejectCallbackRemoval = false;
+        g_fakeHostCallbacks = {};
+        g_fakeHostCallbacksUser = nullptr;
+
+        CHECK(session.StartWithApi(
+            &api,
+            MTA_SAMODERN_CAP_LIFECYCLE |
+                MTA_SAMODERN_CAP_FRAME_CALLBACKS,
+            nullptr,
+            nullptr,
+            nullptr));
+        CHECK(session.IsAttached());
+
+        g_fakeRejectCallbackRemoval = true;
+        CHECK(session.Stop() == MTA_SAMODERN_WRONG_THREAD);
+        CHECK(session.IsAttached());
+        CHECK(session.GetState() == MtaSaModernGameSessionState::READY);
+        CHECK(g_fakeHostCallbacks.on_frame_begin != nullptr);
+
+        g_fakeRejectCallbackRemoval = false;
+        CHECK(session.Stop() == MTA_SAMODERN_OK);
+        CHECK(!session.IsAttached());
+        CHECK(session.GetState() == MtaSaModernGameSessionState::STOPPED);
+    }
+
+    void TestMtaSaModernGameSessionStopAfterHostIsStopped()
+    {
+        const MtaSaModernApi api = MakeLifecycleApi();
+        MtaSaModernGameSession session;
+
+        g_fakeRuntimeState = MTA_SAMODERN_STATE_READY;
+        g_fakeRejectCallbackRemoval = false;
+        g_fakeHostCallbacks = {};
+        g_fakeHostCallbacksUser = nullptr;
+
+        CHECK(session.StartWithApi(
+            &api,
+            MTA_SAMODERN_CAP_LIFECYCLE |
+                MTA_SAMODERN_CAP_FRAME_CALLBACKS,
+            nullptr,
+            nullptr,
+            nullptr));
+        CHECK(session.IsAttached());
+
+        // The real host has completed shutdown and flushed all leases, but the
+        // MTA consumer missed its shutdown callback.
+        g_fakeRuntimeState = MTA_SAMODERN_STATE_STOPPED;
+        CHECK(session.Stop() == MTA_SAMODERN_OK);
+        CHECK(!session.IsAttached());
+        CHECK(session.GetState() == MtaSaModernGameSessionState::STOPPED);
+        CHECK(g_fakeHostCallbacks.on_frame_begin == nullptr);
+        CHECK(g_fakeHostCallbacksUser == nullptr);
+    }
+
+    void TestMtaSaModernGameSessionRejectsStoppedHostAndCanRestart()
+    {
+        const MtaSaModernApi api = MakeLifecycleApi();
+        MtaSaModernGameSession session;
+
+        g_fakeRuntimeState = MTA_SAMODERN_STATE_STOPPED;
+        g_fakeRejectCallbackRemoval = false;
+        g_fakeHostCallbacks = {};
+        g_fakeHostCallbacksUser = nullptr;
+
+        CHECK(!session.StartWithApi(
+            &api,
+            MTA_SAMODERN_CAP_LIFECYCLE |
+                MTA_SAMODERN_CAP_FRAME_CALLBACKS,
+            nullptr,
+            nullptr,
+            nullptr));
+        CHECK(!session.IsAttached());
+        CHECK(session.GetState() == MtaSaModernGameSessionState::FAILED);
+
+        g_fakeRuntimeState = MTA_SAMODERN_STATE_READY;
+        CHECK(session.StartWithApi(
+            &api,
+            MTA_SAMODERN_CAP_LIFECYCLE |
+                MTA_SAMODERN_CAP_FRAME_CALLBACKS,
+            nullptr,
+            nullptr,
+            nullptr));
+        CHECK(session.IsAttached());
+        CHECK(session.GetState() == MtaSaModernGameSessionState::READY);
+        CHECK(session.Stop() == MTA_SAMODERN_OK);
+        CHECK(!session.IsAttached());
     }
 
     void TestHighLevelConsumerWrapper()
@@ -890,6 +997,9 @@ int main()
     TestRejectsTruncatedLocalPlayerMutationTable();
     TestMtaSaModernGameSessionLifecycle();
     TestMtaSaModernGameSessionShutdownCallback();
+    TestMtaSaModernGameSessionDetachFailureKeepsSessionAttached();
+    TestMtaSaModernGameSessionStopAfterHostIsStopped();
+    TestMtaSaModernGameSessionRejectsStoppedHostAndCanRestart();
     TestHighLevelConsumerWrapper();
     TestHighLevelWrapperReportsUnsupportedCapability();
 
