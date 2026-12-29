@@ -96,6 +96,9 @@ int main()
         return 20;
     if (client.SetPaused(false) != MTA_SAMODERN_NOT_READY)
         return 21;
+    uint32_t runtimeState = 0;
+    if (client.GetRuntimeState(&runtimeState) != MTA_SAMODERN_NOT_READY)
+        return 23;
     client.Reset();
 #endif
 
