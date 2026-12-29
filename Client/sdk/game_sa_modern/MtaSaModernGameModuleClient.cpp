@@ -95,6 +95,10 @@ bool MtaSaModernGameModuleClient::BindApi(
             entriesPresent = entriesPresent &&
                 MTA_SAMODERN_MODULE_HAS_FIELD(*api, get_controller_key) && api->get_controller_key;
 
+        if (requiredCapabilities & MTA_SAMODERN_CAP_GAME_STATE)
+            entriesPresent = entriesPresent &&
+                MTA_SAMODERN_MODULE_HAS_FIELD(*api, get_game_state) && api->get_game_state;
+
         if (!entriesPresent)
             error = MTA_SAMODERN_GAME_MODULE_API_ERROR_ENTRY_POINT_MISSING;
     }
@@ -221,6 +225,18 @@ MtaSaModernResult MtaSaModernGameModuleClient::GetControllerKey(
         return MTA_SAMODERN_INVALID_ARGUMENT;
     *keyOut = 0;
     return m_api->get_controller_key(action, controllerType, keyOut);
+}
+
+MtaSaModernResult MtaSaModernGameModuleClient::GetGameState(uint32_t* flagsOut) const
+{
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
+    if (!HasCapability(MTA_SAMODERN_CAP_GAME_STATE) || !m_api->get_game_state)
+        return MTA_SAMODERN_UNSUPPORTED;
+    if (!flagsOut)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
+    *flagsOut = 0;
+    return m_api->get_game_state(flagsOut);
 }
 
 MtaSaModernResult MtaSaModernGameModuleClient::GetLocalPadState(
