@@ -24,6 +24,7 @@ public:
     MtaSaModernResult WriteCurrent(const CControllerState* state) const;
     MtaSaModernResult WritePrevious(const CControllerState* state) const;
     MtaSaModernResult SnapshotCurrentAsPrevious() const;
+    MtaSaModernResult SetHornHistoryValue(bool active) const;
 
 private:
     MtaSaModernGameModuleClient* m_client = nullptr;
