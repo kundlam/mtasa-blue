@@ -23,7 +23,9 @@ project "Game SA Modern Bridge SDK"
 		"MtaSaModernGameModuleClient.h",
 		"MtaSaModernGameModuleClient.cpp",
 		"MtaSaModernPadAdapter.h",
-		"MtaSaModernPadAdapter.cpp"
+		"MtaSaModernPadAdapter.cpp",
+		"MtaSaModernInputBridge.h",
+		"MtaSaModernInputBridge.cpp"
 	}
 
 	includedirs {
