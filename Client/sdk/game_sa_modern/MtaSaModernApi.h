@@ -67,7 +67,8 @@ extern "C"
         MTA_SAMODERN_CAP_LOCAL_PLAYER_MUTATION = (uint64_t)1 << 6,
         MTA_SAMODERN_CAP_MODEL_REFERENCES = (uint64_t)1 << 7,
         MTA_SAMODERN_CAP_LOCAL_PLAYER_MODEL_ASSIGNMENT = (uint64_t)1 << 8,
-        MTA_SAMODERN_CAP_LOCAL_PAD_INPUT = (uint64_t)1 << 9
+        MTA_SAMODERN_CAP_LOCAL_PAD_INPUT = (uint64_t)1 << 9,
+        MTA_SAMODERN_CAP_PAD_UPDATE_CALLBACK = (uint64_t)1 << 10
     };
 
     enum MtaSaModernModelRequestFlag {
