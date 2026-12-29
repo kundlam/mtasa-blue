@@ -149,6 +149,18 @@ MtaSaModernResult MtaSaModernGameApi::GetControllerKey(
     return m_api->get_controller_key(m_api->context, action, controllerType, keyOut);
 }
 
+MtaSaModernResult MtaSaModernGameApi::GetGameState(uint32_t* flagsOut) const
+{
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
+    if (!HasCapability(MTA_SAMODERN_CAP_GAME_STATE) || !m_api->get_game_state)
+        return MTA_SAMODERN_UNSUPPORTED;
+    if (!flagsOut)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
+    *flagsOut = 0;
+    return m_api->get_game_state(m_api->context, flagsOut);
+}
+
 MtaSaModernResult MtaSaModernGameApi::SetWorldPaused(bool paused) const
 {
     if (!m_api)
