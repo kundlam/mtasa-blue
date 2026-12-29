@@ -90,3 +90,27 @@ The Core implementation itself has a small number of direct call sites, but the 
 5. Only after these call sites are migrated should the x64 Core build exclusion be reconsidered. The x86 `CGameSA` implementation and existing x86 path remain unchanged.
 
 This is a targeted first-pass audit, not a complete repository-wide call-site inventory. The next audit pass must search every Core translation unit and all modules that call `CCore::GetGame()` before enabling the x64 Core target.
+
+## Expanded Core call-site audit
+
+The second pass confirmed additional direct consumers. These are not theoretical interface dependencies; they are live call sites in the current Core source:
+
+| File | Legacy operations used | Required boundary |
+|---|---|---|
+| `CChat.cpp` | `GetSettings()` | Audio/chat volume settings service. |
+| `CCommandFuncs.cpp` | `GetHud()->IsDisabled()`, `GetHud()->Disable()` | HUD visibility capability, or remove this GTA-specific command on the modern backend. |
+| `CGUI.cpp` | `GetSystemState()` | Runtime state query; should not require a `CGame*`. |
+| `CJoystickManager.cpp` | `GetSystemState()`, `GetPad()`, vibration duration/frequency | Input/rumble service. It also writes to a fixed retail address at `0xBA6748 + 0x20`; this code must remain excluded from the modern x64 path until replaced. |
+| `CKeyBinds.cpp` | `GetPad()`, `GetSystemState()`, `GetPools()->GetPedFromRef()`, `GetControllerConfigManager()` | Input state, local-player/ped state, and controller mapping are separate services. The current modern ABI does not implement these contracts. |
+
+Combined with the first pass, the known direct Core dependencies now include lifecycle, runtime state, game settings, controller mappings, pad state, HUD, pools/ped/task access, world area, streaming, model metadata, and vibration. This confirms that a single broad `CGame` adapter would simply recreate the legacy surface and obscure which services are actually safe.
+
+### x64-specific blockers discovered
+
+- `CJoystickManager::SyncGtaVibrationPref` writes to a fixed retail game address. This is not valid for the modern host and must not be compiled into or invoked by the x64 backend.
+- `CKeyBinds` relies on retail `CPad`, `CPools`, `CPed`, task-manager, and controller-config objects. The current ABI exposes none of those C++ object types, intentionally.
+- `CCommandFuncs::HUD` assumes a retail HUD object. It needs a capability-aware implementation or a deliberate unsupported result.
+- `CSettings` and `CVersionUpdater` are broad consumers of `CGameSettings`; a method-level inventory is required before defining a stable settings ABI.
+- `CModelCacheManager` assumes direct `CModelInfo*` and `CStreaming*` access. The existing model-reference API handles lifetime, but it does not yet expose all metadata and world queries those callers require.
+
+The current scan covers the main Core implementation and a targeted set of high-dependency Core translation units. It is still not a complete repository-wide search; do not treat this list as proof that no other `GetGame()` call sites exist.
