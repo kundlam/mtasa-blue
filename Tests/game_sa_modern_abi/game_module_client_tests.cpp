@@ -28,6 +28,14 @@ uint32_t MTA_SAMODERN_GAME_MODULE_CALL FakeGetState()
     return 3u;
 }
 
+int32_t MTA_SAMODERN_GAME_MODULE_CALL FakeGetRuntimeState(uint32_t* stateOut)
+{
+    if (!stateOut)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
+    *stateOut = MTA_SAMODERN_STATE_RUNNING;
+    return MTA_SAMODERN_OK;
+}
+
 int32_t MTA_SAMODERN_GAME_MODULE_CALL FakeSetPaused(int32_t paused)
 {
     return paused == 0 || paused == 1 ? MTA_SAMODERN_OK : MTA_SAMODERN_INVALID_ARGUMENT;
@@ -62,6 +70,7 @@ int main()
     api.stop = &FakeStop;
     api.get_state = &FakeGetState;
     api.set_paused = &FakeSetPaused;
+    api.get_runtime_state = &FakeGetRuntimeState;
     api.get_frame_info = &FakeGetFrameInfo;
 
     api.struct_size = static_cast<uint32_t>(offsetof(MtaSaModernGameModuleApi, get_frame_info));
@@ -101,8 +110,12 @@ int main()
         return 9;
     if (client.GetState() != 3u)
         return 10;
-    if (client.SetPaused(true) != MTA_SAMODERN_OK)
+    uint32_t runtimeState = MTA_SAMODERN_STATE_STOPPED;
+    if (client.GetRuntimeState(&runtimeState) != MTA_SAMODERN_OK ||
+        runtimeState != MTA_SAMODERN_STATE_RUNNING)
         return 11;
+    if (client.SetPaused(true) != MTA_SAMODERN_OK)
+        return 12;
     const MtaSaModernVec3 velocity{};
     if (client.SetEntityVelocity(1u, &velocity) != MTA_SAMODERN_UNSUPPORTED)
         return 12;
@@ -122,7 +135,7 @@ int main()
 #if defined(_WIN32)
     if (client.BindFromModule(GetModuleHandleA(nullptr), required, &error) ||
         error != MTA_SAMODERN_GAME_MODULE_API_ERROR_ENTRY_POINT_MISSING)
-        return 16;
+        return 15;
 #endif
 
     return 0;
