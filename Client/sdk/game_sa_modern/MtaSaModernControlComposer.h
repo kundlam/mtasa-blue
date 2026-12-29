@@ -49,10 +49,16 @@ public:
         CONTROL_LOOK_LEFT = 31,
         CONTROL_LOOK_RIGHT = 32,
         CONTROL_LOOK_BEHIND_BOTH = 33,
-        CONTROL_MOUSE_LOOK_LEFT = 35,
-        CONTROL_MOUSE_LOOK_RIGHT = 36,
-        CONTROL_MOUSE_LOOK_UP = 37,
-        CONTROL_MOUSE_LOOK_DOWN = 38,
+        CONTROL_VEHICLE_MOUSE_LOOK = 34, // legacy mode/toggle bind; no direct pad field
+        CONTROL_SPECIAL_LEFT = 35,
+        CONTROL_SPECIAL_RIGHT = 36,
+        CONTROL_SPECIAL_DOWN = 37,
+        CONTROL_SPECIAL_UP = 38,
+        // Compatibility aliases: these four controls drive the right-stick axes.
+        CONTROL_MOUSE_LOOK_LEFT = CONTROL_SPECIAL_LEFT,
+        CONTROL_MOUSE_LOOK_RIGHT = CONTROL_SPECIAL_RIGHT,
+        CONTROL_MOUSE_LOOK_DOWN = CONTROL_SPECIAL_DOWN,
+        CONTROL_MOUSE_LOOK_UP = CONTROL_SPECIAL_UP,
         CONTROL_AIM = 39,
         CONTROL_CONVERSATION_YES = 40,
         CONTROL_CONVERSATION_NO = 41,
@@ -142,8 +148,8 @@ public:
             output.right_shoulder1 = controls[CONTROL_HANDBRAKE] ? 255 : 0;
             output.left_shoulder2 = (controls[CONTROL_LOOK_LEFT] || controls[CONTROL_LOOK_BEHIND_BOTH]) ? 255 : 0;
             output.right_shoulder2 = (controls[CONTROL_LOOK_RIGHT] || controls[CONTROL_LOOK_BEHIND_BOTH]) ? 255 : 0;
-            output.right_stick_x = AxisPair(controls[CONTROL_MOUSE_LOOK_LEFT], controls[CONTROL_MOUSE_LOOK_RIGHT], 128, -128);
-            output.right_stick_y = AxisPair(controls[CONTROL_MOUSE_LOOK_UP], controls[CONTROL_MOUSE_LOOK_DOWN], 128, -128);
+            output.right_stick_x = AxisPair(controls[CONTROL_SPECIAL_LEFT], controls[CONTROL_SPECIAL_RIGHT], 128, -128);
+            output.right_stick_y = AxisPair(controls[CONTROL_SPECIAL_UP], controls[CONTROL_SPECIAL_DOWN], 128, -128);
         }
 
         output.button_triangle = controls[CONTROL_ENTER_EXIT] ? 255 : 0;
