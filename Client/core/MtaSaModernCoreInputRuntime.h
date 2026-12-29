@@ -186,6 +186,13 @@ public:
         m_controller.SetGameplayActive(active && !m_cleanupPending);
     }
 
+    MtaSaModernResult SetPaused(bool paused) const noexcept
+    {
+        if (!m_attached || m_cleanupPending)
+            return MTA_SAMODERN_NOT_READY;
+        return m_client.SetPaused(paused);
+    }
+
     MtaSaModernResult GetControllerKey(
         uint32_t action, uint32_t controllerType, int32_t* keyOut) const noexcept
     {
