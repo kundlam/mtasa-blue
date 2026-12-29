@@ -36,7 +36,8 @@ int main()
         !api->is_model_loaded || !api->acquire_model_reference ||
         !api->release_model_reference || !api->set_local_player_model ||
         !api->get_runtime_state || !api->get_local_pad_state ||
-        !api->set_local_pad_state || !api->set_callbacks)
+        !api->set_local_pad_state || !api->set_local_pad_previous_state ||
+        !api->set_callbacks)
         return 3;
     if (MtaSaModernGame_GetApi(99u, sizeof(MtaSaModernGameModuleApi)) != nullptr)
         return 4;
@@ -64,7 +65,8 @@ int main()
         return 25;
     MtaSaModernControllerState padState{};
     if (api->get_local_pad_state(&padState) != MTA_SAMODERN_NOT_READY ||
-        api->set_local_pad_state(&padState) != MTA_SAMODERN_NOT_READY)
+        api->set_local_pad_state(&padState) != MTA_SAMODERN_NOT_READY ||
+        api->set_local_pad_previous_state(&padState) != MTA_SAMODERN_NOT_READY)
         return 24;
 
     MtaSaModernEntityHandle localPlayer = MTA_SAMODERN_INVALID_ENTITY;
