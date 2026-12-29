@@ -1,8 +1,6 @@
 # sa_modern ABI consumer tests
 
-These tests verify the MTA-side ABI contract independently of either game
-engine. They do **not** prove that sa_modern exports MTA_SaModern_GetApi, and
-they do not constitute a game adapter or a playable MTA client.
+These tests verify the MTA-side ABI consumer, typed wrapper and session bootstrap against a fake host independently of either game engine. They do **not** prove that the companion sa_modern executable has compiled or runs the host export, and they do not constitute a concrete CGame/CPlayerPed adapter or a playable MTA client.
 
 The tests cover:
 
