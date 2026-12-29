@@ -140,6 +140,8 @@ int main()
         return 10;
     if (!bridge.IsRegistered() || !g_callbacks.on_pad_updated || g_callbackUser != &bridge)
         return 11;
+    if (bridge.Attach(&limitedClient) != MTA_SAMODERN_IN_USE)
+        return 12;
 
     g_current = {};
     g_current.left_stick_x = -42;
@@ -158,12 +160,16 @@ int main()
     if (bridge.GetLastCallbackResult() != MTA_SAMODERN_OK)
         return 16;
 
-    if (bridge.Unregister() != MTA_SAMODERN_OK)
+    g_rejectCallbackRegistration = true;
+    if (bridge.Unregister() != MTA_SAMODERN_FAILED || !bridge.IsRegistered())
         return 17;
-    if (bridge.IsRegistered() || g_callbacks.on_pad_updated || g_callbackUser != nullptr)
-        return 18;
+    g_rejectCallbackRegistration = false;
     if (bridge.Unregister() != MTA_SAMODERN_OK)
+        return 18;
+    if (bridge.IsRegistered() || g_callbacks.on_pad_updated || g_callbackUser != nullptr)
         return 19;
+    if (bridge.Unregister() != MTA_SAMODERN_OK)
+        return 20;
 
     return 0;
 }
