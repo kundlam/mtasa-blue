@@ -2214,7 +2214,12 @@ void CKeyBinds::DoPostFramePulse()
     // The host-side module owns gameplay context and pad composition. Keep the
     // Core's control-function context and default bindings in sync with it.
     if (m_bWaitingToLoadDefaults && m_pCore->IsModernGameModuleAttached())
-        LoadDefaultBinds();
+    {
+        if (m_bModernDefaultBindResetPending)
+            LoadDefaultBinds();
+        else if (LoadControlsFromGTA())
+            m_bWaitingToLoadDefaults = false;
+    }
 
     if (m_pCore->IsModernGameModuleAttached())
     {
@@ -2547,6 +2552,18 @@ bool CKeyBinds::SaveToXML(CXMLNode* pMainNode)
 
 void CKeyBinds::LoadDefaultBinds()
 {
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    // A user-requested reset may arrive before sa_modern has published its
+    // controller mappings. Defer the destructive part until the host is ready.
+    if (!m_pCore->IsModernGameModuleAttached())
+    {
+        m_bWaitingToLoadDefaults = true;
+        m_bModernDefaultBindResetPending = true;
+        return;
+    }
+    m_bModernDefaultBindResetPending = false;
+#endif
+
     ClearCommandsAndControls();
 
     m_bWaitingToLoadDefaults = !LoadControlsFromGTA();
@@ -2587,9 +2604,13 @@ bool CKeyBinds::LoadControlsFromGTA()
             int key = 0;
             if (!m_pCore->GetModernControllerKey(hostAction, controllerType, key))
             {
-                m_pCore->GetConsole()->Printf(
-                    "Modern host did not return the controller mapping for action %d, device %u",
-                    i, controllerType);
+                if (!m_bModernControllerMappingWarningLogged)
+                {
+                    m_pCore->GetConsole()->Printf(
+                        "Modern host did not return the controller mapping for action %d, device %u",
+                        i, controllerType);
+                    m_bModernControllerMappingWarningLogged = true;
+                }
                 return false;
             }
             controllerKeys[i][controllerType] = key;
@@ -2638,6 +2659,7 @@ bool CKeyBinds::LoadControlsFromGTA()
                 AddGTAControl(pKey, pControl);
         }
     }
+    m_bModernControllerMappingWarningLogged = false;
 #else
     for (int i = FIRE; i <= GROUP_CONTROL_BACK; i++)
     {
