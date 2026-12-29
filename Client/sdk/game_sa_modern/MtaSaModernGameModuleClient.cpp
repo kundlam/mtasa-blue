@@ -199,6 +199,20 @@ MtaSaModernResult MtaSaModernGameModuleClient::SetEntityTransform(
     return m_api->set_entity_transform(entity, transform);
 }
 
+MtaSaModernResult MtaSaModernGameModuleClient::SetEntityVelocity(
+    MtaSaModernEntityHandle entity, const MtaSaModernVec3* velocity) const
+{
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
+    if (!HasCapability(MTA_SAMODERN_CAP_LOCAL_PLAYER_MUTATION) || !m_api->set_entity_velocity)
+        return MTA_SAMODERN_UNSUPPORTED;
+    if (!velocity)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
+    if (entity == MTA_SAMODERN_INVALID_ENTITY)
+        return MTA_SAMODERN_INVALID_HANDLE;
+    return m_api->set_entity_velocity(entity, velocity);
+}
+
 MtaSaModernResult MtaSaModernGameModuleClient::SetEntityHealth(
     MtaSaModernEntityHandle entity, float health, float armour) const
 {
@@ -207,6 +221,46 @@ MtaSaModernResult MtaSaModernGameModuleClient::SetEntityHealth(
         return MTA_SAMODERN_UNSUPPORTED;
     if (entity == MTA_SAMODERN_INVALID_ENTITY) return MTA_SAMODERN_INVALID_HANDLE;
     return m_api->set_entity_health(entity, health, armour);
+}
+
+MtaSaModernResult MtaSaModernGameModuleClient::SetEntityVisible(
+    MtaSaModernEntityHandle entity, bool visible) const
+{
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
+    if (!HasCapability(MTA_SAMODERN_CAP_LOCAL_PLAYER_MUTATION) || !m_api->set_entity_visible)
+        return MTA_SAMODERN_UNSUPPORTED;
+    if (entity == MTA_SAMODERN_INVALID_ENTITY)
+        return MTA_SAMODERN_INVALID_HANDLE;
+    return m_api->set_entity_visible(entity, visible ? 1 : 0);
+}
+
+MtaSaModernResult MtaSaModernGameModuleClient::SetEntityUsesCollision(
+    MtaSaModernEntityHandle entity, bool enabled) const
+{
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
+    if (!HasCapability(MTA_SAMODERN_CAP_LOCAL_PLAYER_MUTATION) || !m_api->set_entity_uses_collision)
+        return MTA_SAMODERN_UNSUPPORTED;
+    if (entity == MTA_SAMODERN_INVALID_ENTITY)
+        return MTA_SAMODERN_INVALID_HANDLE;
+    return m_api->set_entity_uses_collision(entity, enabled ? 1 : 0);
+}
+
+MtaSaModernResult MtaSaModernGameModuleClient::SetLocalPlayerModel(
+    MtaSaModernEntityHandle player,
+    uint32_t modelId,
+    MtaSaModernModelReferenceHandle modelReference) const
+{
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
+    if (!HasCapability(MTA_SAMODERN_CAP_LOCAL_PLAYER_MODEL_ASSIGNMENT) ||
+        !m_api->set_local_player_model)
+        return MTA_SAMODERN_UNSUPPORTED;
+    if (player == MTA_SAMODERN_INVALID_ENTITY ||
+        modelReference == MTA_SAMODERN_INVALID_MODEL_REFERENCE)
+        return MTA_SAMODERN_INVALID_HANDLE;
+    return m_api->set_local_player_model(player, modelId, modelReference);
 }
 
 MtaSaModernResult MtaSaModernGameModuleClient::RequestModel(uint32_t modelId, uint32_t flags) const
