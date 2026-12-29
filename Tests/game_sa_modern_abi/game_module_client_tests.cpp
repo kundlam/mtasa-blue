@@ -97,15 +97,21 @@ int main()
         return 10;
     if (client.SetPaused(true) != MTA_SAMODERN_OK)
         return 11;
+    const MtaSaModernVec3 velocity{};
+    if (client.SetEntityVelocity(1u, &velocity) != MTA_SAMODERN_UNSUPPORTED)
+        return 12;
+    if (client.SetLocalPlayerModel(
+            1u, 7u, 1u) != MTA_SAMODERN_UNSUPPORTED)
+        return 13;
 
     MtaSaModernFrameInfo frame{};
     if (client.GetFrameInfo(&frame) != MTA_SAMODERN_OK ||
         frame.struct_size != sizeof(frame) || frame.frame_number != 123u)
-        return 12;
+        return 14;
 
     client.Reset();
     if (client.IsBound() || client.Start() != MTA_SAMODERN_NOT_READY)
-        return 13;
+        return 15;
 
     return 0;
 }
