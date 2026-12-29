@@ -49,6 +49,29 @@ int32_t MTA_SAMODERN_GAME_MODULE_CALL FakeGetFrameInfo(MtaSaModernFrameInfo* fra
     frameOut->delta_seconds = 0.016;
     return MTA_SAMODERN_OK;
 }
+
+int32_t MTA_SAMODERN_GAME_MODULE_CALL FakeGetLocalPlayer(
+    MtaSaModernEntityHandle* entityOut)
+{
+    if (!entityOut)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
+    *entityOut = 0x1234u;
+    return MTA_SAMODERN_OK;
+}
+
+int32_t MTA_SAMODERN_GAME_MODULE_CALL FakeGetEntityState(
+    MtaSaModernEntityHandle entity,
+    MtaSaModernEntityState* stateOut)
+{
+    if (!stateOut)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
+    if (entity != 0x1234u)
+        return MTA_SAMODERN_INVALID_HANDLE;
+    stateOut->flags = MTA_SAMODERN_ENTITY_FLAG_IN_VEHICLE |
+        MTA_SAMODERN_ENTITY_FLAG_AIMING_GUN;
+    stateOut->health = 100.0f;
+    return MTA_SAMODERN_OK;
+}
 }
 
 MtaSaModernControllerState g_padState{};
@@ -99,7 +122,7 @@ int32_t MTA_SAMODERN_GAME_MODULE_CALL FakeSetLocalPadHornState(int32_t active)
 int main()
 {
     constexpr uint64_t required =
-        MTA_SAMODERN_CAP_LIFECYCLE | MTA_SAMODERN_CAP_FRAME_CALLBACKS;
+        MTA_SAMODERN_CAP_LIFECYCLE | MTA_SAMODERN_CAP_FRAME_CALLBACKS |\n        MTA_SAMODERN_CAP_LOCAL_PLAYER;
 
     MtaSaModernGameModuleClient client;
     MtaSaModernGameModuleApiError error = MTA_SAMODERN_GAME_MODULE_API_ERROR_NONE;
@@ -116,7 +139,7 @@ int main()
     api.get_state = &FakeGetState;
     api.set_paused = &FakeSetPaused;
     api.get_runtime_state = &FakeGetRuntimeState;
-    api.get_frame_info = &FakeGetFrameInfo;
+    api.get_frame_info = &FakeGetFrameInfo;\n    api.get_local_player = &FakeGetLocalPlayer;\n    api.get_entity_state = &FakeGetEntityState;
 
     MtaSaModernGameModuleApi legacyApi = api;
     legacyApi.struct_size = static_cast<uint32_t>(
@@ -179,6 +202,17 @@ int main()
     if (client.GetFrameInfo(&frame) != MTA_SAMODERN_OK ||
         frame.struct_size != sizeof(frame) || frame.frame_number != 123u)
         return 15;
+
+    MtaSaModernEntityHandle localPlayer = MTA_SAMODERN_INVALID_ENTITY;
+    if (client.GetLocalPlayer(&localPlayer) != MTA_SAMODERN_OK ||
+        localPlayer != 0x1234u)
+        return 29;
+    MtaSaModernEntityState entityState{};
+    entityState.struct_size = sizeof(entityState);
+    if (client.GetEntityState(localPlayer, &entityState) != MTA_SAMODERN_OK ||
+        (entityState.flags & MTA_SAMODERN_ENTITY_FLAG_IN_VEHICLE) == 0 ||
+        (entityState.flags & MTA_SAMODERN_ENTITY_FLAG_AIMING_GUN) == 0)
+        return 30;
 
     api.capabilities |= MTA_SAMODERN_CAP_LOCAL_PAD_INPUT;
     api.capabilities |= MTA_SAMODERN_CAP_PAD_UPDATE_CALLBACK;
