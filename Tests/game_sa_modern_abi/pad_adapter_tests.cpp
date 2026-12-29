@@ -81,9 +81,28 @@ int main()
     CControllerState input{};
     input.LeftStickX = -127;
     input.LeftStickY = 64;
-    input.RightShoulder1 = 255;
-    input.ButtonCross = 255;
-    input.m_bPedWalk = 1;
+    input.RightStickX = -31;
+    input.RightStickY = 32;
+    input.LeftShoulder1 = 1;
+    input.LeftShoulder2 = 2;
+    input.RightShoulder1 = 3;
+    input.RightShoulder2 = 4;
+    input.DPadUp = 5;
+    input.DPadDown = 6;
+    input.DPadLeft = 7;
+    input.DPadRight = 8;
+    input.Start = 9;
+    input.Select = 10;
+    input.ButtonSquare = 11;
+    input.ButtonTriangle = 12;
+    input.ButtonCross = 13;
+    input.ButtonCircle = 14;
+    input.ShockButtonL = 15;
+    input.ShockButtonR = 16;
+    input.m_bChatIndicated = 17;
+    input.m_bPedWalk = 18;
+    input.m_bVehicleMouseLook = 19;
+    input.m_bRadioTrackSkip = 20;
 
     if (adapter.WriteCurrent(&input) != MTA_SAMODERN_OK)
         return 6;
@@ -91,15 +110,12 @@ int main()
     CControllerState output{};
     if (adapter.ReadCurrent(&output) != MTA_SAMODERN_OK)
         return 7;
-    if (output.LeftStickX != -127 || output.LeftStickY != 64 ||
-        output.RightShoulder1 != 255 || output.ButtonCross != 255 ||
-        output.m_bPedWalk != 1)
+    if (memcmp(&output, &input, sizeof(input)) != 0)
         return 8;
 
     if (adapter.SnapshotCurrentAsPrevious() != MTA_SAMODERN_OK)
         return 11;
-    if (g_previousPadState.left_stick_x != -127 ||
-        g_previousPadState.button_cross != 255)
+    if (memcmp(&g_previousPadState, &input, sizeof(input)) != 0)
         return 12;
 
     if (adapter.SetHornHistoryValue(true) != MTA_SAMODERN_OK ||
