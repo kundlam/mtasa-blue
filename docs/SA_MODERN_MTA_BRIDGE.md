@@ -1,6 +1,6 @@
 # sa_modern ↔ MTA x64 bridge: source-level integration map
 
-Status: source audit, versioned host contract, MTA-side API resolver/validator, typed consumer wrapper and ABI tests, and an initial sa_modern host export with lifecycle/frame, pause, local-player snapshots/mutation, non-blocking DFF streaming and leased model references. The MTA CGame adapter, multiplayer adapter and playable client are still not implemented.
+Status: source audit, versioned host contract, MTA-side API resolver/validator, typed consumer wrapper and ABI tests, and an initial sa_modern host export with lifecycle/frame, pause, local-player snapshots/mutation, non-blocking DFF streaming, leased model references and native local-player ped-model assignment. The MTA CGame/CClientPed adapter, multiplayer adapter and playable client are still not implemented.
 
 ## Executive decision
 
@@ -80,15 +80,15 @@ The old x86 DLL names and build rules remain untouched. The new module names pre
 
 Do not expose sa_modern C++ classes, C++ standard-library types, RenderWare structures, or raw engine pointers directly across a DLL boundary. The engine is statically built into sa_modern, and its internal C++ ABI is not the same thing as MTA's SDK ABI.
 
-A versioned C ABI is defined in Client/sdk/game_sa_modern/MtaSaModernApi.h. The MTA-side consumer helper now exists in MtaSaModernApiClient.h/.cpp: it resolves MTA_SaModern_GetApi from the current Windows x64 process (or an explicit module handle), then validates ABI version, table size, required capabilities, and the function slots claimed by those capabilities. Standalone C11/C++ tests are in Tests/game_sa_modern_abi and a Windows x64 GitHub Actions workflow runs them. The host export MTA_SaModern_GetApi is implemented in the companion sa_modern fork (branch dev/mta-x64-host-api). It provides lifecycle/frame, pause, local-player snapshots and setters, non-blocking DFF model request/status queries, and model-reference leases backed by native model/TXD refcounts. The MTA-side typed consumer wrapper exists, but no concrete CGame/CPlayerPed adapter consumes it yet.
+A versioned C ABI is defined in Client/sdk/game_sa_modern/MtaSaModernApi.h. The MTA-side consumer helper now exists in MtaSaModernApiClient.h/.cpp: it resolves MTA_SaModern_GetApi from the current Windows x64 process (or an explicit module handle), then validates ABI version, table size, required capabilities, and the function slots claimed by those capabilities. Standalone C11/C++ tests are in Tests/game_sa_modern_abi and a Windows x64 GitHub Actions workflow runs them. The host export MTA_SaModern_GetApi is implemented in the companion sa_modern fork (branch dev/mta-x64-host-api). It provides lifecycle/frame, pause, local-player snapshots/setters, non-blocking DFF model requests/status queries, native model/TXD reference leases and local-player ped-model assignment using a matching active lease. The MTA-side typed consumer wrapper exists, but no concrete CGame/CPlayerPed adapter consumes it yet.
 
 Initial API groups, in implementation order:
 
 1. **Lifecycle** — implemented: API version query, runtime state, callback registration, engine-ready/shutdown notification, frame-begin callback and main-thread pause.
-2. **Local player and time** — partially implemented: generation-checked local-player handle, world snapshot, frame counter, delta/time-step and elapsed game time. Basic local-player transform (position/heading), velocity, health/armour, visibility and collision changes are exposed through a separate capability; model changes, tasks, weapons and vehicle occupancy are not exposed.
+2. **Local player and time** — partially implemented: generation-checked local-player handle, world snapshot, frame counter, delta/time-step and elapsed game time. Basic local-player transform (position/heading), velocity, health/armour, visibility and collision changes are exposed through a separate capability. Native local-player ped-model assignment is also exposed through its own lease-backed capability; the MTA CClientPed adapter does not call it yet. Tasks, weapons and vehicle occupancy relinking are not exposed.
 3. **Entity handles** — local-player mutation is implemented; remote ped/vehicle/object create/remove and remote entity mutation remain unavailable.
 4. **Input and control** — not implemented: remote-player control state, weapon/aim/fire state, animation/task selection and local-player input routing.
-5. **Streaming** — partially implemented: non-blocking DFF model request and loaded-state query, plus a separate model-reference lease capability that pins the native model and TXD refcounts. Model assignment, memory-pressure management and custom-archive model support are not exposed.
+5. **Streaming** — partially implemented: non-blocking DFF model request and loaded-state query, plus a model-reference lease that pins native model/TXD refcounts. A separate local-player model-assignment capability can replace the existing engine-owned ped's DFF clump when a matching loaded lease is supplied. Vehicle-occupancy relinking, remote models, memory-pressure management and custom-archive model support are not exposed.
 6. **Presentation** — not implemented: HUD/radar/chat/nametag overlay and renderer-neutral texture/material integration.
 
 Handles should be opaque fixed-width IDs (for example uint64_t), not DWORD* and not dereferenceable pointers. The API must reject stale handles and calls from the wrong thread. Every function should be optional only when a corresponding capability flag is absent; the adapter must not silently return fake success.
@@ -151,5 +151,5 @@ Do not call a milestone complete unless these pass:
 - MTA-side ABI resolver/validator and typed consumer wrapper: implemented in the x64-only SDK target; latest host-table and wrapper test runs are pending.
 - Retail x86 local-player ownership semantics: audited and documented; modern CPlayerPed/CPed wrapper is not yet implemented.
 - x64 Core and concrete 137-method `CGame` adapter: not implemented.
-- MTA multiplayer protocol integration, remote entity creation, remote-input synchronization and renderer integration: not implemented. Basic DFF streaming and model-reference leases are implemented; model assignment, memory-pressure management and custom archives are not.
+- MTA multiplayer protocol integration, remote entity creation, remote-input synchronization and renderer integration: not implemented. Basic DFF streaming, model-reference leases and native local-player model assignment are implemented; MTA CClientPed integration, vehicle relinking, remote models, memory-pressure management and custom archives are not.
 - Playable x64 MTA client: not available.
