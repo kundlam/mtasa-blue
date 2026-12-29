@@ -155,6 +155,15 @@ bool MtaSaModernGameSession::StartBoundApi(
         if (!m_readyCallbackDelivered)
             OnHostEngineReady(this);
 
+        // A late-attach observer may detach synchronously from its READY
+        // callback. Preserve that terminal state instead of returning success
+        // for a session that no longer owns a host registration.
+        if (!m_api.IsAttached())
+        {
+            SetError(errorOut, MTA_SAMODERN_API_ERROR_HOST_REJECTED);
+            return false;
+        }
+
         if (runtimeState == MTA_SAMODERN_STATE_RUNNING)
         {
             m_state.store(
