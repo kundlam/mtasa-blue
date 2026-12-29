@@ -152,7 +152,7 @@ int main()
     keyPolicy = {};
     keyPolicy.mouseWheel = true;
     keyPolicy.zoomControl = true;
-    if (controller.ApplyBindingKeyEvent(105, true, keyPolicy))
+    if (controller.ApplyBindingKeyEvent(106, true, keyPolicy))
         return 26;
 
     g_current = {};
