@@ -2241,9 +2241,17 @@ void CKeyBinds::DoPostFramePulse()
         {
             m_uiNextModernControlMappingAttempt = now + 1000;
             if (m_bModernDefaultBindResetPending)
+            {
                 LoadDefaultBinds();
+            }
             else if (LoadControlsFromGTA())
+            {
+                // Initial XML loading may have deferred all defaults until the
+                // modern host exposed its controller map. Restore MTA's command
+                // defaults together with the GTA control defaults.
                 m_bWaitingToLoadDefaults = false;
+                LoadDefaultCommands(true);
+            }
         }
     }
 
