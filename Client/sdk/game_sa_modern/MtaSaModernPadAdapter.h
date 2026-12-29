@@ -1,7 +1,6 @@
 #pragma once
 
 #include "MtaSaModernGameModuleClient.h"
-#include "../game/CPad.h"
 
 /*
  * Converts the stable module C ABI controller snapshot to MTA's legacy
@@ -10,6 +9,8 @@
  *
  * The adapter does not own the module client or the host pad.
  */
+class CControllerState;
+
 class MtaSaModernPadAdapter
 {
 public:
