@@ -64,3 +64,29 @@ The current Premake project explicitly excludes `Client/core` for every architec
 This is a prerequisite ahead of switching `CCore::CreateGame`: first make the Core project compile as x64 without pulling in the retail `game_sa` implementation, then link the modern module client SDK, then add a separate modern-runtime ownership path. The x64-only Premake link/include dependency on `game_sa_modern_bridge` is now prepared, but the Core's existing `architecture:not x86` exclusion remains in place. Do not remove that filter blindly: the Core contains Direct3D 9, legacy module-loader, and widespread `m_pGame` call sites that must be audited for x64 behavior.
 
 The module client SDK now has a validated `MtaSaModernGameModuleClient` facade. It can bind a versioned API table or resolve `MtaSaModernGame_GetApi` from an already loaded Windows module handle. `CModuleLoader` now exposes its `HMODULE` through a read-only accessor so the future Core loader can pass the exact loaded module to this facade without taking a second module reference. The facade does not own the module handle and does not start/stop the host session unless explicitly asked.
+
+## First-pass Core call-site audit (2026-12-29)
+
+A targeted source audit was performed before changing the x64 build gate. The following direct dependencies were confirmed in the Core project:
+
+| File | Legacy dependency | Migration implication |
+|---|---|---|
+| `CCore.cpp` | `GetSystemState`, `IsAtMenu`, `GetControllerConfigManager`, `GetSettings`, `GetGameVersion`, `Terminate`, `DisableVSync` | Startup, teardown, menu gating, settings and display policy need explicit runtime services. |
+| `CModelCacheManager.cpp` | `GetStreaming`, `GetModelInfo`, `GetWorld()->GetCurrentArea()` | Requires a model/streaming service and an explicit interior/area query; model leases alone do not replace the legacy model-info API. |
+| `CSettings.cpp` | Repeated `GetSettings()` and `GetControllerConfigManager()` access | This is a broad settings/controller integration, not a single adapter shim. Inventory the exact methods before defining the new settings contract. |
+| `CMainMenu.cpp` | Obtains and uses a `CGame*` | Menu startup and game-state presentation must consume narrow state queries rather than a legacy engine pointer. |
+| `CModManager.cpp` | `GetGame()->Reset()` | Mod reset needs a lifecycle operation with defined semantics. |
+| `Graphics/CGraphics.cpp` | `GetSettings()->GetAspectRatioValue()` | Rendering configuration needs a stable settings query; this is separate from the host renderer backend. |
+| `CVersionUpdater.cpp` | `GetSettings()` | Version migration currently writes through legacy game settings and needs a dedicated configuration boundary. |
+
+The Core implementation itself has a small number of direct call sites, but the dependent modules above show why replacing only `CCore::CreateGame` or adding a thin `CGame*` facade would be unsafe. In particular, `CSettings.cpp` and `CModelCacheManager.cpp` reach into legacy service objects and need method-level audits.
+
+### Immediate migration order
+
+1. Introduce a Core-owned modern runtime/session object alongside the existing `CGame*`; do not reinterpret a modern API table as a `CGame` object.
+2. Migrate lifecycle and state consumers first: `CCore`, `CModManager`, and the menu's state checks. Keep unsupported operations explicit.
+3. Define dedicated settings and controller contracts from the exact methods used by `CSettings.cpp`, `CVersionUpdater.cpp`, `CMainMenu.cpp`, and `CGraphics.cpp`. Do not add a generic settings capability until its data ownership and persistence rules are known.
+4. Migrate model cache consumers against the modern model-reference API, preserving lease ownership and replacing direct `CModelInfo*` assumptions with supported metadata queries.
+5. Only after these call sites are migrated should the x64 Core build exclusion be reconsidered. The x86 `CGameSA` implementation and existing x86 path remain unchanged.
+
+This is a targeted first-pass audit, not a complete repository-wide call-site inventory. The next audit pass must search every Core translation unit and all modules that call `CCore::GetGame()` before enabling the x64 Core target.
