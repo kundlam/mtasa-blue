@@ -177,6 +177,23 @@ int main()
     if (controller.GetLastContextResult() != MTA_SAMODERN_OK)
         return 6;
 
+    // Entering forced cursor mode with gameplay cursor controls enabled clears
+    // held gameplay controls exactly once.
+    if (!controller.HandleCursorVisibilityTransition(false, true, true))
+        return 27;
+    Tick(1);
+    if (g_current.left_stick_y != 0 || g_current.button_circle != 0)
+        return 28;
+    if (controller.HandleCursorVisibilityTransition(true, true, true) ||
+        controller.HandleCursorVisibilityTransition(false, true, false))
+        return 29;
+    if (!controller.SetBindingPressed(100, true) ||
+        !controller.SetBindingPressed(102, true))
+        return 30;
+    Tick(1);
+    if (g_current.left_stick_y != -128 || g_current.button_circle != 255)
+        return 31;
+
     // Control-level disable suppresses the aggregate without losing bind state.
     if (!controller.SetGameplayControlEnabled(MtaSaModernControlComposer::CONTROL_FORWARD, false))
         return 18;
