@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
+#include <unordered_set>
 
 namespace
 {
@@ -20,8 +21,7 @@ namespace
     MtaSaModernModelReferenceHandle g_nextTestModelReference = 100;
     MtaSaModernModelReferenceHandle g_lastAcquiredModelReference =
         MTA_SAMODERN_INVALID_MODEL_REFERENCE;
-    MtaSaModernModelReferenceHandle g_lastReleasedModelReference =
-        MTA_SAMODERN_INVALID_MODEL_REFERENCE;
+    std::unordered_set<MtaSaModernModelReferenceHandle> g_activeModelReferences;
     uint32_t g_modelReferenceAcquireCalls = 0;
     uint32_t g_modelReferenceReleaseCalls = 0;
     uint32_t g_lastModelReferenceModelId = 0;
@@ -183,6 +183,7 @@ namespace
 
         *referenceOut = g_nextTestModelReference++;
         g_lastAcquiredModelReference = *referenceOut;
+        g_activeModelReferences.insert(*referenceOut);
         g_lastModelReferenceModelId = modelId;
         ++g_modelReferenceAcquireCalls;
         return MTA_SAMODERN_OK;
@@ -193,11 +194,9 @@ namespace
         MtaSaModernModelReferenceHandle reference)
     {
         if (reference == MTA_SAMODERN_INVALID_MODEL_REFERENCE ||
-            reference != g_lastAcquiredModelReference ||
-            reference == g_lastReleasedModelReference)
+            g_activeModelReferences.erase(reference) == 0)
             return MTA_SAMODERN_INVALID_HANDLE;
 
-        g_lastReleasedModelReference = reference;
         ++g_modelReferenceReleaseCalls;
         return MTA_SAMODERN_OK;
     }
@@ -413,7 +412,7 @@ MtaSaModernApi MakeLocalPlayerMutationApi()
 
         g_modelReferenceAcquireCalls = 0;
         g_modelReferenceReleaseCalls = 0;
-        g_lastReleasedModelReference = MTA_SAMODERN_INVALID_MODEL_REFERENCE;
+        g_activeModelReferences.clear();
 
         MtaSaModernModelReferenceHandle first =
             MTA_SAMODERN_INVALID_MODEL_REFERENCE;
