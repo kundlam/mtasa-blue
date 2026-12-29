@@ -81,6 +81,7 @@ bool MtaSaModernGameSession::StartBoundApi(
     }
 
     m_observerUser = observerUser;
+    m_readyCallbackDelivered = false;
     m_hostCallbacks = {};
     m_hostCallbacks.struct_size =
         static_cast<uint32_t>(sizeof(m_hostCallbacks));
@@ -105,17 +106,21 @@ bool MtaSaModernGameSession::StartBoundApi(
     uint32_t runtimeState = MTA_SAMODERN_STATE_STARTING;
     if (m_api.GetRuntimeState(&runtimeState) == MTA_SAMODERN_OK)
     {
-        if (runtimeState == MTA_SAMODERN_STATE_READY)
+        if (runtimeState == MTA_SAMODERN_STATE_READY ||
+            runtimeState == MTA_SAMODERN_STATE_RUNNING)
         {
-            m_state.store(
-                static_cast<uint32_t>(MtaSaModernGameSessionState::READY),
-                std::memory_order_release);
-        }
-        else if (runtimeState == MTA_SAMODERN_STATE_RUNNING)
-        {
-            m_state.store(
-                static_cast<uint32_t>(MtaSaModernGameSessionState::RUNNING),
-                std::memory_order_release);
+            // The host sends on_engine_ready once per engine lifetime. If this
+            // session attaches after that notification was already sent to a
+            // previous consumer, deliver readiness once for this new session.
+            if (!m_readyCallbackDelivered)
+                OnHostEngineReady(this);
+
+            if (runtimeState == MTA_SAMODERN_STATE_RUNNING)
+            {
+                m_state.store(
+                    static_cast<uint32_t>(MtaSaModernGameSessionState::RUNNING),
+                    std::memory_order_release);
+            }
         }
         else if (runtimeState == MTA_SAMODERN_STATE_STOPPING ||
                  runtimeState == MTA_SAMODERN_STATE_STOPPED ||
@@ -181,11 +186,34 @@ MtaSaModernResult MtaSaModernGameSession::Stop()
         m_api.RegisterCallbacks(nullptr, nullptr);
     if (result != MTA_SAMODERN_OK)
     {
-        const MtaSaModernGameSessionState previousState =
-            m_api.GetRuntimeState(nullptr) == MTA_SAMODERN_INVALID_ARGUMENT
-                ? MtaSaModernGameSessionState::FAILED
-                : MtaSaModernGameSessionState::ATTACHED;
-        m_state.store(static_cast<uint32_t>(previousState),
+        uint32_t runtimeState = MTA_SAMODERN_STATE_STARTING;
+        MtaSaModernGameSessionState restoredState =
+            MtaSaModernGameSessionState::ATTACHED;
+        if (m_api.GetRuntimeState(&runtimeState) == MTA_SAMODERN_OK)
+        {
+            switch (runtimeState)
+            {
+                case MTA_SAMODERN_STATE_READY:
+                    restoredState = MtaSaModernGameSessionState::READY;
+                    break;
+                case MTA_SAMODERN_STATE_RUNNING:
+                    restoredState = MtaSaModernGameSessionState::RUNNING;
+                    break;
+                case MTA_SAMODERN_STATE_STOPPING:
+                    restoredState = MtaSaModernGameSessionState::STOPPING;
+                    break;
+                case MTA_SAMODERN_STATE_STOPPED:
+                    restoredState = MtaSaModernGameSessionState::STOPPED;
+                    break;
+                case MTA_SAMODERN_STATE_FAILED:
+                    restoredState = MtaSaModernGameSessionState::FAILED;
+                    break;
+                default:
+                    restoredState = MtaSaModernGameSessionState::ATTACHED;
+                    break;
+            }
+        }
+        m_state.store(static_cast<uint32_t>(restoredState),
                       std::memory_order_release);
         return result;
     }
@@ -193,6 +221,7 @@ MtaSaModernResult MtaSaModernGameSession::Stop()
     m_api.Reset();
     m_observerCallbacks = {};
     m_observerUser = nullptr;
+    m_readyCallbackDelivered = false;
     m_hostCallbacks = {};
     m_state.store(
         static_cast<uint32_t>(MtaSaModernGameSessionState::STOPPED),
@@ -226,6 +255,7 @@ void MtaSaModernGameSession::ResetAfterFailure()
     m_api.Reset();
     m_observerCallbacks = {};
     m_observerUser = nullptr;
+    m_readyCallbackDelivered = false;
     m_hostCallbacks = {};
     m_state.store(
         static_cast<uint32_t>(MtaSaModernGameSessionState::FAILED),
@@ -242,8 +272,12 @@ void MTA_SAMODERN_CALL MtaSaModernGameSession::OnHostEngineReady(void* user)
         static_cast<uint32_t>(MtaSaModernGameSessionState::READY),
         std::memory_order_release);
 
-    if (session->m_observerCallbacks.on_engine_ready)
-        session->m_observerCallbacks.on_engine_ready(session->m_observerUser);
+    if (!session->m_readyCallbackDelivered)
+    {
+        session->m_readyCallbackDelivered = true;
+        if (session->m_observerCallbacks.on_engine_ready)
+            session->m_observerCallbacks.on_engine_ready(session->m_observerUser);
+    }
 }
 
 void MTA_SAMODERN_CALL MtaSaModernGameSession::OnHostFrameBegin(
@@ -295,6 +329,7 @@ void MTA_SAMODERN_CALL MtaSaModernGameSession::OnHostEngineShutdown(void* user)
     session->m_api.Reset();
     session->m_observerCallbacks = {};
     session->m_observerUser = nullptr;
+    session->m_readyCallbackDelivered = false;
     session->m_hostCallbacks = {};
     session->m_state.store(
         static_cast<uint32_t>(MtaSaModernGameSessionState::STOPPED),
