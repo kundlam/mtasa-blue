@@ -331,7 +331,7 @@ bool CKeyBinds::RegisterModernControlBind(CGTAControlBind* bind)
 
     // Adapter attachment may happen after a bind has already received a
     // synthetic key transition; preserve that current per-bind state.
-    return !bind->state || m_pModernInputAdapter->SetBindPressed(bind, true);
+    return !bind->isActive || !bind->state || m_pModernInputAdapter->SetBindPressed(bind, true);
 }
 
 void CKeyBinds::UnregisterModernControlBind(const CKeyBind* bind)
