@@ -52,6 +52,7 @@ int32_t MTA_SAMODERN_GAME_MODULE_CALL FakeGetFrameInfo(MtaSaModernFrameInfo* fra
 }
 
 MtaSaModernControllerState g_padState{};
+MtaSaModernControllerState g_previousPadState{};
 
 int32_t MTA_SAMODERN_GAME_MODULE_CALL FakeSetCallbacks(
     const MtaSaModernCallbacks*, void*)
@@ -74,6 +75,15 @@ int32_t MTA_SAMODERN_GAME_MODULE_CALL FakeSetLocalPadState(
     if (!state)
         return MTA_SAMODERN_INVALID_ARGUMENT;
     g_padState = *state;
+    return MTA_SAMODERN_OK;
+}
+
+int32_t MTA_SAMODERN_GAME_MODULE_CALL FakeSetLocalPadPreviousState(
+    const MtaSaModernControllerState* state)
+{
+    if (!state)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
+    g_previousPadState = *state;
     return MTA_SAMODERN_OK;
 }
 
@@ -166,6 +176,7 @@ int main()
     api.get_local_pad_state = &FakeGetLocalPadState;
     api.set_callbacks = &FakeSetCallbacks;
     api.set_local_pad_state = &FakeSetLocalPadState;
+    api.set_local_pad_previous_state = &FakeSetLocalPadPreviousState;
     if (!client.BindApi(&api, required | MTA_SAMODERN_CAP_LOCAL_PAD_INPUT |
         MTA_SAMODERN_CAP_PAD_UPDATE_CALLBACK, &error))
         return 18;
@@ -181,6 +192,11 @@ int main()
     if (client.GetLocalPadState(nullptr) != MTA_SAMODERN_INVALID_ARGUMENT ||
         client.SetLocalPadState(nullptr) != MTA_SAMODERN_INVALID_ARGUMENT)
         return 21;
+    if (client.SetLocalPadPreviousState(&padIn) != MTA_SAMODERN_OK ||
+        g_previousPadState.left_stick_y != -100)
+        return 26;
+    if (client.SetLocalPadPreviousState(nullptr) != MTA_SAMODERN_INVALID_ARGUMENT)
+        return 27;
 
     MtaSaModernCallbacks callbacks{};
     callbacks.struct_size = sizeof(callbacks);
