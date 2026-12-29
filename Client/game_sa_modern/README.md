@@ -18,7 +18,7 @@ The module is built only for Windows x64 and links the `game_sa_modern_bridge` S
 
 ## Current limitations
 
-- The MTA launcher/Core does not load this module yet. The companion `sa_modern` host can load it when `MTA_SAMODERN_MODULE` points to the built DLL; see [the host bootstrap instructions](https://github.com/kundlam/sa_modern/blob/dev/mta-x64-host-api/docs/MTA_X64_MODULE_BOOTSTRAP.md).
+- The x64 Core attachment path polls `MTA_SAMODERN_MODULE` from the process environment once per second, loads a second reference to that DLL, and attaches its input observer only after the host runtime reports `READY` or `RUNNING`. The companion `sa_modern` host remains responsible for loading and starting the module; see [the host bootstrap instructions](https://github.com/Almamu/sa_modern/blob/dev/mta-x64-host-api/docs/MTA_X64_MODULE_BOOTSTRAP.md). The Core updates the input controller's gameplay gate from the Core game state and releases its DLL reference only after callback unregistration succeeds.
 - It does not implement the 137-method MTA `CGame` interface.
 - It does not create an MTA local-player wrapper or enable gameplay/networking.
 - The owner must call Stop on the game thread before unloading. The session destructor intentionally fails fast if a live callback registration would otherwise outlive the module.
