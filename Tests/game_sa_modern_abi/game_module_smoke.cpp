@@ -1,8 +1,15 @@
 #include "MtaSaModernApi.h"
 #include "MtaSaModernGameModuleApi.h"
+#include "MtaSaModernGameModuleClient.h"
 
 #include <cstddef>
 #include <cstdint>
+
+#if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <Windows.h>
+#endif
 
 extern "C" int32_t MTA_SAMODERN_CALL MtaSaModernGame_Start(uint32_t* errorOut);
 extern "C" int32_t MTA_SAMODERN_CALL MtaSaModernGame_Stop();
@@ -63,6 +70,30 @@ int main()
         return 16;
     if (api->get_state() != 6u) // STOPPED
         return 17;
+
+#if defined(_WIN32)
+    HMODULE module = GetModuleHandleA("mta_sa_modern_game_module.dll");
+    if (!module)
+        return 18;
+
+    MtaSaModernGameModuleClient client;
+    MtaSaModernGameModuleApiError clientError = MTA_SAMODERN_GAME_MODULE_API_ERROR_NONE;
+    constexpr uint64_t requiredCapabilities =
+        MTA_SAMODERN_CAP_LIFECYCLE |
+        MTA_SAMODERN_CAP_FRAME_CALLBACKS |
+        MTA_SAMODERN_CAP_LOCAL_PLAYER |
+        MTA_SAMODERN_CAP_LOCAL_PLAYER_MUTATION |
+        MTA_SAMODERN_CAP_STREAMING |
+        MTA_SAMODERN_CAP_MODEL_REFERENCES |
+        MTA_SAMODERN_CAP_LOCAL_PLAYER_MODEL_ASSIGNMENT;
+    if (!client.BindFromModule(module, requiredCapabilities, &clientError))
+        return 19;
+    if (!client.IsBound() || client.GetState() != 0u) // DETACHED
+        return 20;
+    if (client.SetPaused(false) != MTA_SAMODERN_NOT_READY)
+        return 21;
+    client.Reset();
+#endif
 
     return 0;
 }
