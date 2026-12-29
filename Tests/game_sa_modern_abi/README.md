@@ -11,12 +11,14 @@ The tests cover:
 - null, short, and version-mismatched API tables;
 - required capability checks;
 - rejection of capabilities whose function slots are missing;
-- typed MTA consumer wrapper calls for runtime state, frame snapshots, pause, local-player snapshots/mutation setters, non-blocking model streaming, and balanced model-reference leases;
+- typed MTA consumer wrapper calls for runtime state, frame snapshots, pause, local-player snapshots/mutation setters, non-blocking model streaming, balanced model-reference leases and lease-backed local-player model assignment;
 - explicit `UNSUPPORTED` results when a wrapper requests an unadvertised capability;
 - compatibility with a shorter older ABI v1 table for lifecycle/frame use;
 - rejection of a truncated local-player mutation table;
 - validation of required model-reference and streaming slots;
-- multiple live model-reference tokens, one-time release and duplicate-release rejection.
+- multiple live model-reference tokens, one-time release and duplicate-release rejection;
+- model-assignment dependency and function-slot validation;
+- matching model/lease checks, unloaded-model rejection, and `IN_USE` protection while a lease is bound to the local player;
 - forward-compatible appended table size.
 
 Build and run with CMake:
