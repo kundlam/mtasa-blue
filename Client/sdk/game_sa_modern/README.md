@@ -28,7 +28,7 @@ The validator rejects a null or header-truncated table, ABI mismatch, missing re
 
 ## Tests
 
-A standalone CMake test project is in Tests/game_sa_modern_abi. It verifies C11 header compatibility, ABI layout assumptions, version/size checks, required capabilities, capability/function-slot consistency, and the typed consumer wrapper's lifecycle/frame/pause/local-player snapshot/mutation, streaming and model-reference lease calls. The Windows x64 workflow runs these tests when the bridge SDK or tests change.
+A standalone CMake test project is in Tests/game_sa_modern_abi. It verifies C11 header compatibility, ABI layout assumptions, version/size checks, required capabilities, capability/function-slot consistency, and the typed consumer wrapper's lifecycle/frame/pause/local-player snapshot/mutation, streaming model-reference lease calls, and lease-backed local-player model assignment. The Windows x64 workflow runs these tests when the bridge SDK or tests change.
 
 ## Next implementation steps
 
