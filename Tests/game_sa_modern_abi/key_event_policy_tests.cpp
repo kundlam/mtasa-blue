@@ -1,0 +1,65 @@
+#include "MtaSaModernKeyEventPolicy.h"
+
+int main()
+{
+    using Policy = MtaSaModernKeyEventPolicy;
+    Policy::Context context{};
+
+    context.keyDown = true;
+    if (!Policy::ShouldApplyGtaControlEvent(context))
+        return 1;
+    context.keyDown = false;
+    if (!Policy::ShouldApplyGtaControlEvent(context))
+        return 2;
+
+    context.allowed = false;
+    if (Policy::ShouldApplyGtaControlEvent(context))
+        return 3;
+    context.allowed = true;
+
+    context.keyDown = true;
+    context.inputGoesToGui = true;
+    if (Policy::ShouldApplyGtaControlEvent(context))
+        return 4;
+    context.ignoredByGui = true;
+    if (!Policy::ShouldApplyGtaControlEvent(context))
+        return 5;
+
+    context.keyDown = false;
+    context.ignoredByGui = false;
+    if (!Policy::ShouldApplyGtaControlEvent(context))
+        return 6;
+
+    context.keyDown = true;
+    context.inputGoesToGui = false;
+    context.cursorForcedVisible = true;
+    context.cursorControlsToggled = true;
+    if (Policy::ShouldApplyGtaControlEvent(context))
+        return 7;
+    context.keyDown = false;
+    if (!Policy::ShouldApplyGtaControlEvent(context))
+        return 8;
+
+    context.keyDown = true;
+    context.cursorControlsToggled = false;
+    if (!Policy::ShouldApplyGtaControlEvent(context))
+        return 9;
+
+    context.cursorForcedVisible = false;
+    context.mouseWheel = true;
+    context.zoomControl = true;
+    if (Policy::ShouldApplyGtaControlEvent(context))
+        return 10;
+    context.zoomControl = false;
+    if (!Policy::ShouldApplyGtaControlEvent(context))
+        return 11;
+
+    if (!Policy::IsConsoleInputKey(0x70) ||
+        !Policy::IsConsoleInputKey(0x7B) ||
+        !Policy::IsConsoleInputKey(0x01) ||
+        !Policy::IsConsoleInputKey(0x04) ||
+        Policy::IsConsoleInputKey(0x41))
+        return 12;
+
+    return 0;
+}
