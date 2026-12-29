@@ -1,0 +1,118 @@
+#pragma once
+
+#if defined(MTA_SAMODERN_CORE_INPUT)
+
+#include "CKeyBinds.h"
+#include "MtaSaModernGameModuleClient.h"
+#include "MtaSaModernInputController.h"
+#include "MtaSaModernCoreKeyBindAdapter.h"
+
+/*
+ * Owns the Core-side input callback lifetime.
+ *
+ * The module handle is borrowed: the loader that supplied it must keep the
+ * DLL loaded until Shutdown() returns true. The module is expected to have
+ * already been started by the host process; this owner only binds its API
+ * table and registers the Core's pad observer.
+ *
+ * Explicit Shutdown is mandatory before destroying this object or unloading
+ * the module. All methods run on the game thread.
+ */
+class MtaSaModernCoreInputRuntime
+{
+public:
+    MtaSaModernCoreInputRuntime() noexcept
+        : m_adapter(&m_controller)
+    {
+    }
+
+    MtaSaModernCoreInputRuntime(const MtaSaModernCoreInputRuntime&) = delete;
+    MtaSaModernCoreInputRuntime& operator=(const MtaSaModernCoreInputRuntime&) = delete;
+    MtaSaModernCoreInputRuntime(MtaSaModernCoreInputRuntime&&) = delete;
+    MtaSaModernCoreInputRuntime& operator=(MtaSaModernCoreInputRuntime&&) = delete;
+
+    bool Attach(
+        void* loadedModuleHandle,
+        CKeyBinds& keyBinds,
+        bool gameplayActive) noexcept
+    {
+        if (m_attached || m_controller.IsRegistered() || !loadedModuleHandle)
+            return false;
+
+        constexpr uint64_t requiredCapabilities =
+            MTA_SAMODERN_CAP_LIFECYCLE |
+            MTA_SAMODERN_CAP_FRAME_CALLBACKS |
+            MTA_SAMODERN_CAP_LOCAL_PLAYER |
+            MTA_SAMODERN_CAP_LOCAL_PAD_INPUT |
+            MTA_SAMODERN_CAP_PAD_UPDATE_CALLBACK;
+
+        MtaSaModernGameModuleApiError error = MTA_SAMODERN_GAME_MODULE_API_ERROR_NONE;
+        if (!m_client.BindFromModule(
+                loadedModuleHandle, requiredCapabilities, &error))
+            return false;
+
+        m_controller.SetGameplayActive(gameplayActive);
+        if (m_controller.Attach(&m_client) != MTA_SAMODERN_OK ||
+            m_controller.Register() != MTA_SAMODERN_OK)
+        {
+            m_client.Reset();
+            return false;
+        }
+
+        if (!keyBinds.AttachModernInputAdapter(&m_adapter))
+        {
+            // Keep the client and controller alive if callback removal fails.
+            if (m_controller.Unregister() == MTA_SAMODERN_OK)
+                m_client.Reset();
+            else
+                m_cleanupPending = true;
+            return false;
+        }
+
+        m_keyBinds = &keyBinds;
+        m_attached = true;
+        m_cleanupPending = false;
+        return true;
+    }
+
+    bool Shutdown() noexcept
+    {
+        if (m_keyBinds)
+        {
+            m_keyBinds->DetachModernInputAdapter();
+            m_keyBinds = nullptr;
+        }
+
+        if (m_controller.IsRegistered() &&
+            m_controller.Unregister() != MTA_SAMODERN_OK)
+        {
+            m_cleanupPending = true;
+            return false;
+        }
+
+        m_controller.SetGameplayActive(false);
+        m_client.Reset();
+        m_attached = false;
+        m_cleanupPending = false;
+        return true;
+    }
+
+    void SetGameplayActive(bool active) noexcept
+    {
+        m_controller.SetGameplayActive(active);
+    }
+
+    bool IsAttached() const noexcept { return m_attached; }
+    bool IsCleanupPending() const noexcept { return m_cleanupPending; }
+    bool IsCallbackRegistered() const noexcept { return m_controller.IsRegistered(); }
+
+private:
+    MtaSaModernGameModuleClient m_client;
+    MtaSaModernInputController m_controller;
+    MtaSaModernCoreKeyBindAdapter m_adapter;
+    CKeyBinds* m_keyBinds = nullptr;
+    bool m_attached = false;
+    bool m_cleanupPending = false;
+};
+
+#endif // MTA_SAMODERN_CORE_INPUT
