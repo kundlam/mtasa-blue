@@ -37,6 +37,14 @@ int main()
         !bindings.GetControlState(FORWARD, pressed) || !pressed)
         return 7;
 
+    // Control-level enable state mirrors CKeyBinds' SBindableGTAControl flag.
+    if (!bindings.SetControlEnabled(FORWARD, false) ||
+        !bindings.GetControlState(FORWARD, pressed) || pressed)
+        return 16;
+    if (!bindings.SetControlEnabled(FORWARD, true) ||
+        !bindings.GetControlState(FORWARD, pressed) || !pressed)
+        return 17;
+
     if (!bindings.SetPressed(12, true))
         return 8;
     bindings.SetAllEnabled(false);
@@ -62,7 +70,9 @@ int main()
     if (!bindings.GetControlState(FORWARD, pressed) || pressed)
         return 13;
 
-    if (bindings.Bind(MtaSaModernControlBindingState::INVALID_BINDING, FORWARD) ||
+    if (!bindings.SetControlEnabled(FIRE, false) ||
+        bindings.SetControlEnabled(MtaSaModernControlComposer::CONTROL_COUNT, true) ||
+        bindings.Bind(MtaSaModernControlBindingState::INVALID_BINDING, FORWARD) ||
         bindings.Bind(99, MtaSaModernControlComposer::CONTROL_COUNT) ||
         bindings.SetPressed(99, true) ||
         bindings.GetControlState(MtaSaModernControlComposer::CONTROL_COUNT, pressed))
