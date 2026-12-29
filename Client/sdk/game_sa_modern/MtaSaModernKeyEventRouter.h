@@ -157,6 +157,11 @@ public:
         return processed != 0;
     }
 
+    bool SetBindingPressed(uint32_t bindingId, bool pressed) noexcept
+    {
+        return m_controller && m_controller->SetBindingPressed(bindingId, pressed);
+    }
+
     bool HandleCursorVisibilityTransition(
         bool wasForcedVisible,
         bool isForcedVisible,
