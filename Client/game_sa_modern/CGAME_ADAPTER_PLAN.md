@@ -304,3 +304,18 @@ This adapter means the Core no longer needs to invent or truncate object pointer
 The runtime is now owned by a guarded `CCore::m_pModernInputRuntime` pointer, with `AttachModernInputRuntime`, `SetModernGameplayActive`, and `ShutdownModernInputRuntime` entry points. `CCore::~CCore` attempts shutdown before destroying game subsystems. If callback removal fails, it deliberately retains the runtime object until process exit rather than freeing memory still referenced by the host callback; the runtime has already detached CKeyBinds and disabled gameplay composition.
 
 The remaining integration is to provide the exact loaded `game_sa_modern` module handle from the future modern module loader and call `CCore::AttachModernInputRuntime` only after the host has started the module. The gameplay-active updates must be connected to the future modern Core state owner. This must be done as part of the modern `CCore` lifecycle migration, not by borrowing the legacy `m_GameModule` handle that currently loads retail `game_sa`.
+
+
+### Fixed-server client mode
+
+The client now has one centralized endpoint policy in `Client/core/MtaFixedServerConfig.h`:
+
+- `MtaFixedServer::kServerIp` is the only permitted literal IPv4 address. It currently uses the deliberate unconfigured sentinel `0.0.0.0`.
+- `MtaFixedServer::kServerPort` is currently the standard MTA game port, `22003`.
+- The sentinel is rejected, and the connection manager refuses every address/port other than the configured pair.
+- The check is enforced at the lowest common `CConnectManager::Connect` entry point, so console `connect`, command-line `mtasa://` URIs, and the legacy server-browser connect callback cannot connect to another target.
+- `CConnectManager::Reconnect` ignores stale saved host/port values and schedules reconnect only for the configured endpoint. It reuses a saved password only when the saved host and port already match that endpoint.
+- The main menu no longer creates the Browse Servers item. Both mouse buttons on Quick Connect perform the same fixed-endpoint reconnect action.
+- `CMainMenu::OnBrowseServersButtonClick` is disabled, and `CServerBrowser::SetVisible(true)` is rejected. The legacy data object remains alive only for password/history compatibility used by other connection code; its UI and list refresh path are not exposed.
+
+To activate the endpoint, replace `0.0.0.0` with the actual server IPv4 address in `MtaFixedServerConfig.h`. Update `kServerPort` if the server does not use 22003. Until that is done, all connection attempts intentionally fail with a clear configuration message. No server IP was supplied in the task, so the repository does not contain an invented address.
