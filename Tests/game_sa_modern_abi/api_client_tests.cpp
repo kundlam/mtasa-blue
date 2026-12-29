@@ -515,7 +515,7 @@ MtaSaModernApi& HostApi()
         CHECK(MtaSaModernValidateApi(&api, 0) == MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING);
     }
 
-    void TestAcceptsOlderV1TableWithLifecycleAndFrameOnly()
+    void TestAcceptsShortTableWithLifecycleAndFrameOnly()
     {
         MtaSaModernApi api = MakeLifecycleApi();
         api.struct_size = static_cast<uint32_t>(offsetof(MtaSaModernApi, get_local_player));
@@ -1287,7 +1287,7 @@ int main()
     TestRejectsClaimedCapabilityWithoutFunctions();
     TestRejectsEntityCapabilityWithoutCompleteSlots();
     TestAcceptsAppendedFutureFields();
-    TestAcceptsOlderV1TableWithLifecycleAndFrameOnly();
+    TestAcceptsShortTableWithLifecycleAndFrameOnly();
     TestRejectsTruncatedLocalPlayerMutationTable();
     TestMtaSaModernGameSessionLifecycle();
     TestMtaSaModernGameSessionShutdownCallback();
