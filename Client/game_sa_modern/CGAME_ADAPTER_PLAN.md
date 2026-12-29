@@ -310,7 +310,7 @@ The remaining integration is to provide the exact loaded `game_sa_modern` module
 
 The client now has one centralized endpoint policy in `Client/core/MtaFixedServerConfig.h`:
 
-- `MtaFixedServer::kServerIp` is the only permitted literal IPv4 address. It currently uses the deliberate unconfigured sentinel `0.0.0.0`.
+- `MtaFixedServer::kServerIp` is the only permitted literal IPv4 address. It is currently set to `127.0.0.1` (localhost) for local testing.
 - `MtaFixedServer::kServerPort` is currently the standard MTA game port, `22003`.
 - The sentinel is rejected, and the connection manager refuses every address/port other than the configured pair.
 - The check is enforced at the lowest common `CConnectManager::Connect` entry point, so console `connect`, command-line `mtasa://` URIs, and the legacy server-browser connect callback cannot connect to another target.
@@ -318,7 +318,7 @@ The client now has one centralized endpoint policy in `Client/core/MtaFixedServe
 - The main menu no longer creates the Browse Servers item. Both mouse buttons on Quick Connect perform the same fixed-endpoint reconnect action.
 - `CMainMenu::OnBrowseServersButtonClick` is disabled, and `CServerBrowser::SetVisible(true)` is rejected. The legacy data object remains alive only for password/history compatibility used by other connection code; its UI and list refresh path are not exposed.
 
-To activate the endpoint, replace `0.0.0.0` with the actual server IPv4 address in `MtaFixedServerConfig.h`. Update `kServerPort` if the server does not use 22003. Until that is done, all connection attempts intentionally fail with a clear configuration message. No server IP was supplied in the task, so the repository does not contain an invented address.
+For a different server later, change `kServerIp` and, when needed, `kServerPort` in `MtaFixedServerConfig.h`. The current endpoint is `127.0.0.1:22003`; the client accepts only that exact IPv4/port pair.
 
 
 The final fixed-server pass also blocks bad targets before destructive reconnect side effects:
