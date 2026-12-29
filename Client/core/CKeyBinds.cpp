@@ -2241,17 +2241,9 @@ void CKeyBinds::DoPostFramePulse()
         {
             m_uiNextModernControlMappingAttempt = now + 1000;
             if (m_bModernDefaultBindResetPending)
-            {
                 LoadDefaultBinds();
-            }
             else if (LoadControlsFromGTA())
-            {
-                // Initial XML loading may have deferred all defaults until the
-                // modern host exposed its controller map. Restore MTA's command
-                // defaults together with the GTA control defaults.
                 m_bWaitingToLoadDefaults = false;
-                LoadDefaultCommands(true);
-            }
         }
     }
 
@@ -2501,10 +2493,10 @@ bool CKeyBinds::LoadFromXML(CXMLNode* pMainNode)
     if (bLoadDefaults)
     {
 #if defined(MTA_SAMODERN_CORE_INPUT)
-        if (m_pCore->IsModernGameModuleAttached())
-            LoadDefaultBinds();
-        else
-            m_bWaitingToLoadDefaults = true;
+        // LoadDefaultBinds records a deferred reset while the host is not yet
+        // attached; DoPostFramePulse will apply both GTA and MTA defaults once
+        // the host controller map is available.
+        LoadDefaultBinds();
 #else
         SystemState::Enum systemState = CCore::GetSingleton().GetGame()->GetSystemState();
         if (systemState == SystemState::GS_FRONTEND || systemState == SystemState::GS_PLAYING_GAME)
