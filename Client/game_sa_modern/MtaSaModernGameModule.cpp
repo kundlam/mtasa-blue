@@ -2,73 +2,241 @@
  * First loadable x64 module for the sa_modern host bridge.
  *
  * This is deliberately a bootstrap boundary, not a CGame implementation.
- * All exported operations are explicit so the future Core loader can start
- * and stop the session on the engine's game thread.
+ * The versioned module API is the narrow C ABI that the future x64 Core loader
+ * will consume. It exposes only operations already represented by the host ABI.
  */
+#include "MtaSaModernGameModuleApi.h"
 #include "MtaSaModernGameSession.h"
 
+#include <cstddef>
 #include <cstdint>
-
-#if defined(_WIN32)
-#  define MTA_SAMODERN_MODULE_EXPORT extern "C" __declspec(dllexport)
-#else
-#  define MTA_SAMODERN_MODULE_EXPORT extern "C"
-#endif
 
 namespace
 {
     MtaSaModernGameSession g_session;
+
+    int32_t MTA_SAMODERN_GAME_MODULE_CALL Start(uint32_t* errorOut)
+    {
+        if (g_session.IsAttached())
+            return MTA_SAMODERN_INVALID_ARGUMENT;
+
+        MtaSaModernApiError error = MTA_SAMODERN_API_ERROR_NONE;
+        constexpr uint64_t required =
+            MTA_SAMODERN_CAP_LIFECYCLE |
+            MTA_SAMODERN_CAP_FRAME_CALLBACKS;
+
+        const bool started = g_session.StartFromCurrentProcess(
+            required, nullptr, nullptr, &error);
+
+        if (errorOut)
+            *errorOut = static_cast<uint32_t>(error);
+
+        return started ? MTA_SAMODERN_OK : MTA_SAMODERN_FAILED;
+    }
+
+    int32_t MTA_SAMODERN_GAME_MODULE_CALL Stop()
+    {
+        return g_session.Stop();
+    }
+
+    uint32_t MTA_SAMODERN_GAME_MODULE_CALL GetState()
+    {
+        return static_cast<uint32_t>(g_session.GetState());
+    }
+
+    int32_t MTA_SAMODERN_GAME_MODULE_CALL SetPaused(int32_t paused)
+    {
+        if (paused != 0 && paused != 1)
+            return MTA_SAMODERN_INVALID_ARGUMENT;
+
+        if (!g_session.IsAttached())
+            return MTA_SAMODERN_NOT_READY;
+
+        return g_session.GetApi().SetWorldPaused(paused != 0);
+    }
+
+    int32_t MTA_SAMODERN_GAME_MODULE_CALL GetFrameInfo(MtaSaModernFrameInfo* frameOut)
+    {
+        if (!g_session.IsAttached())
+            return MTA_SAMODERN_NOT_READY;
+
+        return g_session.GetApi().GetFrameInfo(frameOut);
+    }
+
+    int32_t MTA_SAMODERN_GAME_MODULE_CALL GetLocalPlayer(MtaSaModernEntityHandle* entityOut)
+    {
+        if (!g_session.IsAttached())
+            return MTA_SAMODERN_NOT_READY;
+
+        return g_session.GetApi().GetLocalPlayerHandle(entityOut);
+    }
+
+    int32_t MTA_SAMODERN_GAME_MODULE_CALL GetEntityState(
+        MtaSaModernEntityHandle entity, MtaSaModernEntityState* stateOut)
+    {
+        if (!g_session.IsAttached())
+            return MTA_SAMODERN_NOT_READY;
+
+        return g_session.GetApi().GetEntityState(entity, stateOut);
+    }
+
+    int32_t MTA_SAMODERN_GAME_MODULE_CALL SetEntityTransform(
+        MtaSaModernEntityHandle entity, const MtaSaModernTransform* transform)
+    {
+        if (!g_session.IsAttached())
+            return MTA_SAMODERN_NOT_READY;
+
+        return g_session.GetApi().SetEntityTransform(entity, transform);
+    }
+
+    int32_t MTA_SAMODERN_GAME_MODULE_CALL SetEntityVelocity(
+        MtaSaModernEntityHandle entity, const MtaSaModernVec3* velocity)
+    {
+        if (!g_session.IsAttached())
+            return MTA_SAMODERN_NOT_READY;
+
+        return g_session.GetApi().SetEntityVelocity(entity, velocity);
+    }
+
+    int32_t MTA_SAMODERN_GAME_MODULE_CALL SetEntityHealth(
+        MtaSaModernEntityHandle entity, float health, float armour)
+    {
+        if (!g_session.IsAttached())
+            return MTA_SAMODERN_NOT_READY;
+
+        return g_session.GetApi().SetEntityHealth(entity, health, armour);
+    }
+
+    int32_t MTA_SAMODERN_GAME_MODULE_CALL SetEntityVisible(
+        MtaSaModernEntityHandle entity, int32_t visible)
+    {
+        if (visible != 0 && visible != 1)
+            return MTA_SAMODERN_INVALID_ARGUMENT;
+        if (!g_session.IsAttached())
+            return MTA_SAMODERN_NOT_READY;
+
+        return g_session.GetApi().SetEntityVisible(entity, visible != 0);
+    }
+
+    int32_t MTA_SAMODERN_GAME_MODULE_CALL SetEntityUsesCollision(
+        MtaSaModernEntityHandle entity, int32_t enabled)
+    {
+        if (enabled != 0 && enabled != 1)
+            return MTA_SAMODERN_INVALID_ARGUMENT;
+        if (!g_session.IsAttached())
+            return MTA_SAMODERN_NOT_READY;
+
+        return g_session.GetApi().SetEntityUsesCollision(entity, enabled != 0);
+    }
+
+    int32_t MTA_SAMODERN_GAME_MODULE_CALL RequestModel(uint32_t modelId, uint32_t flags)
+    {
+        if (!g_session.IsAttached())
+            return MTA_SAMODERN_NOT_READY;
+
+        return g_session.GetApi().RequestModel(modelId, flags);
+    }
+
+    int32_t MTA_SAMODERN_GAME_MODULE_CALL IsModelLoaded(uint32_t modelId, int32_t* loadedOut)
+    {
+        if (!g_session.IsAttached())
+            return MTA_SAMODERN_NOT_READY;
+
+        return g_session.GetApi().IsModelLoaded(modelId, loadedOut);
+    }
+
+    int32_t MTA_SAMODERN_GAME_MODULE_CALL AcquireModelReference(
+        uint32_t modelId, uint32_t flags, MtaSaModernModelReferenceHandle* referenceOut)
+    {
+        if (!g_session.IsAttached())
+            return MTA_SAMODERN_NOT_READY;
+
+        return g_session.GetApi().AcquireModelReference(modelId, flags, referenceOut);
+    }
+
+    int32_t MTA_SAMODERN_GAME_MODULE_CALL ReleaseModelReference(
+        MtaSaModernModelReferenceHandle reference)
+    {
+        if (!g_session.IsAttached())
+            return MTA_SAMODERN_NOT_READY;
+
+        return g_session.GetApi().ReleaseModelReference(reference);
+    }
+
+    int32_t MTA_SAMODERN_GAME_MODULE_CALL SetLocalPlayerModel(
+        MtaSaModernEntityHandle player, uint32_t modelId,
+        MtaSaModernModelReferenceHandle modelReference)
+    {
+        if (!g_session.IsAttached())
+            return MTA_SAMODERN_NOT_READY;
+
+        return g_session.GetApi().SetLocalPlayerModel(player, modelId, modelReference);
+    }
+
+    const MtaSaModernGameModuleApi g_moduleApi = {
+        sizeof(MtaSaModernGameModuleApi),
+        MTA_SAMODERN_GAME_MODULE_ABI_VERSION,
+        &Start,
+        &Stop,
+        &GetState,
+        &SetPaused,
+        &GetFrameInfo,
+        &GetLocalPlayer,
+        &GetEntityState,
+        &SetEntityTransform,
+        &SetEntityVelocity,
+        &SetEntityHealth,
+        &SetEntityVisible,
+        &SetEntityUsesCollision,
+        &RequestModel,
+        &IsModelLoaded,
+        &AcquireModelReference,
+        &ReleaseModelReference,
+        &SetLocalPlayerModel
+    };
 }
 
-MTA_SAMODERN_MODULE_EXPORT int32_t MTA_SAMODERN_CALL
+MTA_SAMODERN_GAME_MODULE_EXPORT const MtaSaModernGameModuleApi*
+MTA_SAMODERN_GAME_MODULE_CALL MtaSaModernGame_GetApi(
+    uint32_t requestedAbiVersion, uint32_t callerStructSize)
+{
+    if (requestedAbiVersion != MTA_SAMODERN_GAME_MODULE_ABI_VERSION ||
+        callerStructSize < sizeof(MtaSaModernGameModuleApi))
+        return nullptr;
+
+    return &g_moduleApi;
+}
+
+/*
+ * Keep the original symbol surface for the standalone host loader. The Core
+ * should use the versioned table above rather than resolving these separately.
+ */
+MTA_SAMODERN_GAME_MODULE_EXPORT int32_t MTA_SAMODERN_CALL
 MtaSaModernGame_Start(uint32_t* errorOut)
 {
-    if (g_session.IsAttached())
-        return MTA_SAMODERN_INVALID_ARGUMENT;
-
-    MtaSaModernApiError error = MTA_SAMODERN_API_ERROR_NONE;
-    constexpr uint64_t required =
-        MTA_SAMODERN_CAP_LIFECYCLE |
-        MTA_SAMODERN_CAP_FRAME_CALLBACKS;
-
-    const bool started = g_session.StartFromCurrentProcess(
-        required, nullptr, nullptr, &error);
-
-    if (errorOut)
-        *errorOut = static_cast<uint32_t>(error);
-
-    return started ? MTA_SAMODERN_OK : MTA_SAMODERN_FAILED;
+    return Start(errorOut);
 }
 
-MTA_SAMODERN_MODULE_EXPORT int32_t MTA_SAMODERN_CALL
+MTA_SAMODERN_GAME_MODULE_EXPORT int32_t MTA_SAMODERN_CALL
 MtaSaModernGame_Stop()
 {
-    return g_session.Stop();
+    return Stop();
 }
 
-MTA_SAMODERN_MODULE_EXPORT uint32_t MTA_SAMODERN_CALL
+MTA_SAMODERN_GAME_MODULE_EXPORT uint32_t MTA_SAMODERN_CALL
 MtaSaModernGame_GetState()
 {
-    return static_cast<uint32_t>(g_session.GetState());
+    return GetState();
 }
 
-MTA_SAMODERN_MODULE_EXPORT int32_t MTA_SAMODERN_CALL
+MTA_SAMODERN_GAME_MODULE_EXPORT int32_t MTA_SAMODERN_CALL
 MtaSaModernGame_SetPaused(int32_t paused)
 {
-    if (paused != 0 && paused != 1)
-        return MTA_SAMODERN_INVALID_ARGUMENT;
-
-    if (!g_session.IsAttached())
-        return MTA_SAMODERN_NOT_READY;
-
-    return g_session.GetApi().SetWorldPaused(paused != 0);
+    return SetPaused(paused);
 }
 
-MTA_SAMODERN_MODULE_EXPORT int32_t MTA_SAMODERN_CALL
+MTA_SAMODERN_GAME_MODULE_EXPORT int32_t MTA_SAMODERN_CALL
 MtaSaModernGame_GetFrameInfo(MtaSaModernFrameInfo* frameOut)
 {
-    if (!g_session.IsAttached())
-        return MTA_SAMODERN_NOT_READY;
-
-    return g_session.GetApi().GetFrameInfo(frameOut);
+    return GetFrameInfo(frameOut);
 }
