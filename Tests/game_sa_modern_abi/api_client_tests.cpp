@@ -539,6 +539,12 @@ MtaSaModernApi& HostApi()
             MTA_SAMODERN_INVALID_MODEL_REFERENCE;
 
         CHECK(gameApi.AcquireModelReference(7, 0, &first) == MTA_SAMODERN_OK);
+        CHECK(gameApi.SetLocalPlayerModel(player, 8, first) ==
+              MTA_SAMODERN_INVALID_ARGUMENT);
+        g_testModelLoaded = false;
+        CHECK(gameApi.SetLocalPlayerModel(player, 7, first) ==
+              MTA_SAMODERN_NOT_READY);
+        g_testModelLoaded = true;
         CHECK(gameApi.SetLocalPlayerModel(player, 7, first) == MTA_SAMODERN_OK);
         CHECK(g_currentPlayerModelReference == first);
         CHECK(g_currentPlayerModelId == 7);
@@ -705,6 +711,8 @@ extern "C" __declspec(dllexport) const MtaSaModernApi* MTA_SAMODERN_CALL MTA_SaM
 int main()
 {
     static_assert(sizeof(MtaSaModernEntityHandle) == 8, "entity handles must remain 64-bit");
+    static_assert(sizeof(MtaSaModernModelReferenceHandle) == 8,
+                  "model reference handles must remain 64-bit");
     static_assert(sizeof(MtaSaModernVec3) == 12, "vector layout is part of ABI v1");
 
     TestValidLifecycleTable();
