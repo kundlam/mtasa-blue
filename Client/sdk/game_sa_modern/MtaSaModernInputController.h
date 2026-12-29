@@ -60,6 +60,7 @@ public:
         {
             m_controls.Reset();
             m_bindings.ResetPressedStates();
+            m_mouseWheelPending = false;
         }
     }
 
