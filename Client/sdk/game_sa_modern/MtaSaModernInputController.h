@@ -103,17 +103,26 @@ public:
         MtaSaModernKeyEventPolicy::Context context) noexcept
     {
         context.keyDown = keyDown;
-        if (!MtaSaModernKeyEventPolicy::ShouldApplyGtaControlEvent(context))
-            return false;
-
         uint32_t control = 0;
         if (!m_bindings.GetControl(bindingId, control))
+            return false;
+
+        context.zoomControl =
+            control == MtaSaModernControlComposer::CONTROL_ZOOM_IN ||
+            control == MtaSaModernControlComposer::CONTROL_ZOOM_OUT;
+        if (!MtaSaModernKeyEventPolicy::ShouldApplyGtaControlEvent(context))
             return false;
 
         // CKeyBinds::CallGTAControlBind deliberately ignores
         // RADIO_USER_TRACK_SKIP; preserve that behavior for key events.
         if (control == MtaSaModernControlComposer::CONTROL_RADIO_SKIP)
             return false;
+
+        // Mouse-wheel zoom updates the bind's transient state but is not
+        // merged into the pad snapshot, matching the legacy wheel pulse.
+        if (context.mouseWheel && context.zoomControl)
+            return keyDown ? m_bindings.SetTransientPressed(bindingId)
+                           : m_bindings.SetPressed(bindingId, false);
 
         return m_bindings.SetPressed(bindingId, keyDown);
     }
@@ -188,6 +197,7 @@ private:
             return;
 
         padState = composed;
+        m_bindings.ReleaseTransientBindings();
     }
 
     MtaSaModernGameModuleClient* m_client = nullptr;
