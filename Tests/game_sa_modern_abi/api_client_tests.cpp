@@ -609,6 +609,10 @@ MtaSaModernApi& HostApi()
         MtaSaModernFrameInfo lastFrame{};
         MtaSaModernGameSession* stopSessionOnReady = nullptr;
         MtaSaModernResult readyStopResult = MTA_SAMODERN_FAILED;
+        MtaSaModernGameSession* shutdownSession = nullptr;
+        MtaSaModernModelReferenceHandle shutdownModelReference =
+            MTA_SAMODERN_INVALID_MODEL_REFERENCE;
+        MtaSaModernResult shutdownReleaseResult = MTA_SAMODERN_FAILED;
     };
 
     void MTA_SAMODERN_CALL OnSessionReady(void* user)
@@ -647,7 +651,17 @@ MtaSaModernApi& HostApi()
     {
         auto* stats = static_cast<SessionObserverStats*>(user);
         if (stats)
+        {
             ++stats->shutdownCalls;
+            if (stats->shutdownSession &&
+                stats->shutdownModelReference !=
+                    MTA_SAMODERN_INVALID_MODEL_REFERENCE)
+            {
+                stats->shutdownReleaseResult =
+                    stats->shutdownSession->GetApi().ReleaseModelReference(
+                        stats->shutdownModelReference);
+            }
+        }
     }
 
     void TestMtaSaModernGameSessionLifecycle()
@@ -709,9 +723,10 @@ MtaSaModernApi& HostApi()
 
     void TestMtaSaModernGameSessionShutdownCallback()
     {
-        const MtaSaModernApi api = MakeLifecycleApi();
+        const MtaSaModernApi api = MakeModelReferencesApi();
         MtaSaModernGameSession session;
         SessionObserverStats stats;
+        stats.shutdownSession = &session;
         MtaSaModernCallbacks observer{};
         observer.struct_size = static_cast<uint32_t>(sizeof(observer));
         observer.on_engine_shutdown = &OnSessionShutdown;
@@ -720,16 +735,26 @@ MtaSaModernApi& HostApi()
         g_fakeRejectCallbackRemoval = false;
         g_fakeHostCallbacks = {};
         g_fakeHostCallbacksUser = nullptr;
+        g_activeModelReferences.clear();
+        g_modelReferenceAcquireCalls = 0;
+        g_modelReferenceReleaseCalls = 0;
 
         CHECK(session.StartWithApi(
             &api,
             MTA_SAMODERN_CAP_LIFECYCLE |
-                MTA_SAMODERN_CAP_FRAME_CALLBACKS,
+                MTA_SAMODERN_CAP_FRAME_CALLBACKS |
+                MTA_SAMODERN_CAP_STREAMING |
+                MTA_SAMODERN_CAP_MODEL_REFERENCES,
             &observer,
             &stats,
             nullptr));
         CHECK(session.IsAttached());
         CHECK(g_fakeHostCallbacks.on_engine_shutdown != nullptr);
+
+        CHECK(session.GetApi().AcquireModelReference(
+                  7, 0, &stats.shutdownModelReference) == MTA_SAMODERN_OK);
+        CHECK(stats.shutdownModelReference !=
+              MTA_SAMODERN_INVALID_MODEL_REFERENCE);
 
         const MtaSaModernEngineShutdownCallback shutdownCallback =
             g_fakeHostCallbacks.on_engine_shutdown;
@@ -739,6 +764,9 @@ MtaSaModernApi& HostApi()
         g_fakeHostCallbacksUser = nullptr;
 
         CHECK(stats.shutdownCalls == 1);
+        CHECK(stats.shutdownReleaseResult == MTA_SAMODERN_OK);
+        CHECK(g_modelReferenceReleaseCalls == 1);
+        CHECK(g_activeModelReferences.empty());
         CHECK(!session.IsAttached());
         CHECK(session.GetState() == MtaSaModernGameSessionState::STOPPED);
     }
