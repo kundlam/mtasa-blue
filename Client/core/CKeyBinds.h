@@ -194,6 +194,10 @@ private:
     KeyStrokeHandler       m_KeyStrokeHandler{nullptr};
     CharacterKeyHandler    m_CharacterKeyHandler{nullptr};
     bool                   m_bWaitingToLoadDefaults{false};
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    bool                   m_bModernDefaultBindResetPending{false};
+    bool                   m_bModernControllerMappingWarningLogged{false};
+#endif
     bool                   m_bLastStateForwards{false};
     bool                   m_bLastStateBackwards{false};
     bool                   m_bMoveForwards{false};
