@@ -10,7 +10,6 @@
  *****************************************************************************/
 
 #include "StdInc.h"
-#include "MtaFixedServerConfig.h"
 #include <algorithm>
 #include <chrono>
 #include <cstddef>
@@ -1044,83 +1043,8 @@ void CServerBrowser::StartRefresh(ServerBrowserType type)
 
 void CServerBrowser::Update()
 {
-    ServerBrowserType Type = GetCurrentServerBrowserType();
-    CServerList*      pList = GetServerList(Type);
-
-    if (IsVisible())
-    {
-        for (std::size_t i = 0; i < std::size(m_bPendingRefresh); ++i)
-        {
-            if (m_bPendingRefresh[i])
-                StartRefresh(static_cast<ServerBrowserType>(i));
-        }
-    }
-
-    if (m_bFocusTextEdit)
-    {
-        m_bFocusTextEdit = false;
-        // Focus the text edit
-        m_pEditAddress[Type]->Activate();
-        m_pEditAddress[Type]->SetCaretAtEnd();
-    }
-
-    // Update the current server list class
-    if (IsVisible())
-    {
-        pList->Pulse();
-        m_ServersHistory.Pulse();
-    }
-
-    // If an update is needed, the serverbrowser is visible and it has gone some time since last update
-    if (IsVisible() && !IsListRefreshInProgress(Type) && (pList->IsUpdated() || m_PrevServerBrowserType != Type) &&
-        m_ulLastUpdateTime < CClientTime::GetTime() - SERVER_BROWSER_UPDATE_INTERVAL)
-    {
-        // Update the GUI
-        UpdateServerList(Type, Type == ServerBrowserTypes::RECENTLY_PLAYED);
-
-        UpdateHistoryList();
-
-        // Set the status string
-        SetStatusText(pList->GetStatus());
-
-        // Update last time updated
-        m_ulLastUpdateTime = CClientTime::GetTime();
-
-        // Update last viewed tab
-        m_PrevServerBrowserType = Type;
-
-        UpdateSelectedServerPlayerList(Type);
-    }
-
-    // Flash searchbox if needed
-    if (m_FlashSearchBox[Type].uiCount)
-    {
-        if (m_FlashSearchBox[Type].uiNextTime < GetTickCount32())
-        {
-            m_pEditSearch[Type]->SetVisible((m_FlashSearchBox[Type].uiCount-- & (8 + 1)) ? true : false);
-            m_FlashSearchBox[Type].uiNextTime = GetTickCount32() + 100;
-        }
-    }
-
-    if (IsVisible())
-    {
-        unsigned long ulNow = CClientTime::GetTime();
-        for (std::size_t i = 0; i < std::size(m_bPendingFilterUpdate); ++i)
-        {
-            if (m_bPendingFilterUpdate[i] && ulNow >= m_ulNextFilterUpdateTime[i])
-            {
-                m_bPendingFilterUpdate[i] = false;
-                m_ulNextFilterUpdateTime[i] = 0;
-                ServerBrowserType queuedType = static_cast<ServerBrowserType>(i);
-                const auto        batchSize = GetListRefreshBatchSize();
-                BeginServerListRefresh(queuedType, true, true);
-                ProcessServerListRefreshBatch(queuedType, batchSize);
-            }
-        }
-
-        ProcessPendingListRefreshes();
-    }
-
+    // Do not refresh, poll, sort or rebuild any server lists in fixed-server
+    // mode. Retain only deferred config persistence for saved history/passwords.
     ProcessPendingConfigSave();
 }
 
