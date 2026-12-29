@@ -128,8 +128,11 @@ int main()
     if (controller.SetControlState(MtaSaModernControlComposer::CONTROL_COUNT, true))
         return 3;
     controller.SetGameplayActive(true);
-    if (!controller.SetControlState(MtaSaModernControlComposer::CONTROL_FORWARD, true) ||
-        !controller.SetControlState(MtaSaModernControlComposer::CONTROL_FIRE, true))
+    if (!controller.BindControl(100, MtaSaModernControlComposer::CONTROL_FORWARD) ||
+        !controller.BindControl(101, MtaSaModernControlComposer::CONTROL_FORWARD) ||
+        !controller.BindControl(102, MtaSaModernControlComposer::CONTROL_FIRE) ||
+        !controller.SetBindingPressed(100, true) ||
+        !controller.SetBindingPressed(102, true))
         return 4;
 
     g_current = {};
@@ -138,6 +141,19 @@ int main()
     if (g_previous.right_stick_x != 19 ||
         g_current.left_stick_y != -128 || g_current.button_circle != 255)
         return 5;
+
+    // Releasing one of two binds mapped to forward keeps the control active.
+    if (!controller.SetBindingPressed(101, true) ||
+        !controller.SetBindingPressed(100, false))
+        return 14;
+    Tick(1);
+    if (g_current.left_stick_y != -128)
+        return 15;
+    if (!controller.SetBindingPressed(101, false))
+        return 16;
+    Tick(1);
+    if (g_current.left_stick_y != 0)
+        return 17;
     if (controller.GetLastContextResult() != MTA_SAMODERN_OK)
         return 6;
 
@@ -154,8 +170,10 @@ int main()
 
     g_playerFlags = MTA_SAMODERN_ENTITY_FLAG_IN_VEHICLE;
     controller.ResetControls();
-    if (!controller.SetControlState(MtaSaModernControlComposer::CONTROL_ACCELERATE, true) ||
-        !controller.SetControlState(MtaSaModernControlComposer::CONTROL_HORN, true))
+    if (!controller.BindControl(103, MtaSaModernControlComposer::CONTROL_ACCELERATE) ||
+        !controller.BindControl(104, MtaSaModernControlComposer::CONTROL_HORN) ||
+        !controller.SetBindingPressed(103, true) ||
+        !controller.SetBindingPressed(104, true))
         return 9;
     Tick(4);
     if (g_current.button_cross != 255 || g_current.shock_button_l != 255 || !g_horn)
