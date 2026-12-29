@@ -117,32 +117,45 @@ bool MtaSaModernGameSession::StartBoundApi(
     }
 
     uint32_t runtimeState = MTA_SAMODERN_STATE_STARTING;
-    if (m_api.GetRuntimeState(&runtimeState) == MTA_SAMODERN_OK)
+    const MtaSaModernResult stateResult = m_api.GetRuntimeState(&runtimeState);
+    if (stateResult != MTA_SAMODERN_OK)
     {
-        if (runtimeState == MTA_SAMODERN_STATE_READY ||
-            runtimeState == MTA_SAMODERN_STATE_RUNNING)
-        {
-            // The host sends on_engine_ready once per engine lifetime. If this
-            // session attaches after that notification was already sent to a
-            // previous consumer, deliver readiness once for this new session.
-            if (!m_readyCallbackDelivered)
-                OnHostEngineReady(this);
+        // Registration succeeded, so unregister before dropping the user
+        // pointer. Otherwise the host would retain a callback to this object.
+        m_api.RegisterCallbacks(nullptr, nullptr);
+        SetError(errorOut, MTA_SAMODERN_API_ERROR_HOST_REJECTED);
+        ResetAfterFailure();
+        return false;
+    }
 
-            if (runtimeState == MTA_SAMODERN_STATE_RUNNING)
-            {
-                m_state.store(
-                    static_cast<uint32_t>(MtaSaModernGameSessionState::RUNNING),
-                    std::memory_order_release);
-            }
-        }
-        else if (runtimeState == MTA_SAMODERN_STATE_STOPPING ||
-                 runtimeState == MTA_SAMODERN_STATE_STOPPED ||
-                 runtimeState == MTA_SAMODERN_STATE_FAILED)
+    if (runtimeState == MTA_SAMODERN_STATE_READY ||
+        runtimeState == MTA_SAMODERN_STATE_RUNNING)
+    {
+        // The host sends on_engine_ready once per engine lifetime. If this
+        // session attaches after that notification was already sent to a
+        // previous consumer, deliver readiness once for this new session.
+        if (!m_readyCallbackDelivered)
+            OnHostEngineReady(this);
+
+        if (runtimeState == MTA_SAMODERN_STATE_RUNNING)
         {
-            SetError(errorOut, MTA_SAMODERN_API_ERROR_HOST_REJECTED);
-            ResetAfterFailure();
-            return false;
+            m_state.store(
+                static_cast<uint32_t>(MtaSaModernGameSessionState::RUNNING),
+                std::memory_order_release);
         }
+    }
+    else if (runtimeState == MTA_SAMODERN_STATE_STOPPING ||
+             runtimeState == MTA_SAMODERN_STATE_STOPPED ||
+             runtimeState == MTA_SAMODERN_STATE_FAILED)
+    {
+        // The host may have begun shutdown between registration and state
+        // query. Remove our callback if the host still accepts registration;
+        // the shutdown callback itself may already have reset this session.
+        if (m_api.IsAttached())
+            m_api.RegisterCallbacks(nullptr, nullptr);
+        SetError(errorOut, MTA_SAMODERN_API_ERROR_HOST_REJECTED);
+        ResetAfterFailure();
+        return false;
     }
 
     SetError(errorOut, MTA_SAMODERN_API_ERROR_NONE);
@@ -216,6 +229,14 @@ MtaSaModernResult MtaSaModernGameSession::Stop()
                     restoredState = MtaSaModernGameSessionState::STOPPING;
                     break;
                 case MTA_SAMODERN_STATE_STOPPED:
+                    // The host has completed teardown and cannot invoke our
+                    // callback again. It has already flushed outstanding
+                    // leases, so dropping the table is now safe.
+                    m_api.Reset();
+                    m_observerCallbacks = {};
+                    m_observerUser = nullptr;
+                    m_readyCallbackDelivered = false;
+                    m_hostCallbacks = {};
                     restoredState = MtaSaModernGameSessionState::STOPPED;
                     break;
                 case MTA_SAMODERN_STATE_FAILED:
@@ -228,7 +249,9 @@ MtaSaModernResult MtaSaModernGameSession::Stop()
         }
         m_state.store(static_cast<uint32_t>(restoredState),
                       std::memory_order_release);
-        return result;
+        return restoredState == MtaSaModernGameSessionState::STOPPED
+            ? MTA_SAMODERN_OK
+            : result;
     }
 
     m_api.Reset();
