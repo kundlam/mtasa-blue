@@ -1,5 +1,6 @@
 #pragma once
 
+#include "MtaSaModernControlBindingState.h"
 #include "MtaSaModernControlState.h"
 #include "MtaSaModernInputBridge.h"
 #include "MtaSaModernLocalPlayerContext.h"
@@ -8,9 +9,12 @@
  * Owns the modern control-state -> player-context -> pad-state pipeline.
  * All methods are game-thread-only, matching the host pad callback contract.
  *
- * The Core/input event layer feeds final, multi-bind-aggregated logical
- * GTA-control states through SetControlState. It deliberately does not know
- * about CKeyBinds or CGame. Destroy only after a successful Unregister().
+ * The Core/input event layer may feed final logical states through
+ * SetControlState, or individual configured binds through BindControl and
+ * SetBindingPressed. The latter path aggregates multiple binds with OR
+ * semantics and applies per-bind enable state before composition.
+ *
+ * Destroy only after a successful Unregister().
  */
 class MtaSaModernInputController
 {
@@ -52,15 +56,59 @@ public:
     {
         m_gameplayActive = active;
         if (!active)
+        {
             m_controls.Reset();
+            m_bindings.ResetPressedStates();
+        }
     }
 
+    // Direct logical-state input, useful for already-aggregated producers.
     bool SetControlState(uint32_t control, bool pressed) noexcept
     {
         return m_controls.Set(control, pressed);
     }
 
-    void ResetControls() noexcept { m_controls.Reset(); }
+    // Individual configured-bind input. Binding IDs must be stable and unique.
+    bool BindControl(uint32_t bindingId, uint32_t control) noexcept
+    {
+        return m_bindings.Bind(bindingId, control);
+    }
+
+    bool UnbindControl(uint32_t bindingId) noexcept
+    {
+        return m_bindings.Unbind(bindingId);
+    }
+
+    bool SetBindingPressed(uint32_t bindingId, bool pressed) noexcept
+    {
+        return m_bindings.SetPressed(bindingId, pressed);
+    }
+
+    bool SetBindingEnabled(uint32_t bindingId, bool enabled) noexcept
+    {
+        return m_bindings.SetEnabled(bindingId, enabled);
+    }
+
+    void SetAllBindingsEnabled(bool enabled) noexcept
+    {
+        m_bindings.SetAllEnabled(enabled);
+    }
+
+    void ResetBindingStates() noexcept
+    {
+        m_bindings.ResetPressedStates();
+    }
+
+    void ClearBindings() noexcept
+    {
+        m_bindings.Clear();
+    }
+
+    void ResetControls() noexcept
+    {
+        m_controls.Reset();
+        m_bindings.ResetPressedStates();
+    }
 
     MtaSaModernResult GetLastContextResult() const noexcept
     {
@@ -89,6 +137,7 @@ private:
 
         bool controls[MtaSaModernControlComposer::CONTROL_COUNT]{};
         m_controls.CopyTo(controls);
+        m_bindings.MergeInto(controls);
 
         MtaSaModernControllerState composed{};
         if (!m_composer.Compose(controls, context, composed))
@@ -100,6 +149,7 @@ private:
     MtaSaModernGameModuleClient* m_client = nullptr;
     MtaSaModernInputBridge m_bridge;
     MtaSaModernControlState m_controls;
+    MtaSaModernControlBindingState m_bindings;
     MtaSaModernControlComposer m_composer;
     MtaSaModernResult m_lastContextResult = MTA_SAMODERN_NOT_READY;
     bool m_gameplayActive = false;
