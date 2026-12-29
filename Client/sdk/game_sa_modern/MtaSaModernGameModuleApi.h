@@ -67,6 +67,7 @@ typedef struct MtaSaModernGameModuleApi
         const MtaSaModernCallbacks* callbacks, void* user);
     int32_t (MTA_SAMODERN_GAME_MODULE_CALL* get_controller_key)(
         uint32_t action, uint32_t controller_type, int32_t* key_out);
+    int32_t (MTA_SAMODERN_GAME_MODULE_CALL* get_game_state)(uint32_t* flags_out);
 } MtaSaModernGameModuleApi;
 
 #ifdef __cplusplus
