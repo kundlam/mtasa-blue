@@ -2,7 +2,7 @@
 
 This is the first loadable Windows x64 game-module boundary for the sa_modern host bridge.
 
-The module exports `MtaSaModernGame_GetApi`, a versioned C ABI table for the future x64 Core loader. The table exposes only host-backed lifecycle, frame, local-player, mutation, streaming, and model-reference operations; callers must check its ABI version, structure size, and result codes. The original `MtaSaModernGame_Start` / `Stop` exports remain available for the standalone host bootstrap.
+The module exports `MtaSaModernGame_GetApi`, a versioned C ABI table for the future x64 Core loader. The table exposes only host-backed lifecycle, module-session and host-runtime state, frame, local-player, mutation, streaming, and model-reference operations; callers must check its ABI version, structure size, capabilities, and result codes. Module-session state and host-runtime state are separate state machines. The original `MtaSaModernGame_Start` / `Stop` exports remain available for the standalone host bootstrap.
 
 The public SDK includes `MtaSaModernGameModuleClient`, which validates the module table and can resolve it from an already loaded Windows DLL handle without taking ownership of that handle. Its CMake tests cover ABI rejection paths and the typed lifecycle/frame calls; a separate C translation unit checks that the public module header remains C-compatible.
 
