@@ -123,7 +123,13 @@ CVideoModeManager::CVideoModeManager()
       m_bPendingGainFocus(false),
       m_bOriginalDesktopResMatches(false)
 {
+#if !defined(MTA_SAMODERN_CORE_INPUT)
     m_pGameSettings = CCore::GetSingleton().GetGame()->GetSettings();
+#else
+    // The modern renderer owns display configuration; there is no legacy
+    // CGameSettings object behind the x64 host.
+    m_pGameSettings = nullptr;
+#endif
 }
 
 CVideoModeManager::~CVideoModeManager()
@@ -480,6 +486,10 @@ bool CVideoModeManager::SetVideoMode(int iNextVideoMode, bool bNextWindowed, boo
 ///////////////////////////////////////////////////////////////
 void CVideoModeManager::LoadCVars()
 {
+    // Legacy video-mode enumeration is unavailable on the modern backend.
+    if (!m_pGameSettings)
+        return;
+
     // Apply override
     if (GetApplicationSettingInt("nvhacks", "optimus-force-windowed"))
     {
