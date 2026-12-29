@@ -197,6 +197,7 @@ private:
 #if defined(MTA_SAMODERN_CORE_INPUT)
     bool                   m_bModernDefaultBindResetPending{false};
     bool                   m_bModernControllerMappingWarningLogged{false};
+    ULONGLONG              m_uiNextModernControlMappingAttempt{0};
 #endif
     bool                   m_bLastStateForwards{false};
     bool                   m_bLastStateBackwards{false};
