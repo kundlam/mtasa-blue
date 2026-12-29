@@ -32,33 +32,37 @@ int main()
         return 4;
     if (MtaSaModernGame_GetApi(MTA_SAMODERN_GAME_MODULE_ABI_VERSION, 1u) != nullptr)
         return 5;
+    if (!MtaSaModernGame_GetApi(
+            MTA_SAMODERN_GAME_MODULE_ABI_VERSION,
+            static_cast<uint32_t>(offsetof(MtaSaModernGameModuleApi, get_local_player))))
+        return 17;
     if (api->get_state() != 0u) // DETACHED
-        return 6;
+        return 17;
     if (api->stop() != MTA_SAMODERN_OK)
-        return 7;
+        return 17;
     if (api->set_paused(0) != MTA_SAMODERN_NOT_READY)
-        return 8;
+        return 17;
     if (api->set_paused(2) != MTA_SAMODERN_INVALID_ARGUMENT)
-        return 9;
+        return 17;
     if (api->get_frame_info(nullptr) != MTA_SAMODERN_NOT_READY)
-        return 10;
+        return 17;
 
     MtaSaModernEntityHandle localPlayer = MTA_SAMODERN_INVALID_ENTITY;
     if (api->get_local_player(&localPlayer) != MTA_SAMODERN_NOT_READY)
-        return 11;
+        return 17;
 
     uint32_t error = 0;
     // The test executable has no MTA_SaModern_GetApi host export.
     if (api->start(&error) != MTA_SAMODERN_FAILED)
-        return 12;
+        return 17;
     if (error != MTA_SAMODERN_API_ERROR_EXPORT_NOT_FOUND)
-        return 13;
+        return 17;
     if (api->get_state() != 7u) // FAILED
-        return 14;
+        return 17;
     if (api->stop() != MTA_SAMODERN_OK)
-        return 15;
+        return 17;
     if (api->get_state() != 6u) // STOPPED
-        return 16;
+        return 17;
 
     return 0;
 }
