@@ -64,6 +64,12 @@ public:
     MtaSaModernResult IsModelLoaded(
         uint32_t modelId,
         int32_t* loadedOut) const;
+    MtaSaModernResult AcquireModelReference(
+        uint32_t modelId,
+        uint32_t flags,
+        MtaSaModernModelReferenceHandle* referenceOut) const;
+    MtaSaModernResult ReleaseModelReference(
+        MtaSaModernModelReferenceHandle reference) const;
 
 private:
     const MtaSaModernApi* m_api = nullptr;
