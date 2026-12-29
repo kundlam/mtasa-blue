@@ -10,6 +10,7 @@
  *****************************************************************************/
 
 #include "StdInc.h"
+#include "MtaFixedServerConfig.h"
 #include "net/Packets.h"
 using namespace std;
 
@@ -51,6 +52,25 @@ bool CConnectManager::Connect(const char* szHost, unsigned short usPort, const c
     assert(szHost);
     assert(szNick);
     assert(szPassword);
+
+    if (!MtaFixedServer::IsConfigured())
+    {
+        CCore::GetSingleton().ShowMessageBox(
+            "Fixed server is not configured",
+            "Set the IPv4 address in Client/core/MtaFixedServerConfig.h before connecting.",
+            MB_BUTTON_OK | MB_ICON_ERROR);
+        return false;
+    }
+
+    if (!MtaFixedServer::IsAllowed(szHost, usPort))
+    {
+        CCore::GetSingleton().ShowMessageBox(
+            "Connection blocked",
+            SString("This client can only connect to %s:%u.",
+                    MtaFixedServer::kServerIp, MtaFixedServer::kServerPort),
+            MB_BUTTON_OK | MB_ICON_ERROR);
+        return false;
+    }
 
     if (!CCore::GetSingleton().IsNetworkReady())
     {
@@ -161,38 +181,45 @@ bool CConnectManager::Connect(const char* szHost, unsigned short usPort, const c
 
 bool CConnectManager::Reconnect(const char* szHost, unsigned short usPort, const char* szPassword, bool bSave)
 {
-    // Use previous connection datum when function arguments are not set
-    unsigned int uiPort = 0;
-    CVARS_GET("host", m_strHost);
-    CVARS_GET("port", uiPort);
-    if (uiPort == 0 || uiPort > 0xFFFF)
-        uiPort = 22003;
-    m_usPort = static_cast<unsigned short>(uiPort);
-
-    // If keeping the same host & port, retrieve the password as well
-    if (!szHost || !szHost[0] || m_strHost == szHost)
-        if (usPort == 0 || m_usPort == usPort)
-            CVARS_GET("password", m_strPassword);
-
-    // Allocate a new host and nick buffer and store the strings in them
-    if (szHost && szHost[0])
+    if (!MtaFixedServer::IsConfigured())
     {
-        m_strHost = szHost;
+        CCore::GetSingleton().ShowMessageBox(
+            "Fixed server is not configured",
+            "Set the IPv4 address in Client/core/MtaFixedServerConfig.h before connecting.",
+            MB_BUTTON_OK | MB_ICON_ERROR);
+        return false;
     }
+
+    if ((szHost && szHost[0] && !MtaFixedServer::IsAllowed(szHost, usPort ? usPort : MtaFixedServer::kServerPort)) ||
+        (usPort && usPort != MtaFixedServer::kServerPort))
+    {
+        CCore::GetSingleton().ShowMessageBox(
+            "Connection blocked",
+            SString("This client can only reconnect to %s:%u.",
+                    MtaFixedServer::kServerIp, MtaFixedServer::kServerPort),
+            MB_BUTTON_OK | MB_ICON_ERROR);
+        return false;
+    }
+
+    // Only reuse a saved password when it belongs to the configured endpoint.
+    std::string savedHost;
+    unsigned int savedPort = 0;
+    CVARS_GET("host", savedHost);
+    CVARS_GET("port", savedPort);
+    if (savedHost == MtaFixedServer::kServerIp && savedPort == MtaFixedServer::kServerPort)
+        CVARS_GET("password", m_strPassword);
+    else
+        m_strPassword.clear();
+
     if (szPassword && szPassword[0])
-    {
         m_strPassword = szPassword;
-    }
 
-    if (usPort)
-    {
-        m_usPort = usPort;
-    }
-
+    // Never trust the previously saved host or port; pin reconnect to the
+    // one configured endpoint even when the caller supplied no arguments.
+    m_strHost = MtaFixedServer::kServerIp;
+    m_usPort = MtaFixedServer::kServerPort;
     m_bSave = bSave;
-
     m_bReconnect = true;
-
     return true;
 }
 
