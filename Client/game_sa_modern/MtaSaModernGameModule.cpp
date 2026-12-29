@@ -5,7 +5,7 @@
  * All exported operations are explicit so the future Core loader can start
  * and stop the session on the engine's game thread.
  */
-#include "../sdk/game_sa_modern/MtaSaModernGameSession.h"
+#include "MtaSaModernGameSession.h"
 
 #include <cstdint>
 
