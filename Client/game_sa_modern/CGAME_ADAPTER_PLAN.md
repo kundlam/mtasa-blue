@@ -166,12 +166,13 @@ This provides part of the context needed by `CKeyBinds::DoPostFramePulse`, but i
 
 ## Modern control composition prototype
 
-The x64 SDK now contains an engine-independent `MtaSaModernControlComposer` and a typed `MtaSaModernLocalPlayerContext` reader.
+The x64 SDK now contains an engine-independent `MtaSaModernControlComposer`, a bounds-checked `MtaSaModernControlState` store, and a typed `MtaSaModernLocalPlayerContext` reader.
 
 - The context reader obtains the local-player handle and entity snapshot through the validated module client, then exposes only the gameplay-active input and host entity flags. It does not expose a `CPed*`, task manager, or other engine pointer.
+- `MtaSaModernControlState` stores the 44 logical control booleans independently of the Core and provides a frame-copy operation; out-of-range indices are rejected.
 - The composer translates the existing 44-entry `g_bcControls[]` state layout into the fixed-width modern controller snapshot. It covers foot and vehicle mappings, opposing-key arbitration, detonator fire suppression, aiming/zoom behavior, jump suppression while entering a vehicle or aiming, dead-player neutralization, and horn/radio fields.
 - Composition is deliberately pure: it does not read keyboard state, invoke Lua handlers, access `CCore`, apply joystick axes, or mutate the live pad. Those remain separate integration tasks.
 - `gameplayActive` is supplied by the MTA-side caller. The current host API runtime state is not a substitute for GTA frontend/gameplay state.
 - The control indices are aligned to the current `g_bcControls[]` ordering in `CKeyBinds.cpp`; any future change to that table must update the composer and its tests together.
 
-This is a tested-by-design seam, not yet a live `CKeyBinds` integration. The callback still needs an MTA-owned control-state snapshot producer, a safe main-thread context read, and a policy for joystick/mouse axes and cursor capture. Do not call legacy `DoPostFramePulse()` from the modern callback. The x64 Core build exclusion remains in place until those boundaries and the wider Core dependencies are migrated.
+This is a tested-by-design seam, not yet a live `CKeyBinds` integration. The callback still needs a real input/event producer to update `MtaSaModernControlState` (the storage is not yet wired to `ProcessKeyStroke` or control-bind callbacks), a safe main-thread context read, and a policy for joystick/mouse axes and cursor capture. Do not call legacy `DoPostFramePulse()` from the modern callback. The x64 Core build exclusion remains in place until those boundaries and the wider Core dependencies are migrated.
