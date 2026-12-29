@@ -1,17 +1,17 @@
 #pragma once
 
-#include "MtaSaModernPadAdapter.h"
+#include "MtaSaModernGameModuleClient.h"
 
 /*
- * Bridges the host's post-CPad::UpdatePads callback into a typed MTA
- * controller-state handler. The handler executes on the host game thread.
+ * Bridges the host's post-CPad::UpdatePads callback into a typed, fixed-width
+ * ABI controller-state handler. The handler executes on the host game thread.
  *
  * The bridge does not own the module client. Unregister it successfully
  * before destroying the bridge or unloading the module.
  */
 using MtaSaModernPadUpdateHandler = void (*)(
     void* user,
-    CControllerState* state,
+    MtaSaModernControllerState* state,
     const MtaSaModernFrameInfo* frame);
 
 class MtaSaModernInputBridge
@@ -37,7 +37,6 @@ private:
     void ProcessPadUpdate(const MtaSaModernFrameInfo* frame);
 
     MtaSaModernGameModuleClient* m_client = nullptr;
-    MtaSaModernPadAdapter m_pad;
     MtaSaModernPadUpdateHandler m_handler = nullptr;
     void* m_user = nullptr;
     MtaSaModernResult m_lastResult = MTA_SAMODERN_NOT_READY;
