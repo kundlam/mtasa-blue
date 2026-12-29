@@ -76,6 +76,13 @@ MtaSaModernResult MtaSaModernPadAdapter::SnapshotCurrentAsPrevious() const
     return WritePrevious(&current);
 }
 
+MtaSaModernResult MtaSaModernPadAdapter::SetHornHistoryValue(bool active) const
+{
+    if (!m_client)
+        return MTA_SAMODERN_NOT_READY;
+    return m_client->SetLocalPadHornState(active);
+}
+
 MtaSaModernResult MtaSaModernPadAdapter::WriteCurrent(
     const CControllerState* state) const
 {
