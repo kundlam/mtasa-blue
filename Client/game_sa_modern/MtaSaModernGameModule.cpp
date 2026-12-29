@@ -205,6 +205,7 @@ namespace
             MTA_SAMODERN_CAP_STREAMING |
             MTA_SAMODERN_CAP_MODEL_REFERENCES |
             MTA_SAMODERN_CAP_LOCAL_PLAYER_MODEL_ASSIGNMENT,
+            MTA_SAMODERN_CAP_LOCAL_PAD_INPUT,
         &Start,
         &Stop,
         &GetState,
