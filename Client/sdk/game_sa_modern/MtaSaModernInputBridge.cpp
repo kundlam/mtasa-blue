@@ -1,5 +1,7 @@
 #include "MtaSaModernInputBridge.h"
 
+#include "../game/CPad.h"
+
 MtaSaModernInputBridge::MtaSaModernInputBridge(
     MtaSaModernGameModuleClient* client) noexcept
     : m_client(client),
