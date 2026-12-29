@@ -665,6 +665,7 @@ MtaSaModernApi& HostApi()
     {
         uint32_t readyCalls = 0;
         uint32_t frameCalls = 0;
+        uint32_t padUpdatedCalls = 0;
         uint32_t shutdownCalls = 0;
         MtaSaModernFrameInfo lastFrame{};
         MtaSaModernGameSession* stopSessionOnReady = nullptr;
@@ -697,6 +698,15 @@ MtaSaModernApi& HostApi()
         stats->lastFrame = *frame;
     }
 
+    void MTA_SAMODERN_CALL OnSessionPadUpdated(
+        void* user,
+        const MtaSaModernFrameInfo* frame)
+    {
+        auto* stats = static_cast<SessionObserverStats*>(user);
+        if (stats && frame)
+            ++stats->padUpdatedCalls;
+    }
+
     void MTA_SAMODERN_CALL OnSessionShutdown(void* user)
     {
         auto* stats = static_cast<SessionObserverStats*>(user);
@@ -723,6 +733,7 @@ MtaSaModernApi& HostApi()
         observer.struct_size = static_cast<uint32_t>(sizeof(observer));
         observer.on_engine_ready = &OnSessionReady;
         observer.on_frame_begin = &OnSessionFrame;
+        observer.on_pad_updated = &OnSessionPadUpdated;
         observer.on_engine_shutdown = &OnSessionShutdown;
 
         g_fakeRuntimeState = MTA_SAMODERN_STATE_READY;
@@ -745,6 +756,7 @@ MtaSaModernApi& HostApi()
         CHECK(stats.readyCalls == 1);
         CHECK(g_fakeSetCallbacksCalls == 1);
         CHECK(g_fakeHostCallbacks.on_frame_begin != nullptr);
+        CHECK(g_fakeHostCallbacks.on_pad_updated != nullptr);
         CHECK(g_fakeHostCallbacksUser == &session);
 
         MtaSaModernFrameInfo frame{};
@@ -757,6 +769,8 @@ MtaSaModernApi& HostApi()
         CHECK(session.GetState() == MtaSaModernGameSessionState::RUNNING);
         CHECK(stats.frameCalls == 1);
         CHECK(stats.lastFrame.frame_number == 77);
+        g_fakeHostCallbacks.on_pad_updated(g_fakeHostCallbacksUser, &frame);
+        CHECK(stats.padUpdatedCalls == 1);
 
         CHECK(session.Stop() == MTA_SAMODERN_OK);
         CHECK(!session.IsAttached());
