@@ -55,12 +55,13 @@ namespace MtaFixedServer
 
     inline bool IsConfigured() noexcept
     {
-        const bool isUnconfiguredSentinel =
-            kServerIp[0] == '0' && kServerIp[1] == '.' &&
-            kServerIp[2] == '0' && kServerIp[3] == '.' &&
-            kServerIp[4] == '0' && kServerIp[5] == '.' &&
-            kServerIp[6] == '0' && kServerIp[7] == '\0';
-        return IsIPv4Literal(kServerIp) && !isUnconfiguredSentinel && kServerPort != 0;
+        if (!IsIPv4Literal(kServerIp) || kServerPort == 0)
+            return false;
+
+        return !(kServerIp[0] == '0' && kServerIp[1] == '.' &&
+                 kServerIp[2] == '0' && kServerIp[3] == '.' &&
+                 kServerIp[4] == '0' && kServerIp[5] == '.' &&
+                 kServerIp[6] == '0' && kServerIp[7] == '\0');
     }
 
     inline bool IsAllowed(const char* host, uint16_t port) noexcept
