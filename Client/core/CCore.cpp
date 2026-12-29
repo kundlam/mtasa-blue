@@ -681,8 +681,10 @@ void CCore::ApplyConsoleSettings()
 
 void CCore::ApplyGameSettings()
 {
-    bool                      bVal;
-    int                       iVal;
+    bool bVal;
+    int  iVal;
+
+#if !defined(MTA_SAMODERN_CORE_INPUT)
     float                     fVal;
     CControllerConfigManager* pController = m_pGame->GetControllerConfigManager();
     CGameSettings*            pGameSettings = m_pGame->GetSettings();
@@ -701,12 +703,18 @@ void CCore::ApplyGameSettings()
     pGameSettings->SetAspectRatio((eAspectRatio)iVal, CVARS_GET_VALUE<bool>("hud_match_aspect_ratio"));
     CVARS_GET("grass", bVal);
     pGameSettings->SetGrassEnabled(bVal);
+#endif
+
+    // These options are implemented by the multiplayer layer and do not
+    // require the legacy game_sa CGame/CGameSettings interface.
     CVARS_GET("heat_haze", bVal);
     m_pMultiplayer->SetHeatHazeEnabled(bVal);
     CVARS_GET("fast_clothes_loading", iVal);
     m_pMultiplayer->SetFastClothesLoading((CMultiplayer::EFastClothesLoading)iVal);
     CVARS_GET("tyre_smoke_enabled", bVal);
     m_pMultiplayer->SetTyreSmokeEnabled(bVal);
+
+#if !defined(MTA_SAMODERN_CORE_INPUT)
     pGameSettings->UpdateFieldOfViewFromSettings();
     pGameSettings->ResetBlurEnabled();
     pGameSettings->ResetVehiclesLODDistance();
@@ -719,6 +727,7 @@ void CCore::ApplyGameSettings()
     CVARS_GET("mastervolume", fVal);
     pGameSettings->SetRadioVolume(CVARS_GET_VALUE<float>("radiovolume") * fVal * 64.0f);
     pGameSettings->SetSFXVolume(CVARS_GET_VALUE<float>("sfxvolume") * fVal * 64.0f);
+#endif
 }
 
 void CCore::SetConnected(bool bConnected)
