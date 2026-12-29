@@ -1,15 +1,8 @@
 #include "MtaSaModernInputBridge.h"
 
-#if defined(_WIN32)
-#define WIN32_LEAN_AND_MEAN
-#include <Windows.h>
-#endif
-#include "../game/CPad.h"
-
 MtaSaModernInputBridge::MtaSaModernInputBridge(
     MtaSaModernGameModuleClient* client) noexcept
-    : m_client(client),
-      m_pad(client)
+    : m_client(client)
 {
 }
 
@@ -20,7 +13,6 @@ MtaSaModernResult MtaSaModernInputBridge::Attach(
         return MTA_SAMODERN_IN_USE;
 
     m_client = client;
-    m_pad.Attach(client);
     m_lastResult = MTA_SAMODERN_NOT_READY;
     return MTA_SAMODERN_OK;
 }
@@ -95,25 +87,25 @@ void MTA_SAMODERN_GAME_MODULE_CALL MtaSaModernInputBridge::OnPadUpdated(
 void MtaSaModernInputBridge::ProcessPadUpdate(
     const MtaSaModernFrameInfo* frame)
 {
-    if (!m_registered || !m_handler)
+    if (!m_registered || !m_handler || !m_client)
         return;
 
-    CControllerState state{};
-    m_lastResult = m_pad.ReadCurrent(&state);
+    MtaSaModernControllerState state{};
+    m_lastResult = m_client->GetLocalPadState(&state);
     if (m_lastResult != MTA_SAMODERN_OK)
         return;
 
-    // Preserve the host's freshly sampled controller state as the previous
-    // state before MTA control binds modify the current state.
-    m_lastResult = m_pad.WritePrevious(&state);
+    // Preserve the host's freshly sampled controller state before MTA binds
+    // replace it, matching the old CPad previous-state timing.
+    m_lastResult = m_client->SetLocalPadPreviousState(&state);
     if (m_lastResult != MTA_SAMODERN_OK)
         return;
 
     m_handler(m_user, &state, frame);
 
-    m_lastResult = m_pad.WriteCurrent(&state);
+    m_lastResult = m_client->SetLocalPadState(&state);
     if (m_lastResult != MTA_SAMODERN_OK)
         return;
 
-    m_lastResult = m_pad.SetHornHistoryValue(state.ShockButtonL == 255);
+    m_lastResult = m_client->SetLocalPadHornState(state.shock_button_l == 255);
 }
