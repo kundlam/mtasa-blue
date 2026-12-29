@@ -1,6 +1,6 @@
 # sa_modern host-side integration map
 
-Status: initial host implementation committed to `kundlam/sa_modern` branch `dev/mta-x64-host-api`, with a shared C ABI, lifecycle/frame callbacks, main-thread pause, local-player snapshots/mutation, DFF streaming and model-reference leases. The MTA-side resolver/validator, typed `MtaSaModernGameApi` consumer wrapper, ABI tests and Windows x64 Premake SDK target are committed in this repository. The original x86 MTA local-player ownership path has been audited and documented; there is still no modern CPlayerPed/CPed adapter, embedded MTA Core or playable client. Cross-repository build and latest wrapper tests are queued or pending.
+Status: the companion host branch implements the shared C ABI, lifecycle/frame callbacks, main-thread pause, local-player snapshots/mutation, DFF streaming, model-reference leases and native local-player model assignment. The MTA branch contains the resolver/validator, typed consumer wrapper, process session bootstrap, ABI tests and x64 SDK target. The original x86 local-player ownership path and the MTA Core embedding hazards have been audited; there is still no concrete CGame/CPlayerPed adapter, embedded MTA Core or playable client. See `docs/SA_MODERN_CORE_EMBEDDING.md` for the Core entry-point and platform-service blockers. Cross-repository build and latest wrapper tests are queued or pending.
 
 ## Verified host lifecycle seams
 
