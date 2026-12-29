@@ -25,6 +25,7 @@ public:
     void UnloadModule();
 
     bool           IsOk() const { return m_bStatus; }
+    HMODULE        GetModuleHandle() const { return m_hLoadedModule; }
     const SString& GetLastErrorMessage() const;
 
     PVOID GetFunctionPointer(const std::string& FunctionName);
