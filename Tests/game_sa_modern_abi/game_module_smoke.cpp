@@ -38,7 +38,7 @@ int main()
         !api->get_runtime_state || !api->get_local_pad_state ||
         !api->set_local_pad_state || !api->set_local_pad_previous_state ||
         !api->set_local_pad_horn_state ||
-        !api->set_callbacks || !api->get_controller_key)
+        !api->set_callbacks || !api->get_controller_key || !api->get_game_state)
         return 3;
     if (MtaSaModernGame_GetApi(99u, sizeof(MtaSaModernGameModuleApi)) != nullptr)
         return 4;
@@ -69,7 +69,8 @@ int main()
         api->set_local_pad_state(&padState) != MTA_SAMODERN_NOT_READY ||
         api->set_local_pad_previous_state(&padState) != MTA_SAMODERN_NOT_READY ||
         api->set_local_pad_horn_state(1) != MTA_SAMODERN_NOT_READY ||
-        api->get_controller_key(0, 0, nullptr) != MTA_SAMODERN_NOT_READY)
+        api->get_controller_key(0, 0, nullptr) != MTA_SAMODERN_NOT_READY ||
+        api->get_game_state(nullptr) != MTA_SAMODERN_NOT_READY)
         return 24;
 
     MtaSaModernEntityHandle localPlayer = MTA_SAMODERN_INVALID_ENTITY;
@@ -106,7 +107,8 @@ int main()
         MTA_SAMODERN_CAP_LOCAL_PLAYER_MODEL_ASSIGNMENT |
         MTA_SAMODERN_CAP_LOCAL_PAD_INPUT |
         MTA_SAMODERN_CAP_PAD_UPDATE_CALLBACK |
-        MTA_SAMODERN_CAP_CONTROLLER_CONFIG;
+        MTA_SAMODERN_CAP_CONTROLLER_CONFIG |
+        MTA_SAMODERN_CAP_GAME_STATE;
     if (!client.BindFromModule(module, requiredCapabilities, &clientError))
         return 19;
     if (!client.IsBound() || client.GetState() != 6u) // STOPPED
@@ -119,6 +121,9 @@ int main()
     int32_t key = 0;
     if (client.GetControllerKey(0, 0, &key) != MTA_SAMODERN_NOT_READY)
         return 26;
+    uint32_t gameStateFlags = 0;
+    if (client.GetGameState(&gameStateFlags) != MTA_SAMODERN_NOT_READY)
+        return 27;
     client.Reset();
 #endif
 
