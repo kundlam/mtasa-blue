@@ -22,7 +22,7 @@ The current sa_modern source already embeds gtasamf using a versioned C ABI. Tha
 3. The first `CGame::Process` call marks the host `READY` after game initialization and before the normal frame body. The next state is `RUNNING`.
 4. The future MTA Core module will resolve the export using `MtaSaModernLoadApiFromModule(nullptr, ...)` and register callbacks through `set_callbacks`.
 5. Each `CGame::Process` frame updates the snapshot and invokes the registered frame-begin callback on the game thread.
-6. The current local-player functions return generation-checked handles and vehicle-aware snapshots. Basic position/heading, velocity, health/armour, visibility and collision setters mutate only the native local player; they do not spawn or mutate a multiplayer ped.
+6. The current local-player functions return generation-checked handles and vehicle-aware snapshots. Basic position/heading, velocity, health/armour, visibility and collision setters mutate only the native local player. The lease-backed model-assignment call can replace the native local player's ped model when the player is on foot; it does not spawn a second ped or enable multiplayer player synchronization.
 7. Shutdown and restart paths invalidate handles and notify registered consumers before engine objects are destroyed; Core shutdown ordering is still to be implemented.
 
 The current engine-ready point is the first `CGame::Process` call, after the game's initialization path has completed. The host API exists earlier in `WinMain`, but reports `READY` only at that first game-frame boundary.
@@ -44,7 +44,8 @@ The host currently advertises only capabilities with real implementations. The M
 - `LOCAL_PLAYER` (read-only): generation-checked local-player handle and world-state snapshot. Handles are invalidated on ped destruction, game restart and engine shutdown.
 - `LOCAL_PLAYER_MUTATION`: position/heading, velocity, health/armour, visibility and collision setters for that local-player handle.
 - `STREAMING`: non-blocking DFF model requests and loaded-state queries. A request alone does not pin a model or assign it to the ped.
-- `MODEL_REFERENCES`: lease-based native model/TXD `AddRef/RemoveRef` ownership through unique opaque tokens. Duplicate/unknown release tokens are rejected, and outstanding leases are released during engine shutdown. Model assignment, custom archives and remote entities are still unavailable.
+- `MODEL_REFERENCES`: lease-based native model/TXD `AddRef/RemoveRef` ownership through unique opaque tokens. Duplicate/unknown release tokens are rejected; a token bound to the current local-player model returns `IN_USE` until a later model swap or player invalidation.
+- `LOCAL_PLAYER_MODEL_ASSIGNMENT`: assign a loaded `MI_TYPE_PED` clump to the native local player using a matching active model-reference lease. It is rejected while the player is in a vehicle. This is a host operation only; the MTA CClientPed adapter does not call it yet. Custom archives and remote entities remain unavailable.
 - `MODEL_REFERENCES`: lease-based native model/TXD `AddRef/RemoveRef` ownership through unique opaque tokens. Duplicate/unknown release tokens are rejected, and outstanding leases are released during engine shutdown. Model assignment, custom archives and remote entities are still unavailable.
 
 Remote entity creation/mutation and remote input remain unavailable until each operation has a real implementation and tests. In particular, never report success from a placeholder that does not mutate the game.
