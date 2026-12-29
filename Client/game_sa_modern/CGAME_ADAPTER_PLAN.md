@@ -107,10 +107,15 @@ Combined with the first pass, the known direct Core dependencies now include lif
 
 ### x64-specific blockers discovered
 
-- `CJoystickManager::SyncGtaVibrationPref` writes to a fixed retail game address. This is not valid for the modern host and must not be compiled into or invoked by the x64 backend.
+- `CJoystickManager::SyncGtaVibrationPref` writes to a fixed retail game address. The write is now compile-time guarded to x86 (`_M_IX86` / `__i386__`); the modern x64 host still needs an explicit vibration API.
 - `CKeyBinds` relies on retail `CPad`, `CPools`, `CPed`, task-manager, and controller-config objects. The current ABI exposes none of those C++ object types, intentionally.
 - `CCommandFuncs::HUD` assumes a retail HUD object. It needs a capability-aware implementation or a deliberate unsupported result.
 - `CSettings` and `CVersionUpdater` are broad consumers of `CGameSettings`; a method-level inventory is required before defining a stable settings ABI.
 - `CModelCacheManager` assumes direct `CModelInfo*` and `CStreaming*` access. The existing model-reference API handles lifetime, but it does not yet expose all metadata and world queries those callers require.
 
 The current scan covers the main Core implementation and a targeted set of high-dependency Core translation units. It is still not a complete repository-wide search; do not treat this list as proof that no other `GetGame()` call sites exist.
+
+
+### Retail-address safety guard
+
+The fixed-address write in `CJoystickManager::SyncGtaVibrationPref` is now compiled only for 32-bit x86. On other architectures the function deliberately does nothing; this is not a replacement vibration implementation. The x64 backend must not infer game rumble state until a versioned host input/vibration capability exists.
