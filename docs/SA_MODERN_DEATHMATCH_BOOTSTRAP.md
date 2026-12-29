@@ -31,6 +31,19 @@ The current CClientGame::CClientGame() does substantially more than store connec
 
 A session bootstrap by itself does not satisfy this contract. The first embedded-Core milestone needs either the existing GUI/input service contracts backed by sa_modern, or a staged client bootstrap that deliberately defers GUI-dependent code until the renderer-neutral UI host is available. Returning a null GUI and then calling CClientGame unchanged will fail during construction.
 
+## 2/A. Constructor-time engine hook contract
+
+A source count of the current CClientGame constructor shows why the first CMultiplayer adapter cannot be a thin marker interface:
+
+- 57 calls to g_pMultiplayer in the constructor, covering glitch flags and callback registration for weapon fire, bullets, explosions, damage/death/fire, projectiles, world/render phases, animation, collision, vehicle damage, destruction and ped stepping;
+- 5 calls to g_pGame, including pre/post weapon-fire, task-hit and audio-world-sound hooks, plus async script-loading configuration;
+- 14 GUI input/resize/focus handler registrations;
+- 3 Core keybind handler registrations and one network packet-handler registration.
+
+The rest of CClientGame.cpp is broader still (source count: 153 g_pMultiplayer calls, 187 g_pGame calls, 19 GUI accessor calls and 64 network accessor calls across the full file). Therefore Core cannot safely load the deathmatch module just because a basic CGame lifecycle adapter exists.
+
+The first x64 CMultiplayer implementation must either provide real equivalents for the constructor-time callbacks or explicitly gate/defer CClientGame construction. Render-related callbacks must not be registered to a host API that does not invoke them; the current session rejects on_before_render until a renderer-neutral seam exists.
+
 ## 3. StartGame sends join data; it does not create the local player immediately
 
 CClientGame::StartGame(nickname, password) validates/stores the nickname, checks g_pNet->IsConnected(), displays a Core message box, allocates a network bitstream and sends PACKET_ID_PLAYER_JOINDATA with MTA/netcode/bitstream versions, client version, game version, nickname and password hash.
