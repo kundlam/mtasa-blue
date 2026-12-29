@@ -7,6 +7,9 @@
 #include "MtaSaModernInputController.h"
 #include "MtaSaModernCoreKeyBindAdapter.h"
 
+#include <algorithm>
+#include <vector>
+
 /*
  * Owns the Core-side input callback lifetime.
  *
@@ -43,6 +46,8 @@ public:
             MTA_SAMODERN_CAP_LIFECYCLE |
             MTA_SAMODERN_CAP_FRAME_CALLBACKS |
             MTA_SAMODERN_CAP_LOCAL_PLAYER |
+            MTA_SAMODERN_CAP_STREAMING |
+            MTA_SAMODERN_CAP_MODEL_REFERENCES |
             MTA_SAMODERN_CAP_LOCAL_PAD_INPUT |
             MTA_SAMODERN_CAP_PAD_UPDATE_CALLBACK |
             MTA_SAMODERN_CAP_CONTROLLER_CONFIG |
@@ -96,10 +101,70 @@ public:
             return false;
         }
 
+        // Release only model leases acquired through this Core-owned
+        // client. Do this after input callback removal and before dropping
+        // the module reference.
+        while (!m_modelReferences.empty())
+        {
+            const MtaSaModernModelReferenceHandle reference = m_modelReferences.back();
+            const MtaSaModernResult releaseResult = m_client.ReleaseModelReference(reference);
+            if (releaseResult != MTA_SAMODERN_OK && releaseResult != MTA_SAMODERN_INVALID_HANDLE)
+            {
+                m_cleanupPending = true;
+                return false;
+            }
+            m_modelReferences.pop_back();
+        }
+
         m_client.Reset();
         m_attached = false;
         m_cleanupPending = false;
         return true;
+    }
+
+    MtaSaModernResult AcquireModelReference(
+        uint32_t modelId,
+        uint32_t flags,
+        MtaSaModernModelReferenceHandle* referenceOut) noexcept
+    {
+        if (!referenceOut)
+            return MTA_SAMODERN_INVALID_ARGUMENT;
+        *referenceOut = MTA_SAMODERN_INVALID_MODEL_REFERENCE;
+        if (!m_attached)
+            return MTA_SAMODERN_NOT_READY;
+
+        MtaSaModernModelReferenceHandle reference = MTA_SAMODERN_INVALID_MODEL_REFERENCE;
+        const MtaSaModernResult result = m_client.AcquireModelReference(modelId, flags, &reference);
+        if (result != MTA_SAMODERN_OK)
+            return result;
+
+        try
+        {
+            m_modelReferences.push_back(reference);
+        }
+        catch (...)
+        {
+            m_client.ReleaseModelReference(reference);
+            return MTA_SAMODERN_OUT_OF_MEMORY;
+        }
+
+        *referenceOut = reference;
+        return MTA_SAMODERN_OK;
+    }
+
+    MtaSaModernResult ReleaseModelReference(MtaSaModernModelReferenceHandle reference) noexcept
+    {
+        if (!m_attached)
+            return MTA_SAMODERN_NOT_READY;
+
+        const auto it = std::find(m_modelReferences.begin(), m_modelReferences.end(), reference);
+        if (it == m_modelReferences.end())
+            return MTA_SAMODERN_INVALID_HANDLE;
+
+        const MtaSaModernResult result = m_client.ReleaseModelReference(reference);
+        if (result == MTA_SAMODERN_OK || result == MTA_SAMODERN_INVALID_HANDLE)
+            m_modelReferences.erase(it);
+        return result;
     }
 
     void SetGameplayActive(bool active) noexcept
@@ -154,6 +219,7 @@ private:
     MtaSaModernInputController m_controller;
     MtaSaModernCoreKeyBindAdapter m_adapter;
     CKeyBinds* m_keyBinds = nullptr;
+    std::vector<MtaSaModernModelReferenceHandle> m_modelReferences;
     bool m_attached = false;
     bool m_cleanupPending = false;
 };
