@@ -1129,6 +1129,33 @@ void CCore::SetModernGameplayActive(bool active)
         m_pModernInputRuntime->SetGameplayActive(active);
 }
 
+bool CCore::GetModernControllerKey(
+    unsigned int action, unsigned int controllerType, int& keyOut) const
+{
+    if (!m_pModernInputRuntime || !m_pModernInputRuntime->IsAttached())
+        return false;
+    return m_pModernInputRuntime->GetControllerKey(
+        action, controllerType, &keyOut) == MTA_SAMODERN_OK;
+}
+
+bool CCore::GetModernPlayerInVehicle(bool& inVehicle) const
+{
+    if (!m_pModernInputRuntime || !m_pModernInputRuntime->IsAttached())
+        return false;
+
+    uint32_t flags = 0;
+    if (m_pModernInputRuntime->GetLocalPlayerFlags(&flags) != MTA_SAMODERN_OK)
+        return false;
+
+    inVehicle = (flags & MTA_SAMODERN_ENTITY_FLAG_IN_VEHICLE) != 0;
+    return true;
+}
+
+bool CCore::IsModernGameModuleAttached() const
+{
+    return m_pModernInputRuntime && m_pModernInputRuntime->IsAttached();
+}
+
 bool CCore::ShutdownModernInputRuntime()
 {
     if (!m_pModernInputRuntime)
