@@ -19,6 +19,7 @@ add_library(mta_sa_modern_api_client STATIC
 target_include_directories(mta_sa_modern_api_client PUBLIC "${SA_MODERN_SDK_DIR}")
 
 add_executable(mta_sa_modern_api_client_tests api_client_tests.cpp)
+target_compile_definitions(mta_sa_modern_api_client_tests PRIVATE MTA_SAMODERN_HOST_BUILD)
 target_link_libraries(mta_sa_modern_api_client_tests PRIVATE mta_sa_modern_api_client)
 add_test(NAME mta_sa_modern_api_client_tests COMMAND mta_sa_modern_api_client_tests)
 
