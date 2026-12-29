@@ -282,6 +282,17 @@ namespace
         return MTA_SAMODERN_OK;
     }
 
+    MtaSaModernResult MTA_SAMODERN_CALL GetControllerKey(
+        void*, uint32_t action, uint32_t controllerType, int32_t* keyOut)
+    {
+        if (!keyOut)
+            return MTA_SAMODERN_INVALID_ARGUMENT;
+        if (action >= 60 || controllerType >= 4)
+            return MTA_SAMODERN_INVALID_ARGUMENT;
+        *keyOut = static_cast<int32_t>(action * 100 + controllerType);
+        return MTA_SAMODERN_OK;
+    }
+
 MtaSaModernApi MakeLifecycleApi()
     {
         MtaSaModernApi api{};
@@ -358,6 +369,14 @@ MtaSaModernApi MakeLocalPlayerMutationApi()
         api.set_local_pad_state = &SetLocalPadState;
         api.set_local_pad_previous_state = &SetLocalPadPreviousState;
         api.set_local_pad_horn_state = &SetLocalPadHornState;
+        return api;
+    }
+
+    MtaSaModernApi MakeControllerConfigApi()
+    {
+        MtaSaModernApi api = MakeLifecycleApi();
+        api.capabilities |= MTA_SAMODERN_CAP_CONTROLLER_CONFIG;
+        api.get_controller_key = &GetControllerKey;
         return api;
     }
 
@@ -568,6 +587,35 @@ MtaSaModernApi& HostApi()
         CHECK(gameApi.ReleaseModelReference(
                   MTA_SAMODERN_INVALID_MODEL_REFERENCE) ==
               MTA_SAMODERN_INVALID_HANDLE);
+    }
+
+    void TestControllerConfigCapability()
+    {
+        const MtaSaModernApi api = MakeControllerConfigApi();
+        CHECK(MtaSaModernValidateApi(
+                  &api, MTA_SAMODERN_CAP_CONTROLLER_CONFIG) ==
+              MTA_SAMODERN_API_ERROR_NONE);
+
+        MtaSaModernApi incomplete = api;
+        incomplete.get_controller_key = nullptr;
+        CHECK(MtaSaModernValidateApi(&incomplete, 0) ==
+              MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING);
+
+        MtaSaModernGameApi gameApi;
+        MtaSaModernApiError error = MTA_SAMODERN_API_ERROR_NONE;
+        CHECK(gameApi.BindApi(
+            &api, MTA_SAMODERN_CAP_CONTROLLER_CONFIG, &error));
+        CHECK(error == MTA_SAMODERN_API_ERROR_NONE);
+
+        int32_t key = 0;
+        CHECK(gameApi.GetControllerKey(42u, 3u, &key) == MTA_SAMODERN_OK);
+        CHECK(key == 4203);
+        CHECK(gameApi.GetControllerKey(42u, 3u, nullptr) ==
+              MTA_SAMODERN_INVALID_ARGUMENT);
+        CHECK(gameApi.GetControllerKey(60u, 0u, &key) ==
+              MTA_SAMODERN_INVALID_ARGUMENT);
+        CHECK(gameApi.GetControllerKey(0u, 4u, &key) ==
+              MTA_SAMODERN_INVALID_ARGUMENT);
     }
 
     void TestLocalPadInputCapability()
@@ -1179,6 +1227,7 @@ int main()
     TestRejectsModelReferencesWithoutStreamingSlots();
     TestHighLevelModelReferenceLeases();
     TestLocalPadInputCapability();
+    TestControllerConfigCapability();
     TestValidLocalPlayerModelAssignmentTable();
     TestRejectsModelAssignmentWithoutDependencies();
     TestRejectsModelAssignmentWithoutFunction();
