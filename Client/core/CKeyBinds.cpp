@@ -319,6 +319,11 @@ bool CKeyBinds::RegisterModernControlBind(CGTAControlBind* bind)
     if (!m_pModernInputAdapter || !bind || !bind->boundKey || !bind->control)
         return false;
 
+    // Legacy CKeyBinds deliberately ignores user-track-skip binds because
+    // synthesizing that GTA controller action can crash the retail game.
+    if (bind->control->action == RADIO_USER_TRACK_SKIP)
+        return true;
+
     uint32_t keyToken = 0;
     uint32_t controlIndex = 0;
     if (!GetModernKeyToken(bind->boundKey, keyToken) ||
