@@ -30,6 +30,7 @@ project "Game SA Modern Bridge SDK"
 		"MtaSaModernControlState.h",
 		"MtaSaModernControlBindingState.h",
 		"MtaSaModernKeyEventPolicy.h",
+		"MtaSaModernKeyEventRouter.h",
 		"MtaSaModernInputController.h",
 		"MtaSaModernInputBridge.cpp"
 	}
