@@ -13,7 +13,7 @@ namespace MtaFixedServer
     inline constexpr char kServerIp[] = "127.0.0.1";
     inline constexpr uint16_t kServerPort = 22003;
 
-    inline bool IsIPv4Literal(const char* text) noexcept
+    constexpr bool IsIPv4Literal(const char* text) noexcept
     {
         if (!text || !*text)
             return false;
@@ -52,7 +52,7 @@ namespace MtaFixedServer
         }
     }
 
-    inline bool IsConfigured() noexcept
+    constexpr bool IsConfigured() noexcept
     {
         if (!IsIPv4Literal(kServerIp) || kServerPort == 0)
             return false;
@@ -63,7 +63,7 @@ namespace MtaFixedServer
                  kServerIp[6] == '0' && kServerIp[7] == '\0');
     }
 
-    inline bool IsAllowed(const char* host, uint16_t port) noexcept
+    constexpr bool IsAllowed(const char* host, uint16_t port) noexcept
     {
         if (!IsConfigured() || !host || port != kServerPort)
             return false;
@@ -76,4 +76,10 @@ namespace MtaFixedServer
         }
         return *expected == '\0' && *host == '\0';
     }
+
+    static_assert(IsConfigured(), "The fixed server endpoint must be a valid IPv4 address and port.");
+    static_assert(IsAllowed(kServerIp, kServerPort), "The configured endpoint must be allowed.");
+    static_assert(!IsAllowed("127.0.0.2", kServerPort), "Other IPv4 addresses must be rejected.");
+    static_assert(!IsAllowed(kServerIp, static_cast<uint16_t>(kServerPort + 1)), "Other ports must be rejected.");
+    static_assert(!IsAllowed("localhost", kServerPort), "Hostnames must be rejected.");
 }
