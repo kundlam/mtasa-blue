@@ -277,6 +277,97 @@ static bool& GetBindableKeyState(const SBindableKey* key)
     return bindableKeyStates[index];
 }
 
+#if defined(MTA_SAMODERN_CORE_INPUT)
+static bool GetModernKeyToken(const SBindableKey* key, uint32_t& token)
+{
+    if (!key)
+        return false;
+    const uintptr_t base = reinterpret_cast<uintptr_t>(&g_bkKeys[0]);
+    const uintptr_t address = reinterpret_cast<uintptr_t>(key);
+    if (address < base)
+        return false;
+    const uintptr_t offset = address - base;
+    if (offset % sizeof(SBindableKey) != 0)
+        return false;
+    const uintptr_t index = offset / sizeof(SBindableKey);
+    if (index >= std::size(g_bkKeys) - 1 || index >= MtaSaModernCoreKeyBindAdapter::MAX_BINDINGS)
+        return false;
+    token = static_cast<uint32_t>(index);
+    return true;
+}
+
+static bool GetModernControlIndex(const SBindableGTAControl* control, uint32_t& indexOut)
+{
+    if (!control)
+        return false;
+    const uintptr_t base = reinterpret_cast<uintptr_t>(&g_bcControls[0]);
+    const uintptr_t address = reinterpret_cast<uintptr_t>(control);
+    if (address < base)
+        return false;
+    const uintptr_t offset = address - base;
+    if (offset % sizeof(SBindableGTAControl) != 0)
+        return false;
+    const uintptr_t index = offset / sizeof(SBindableGTAControl);
+    if (index >= MtaSaModernControlComposer::CONTROL_COUNT)
+        return false;
+    indexOut = static_cast<uint32_t>(index);
+    return true;
+}
+
+bool CKeyBinds::RegisterModernControlBind(CGTAControlBind* bind)
+{
+    if (!m_pModernInputAdapter || !bind || !bind->boundKey || !bind->control)
+        return false;
+
+    uint32_t keyToken = 0;
+    uint32_t controlIndex = 0;
+    if (!GetModernKeyToken(bind->boundKey, keyToken) ||
+        !GetModernControlIndex(bind->control, controlIndex))
+        return false;
+
+    return m_pModernInputAdapter->RegisterBind(
+        bind, keyToken, controlIndex, bind->boundKey->bIgnoredByGUI, bind->isActive);
+}
+
+void CKeyBinds::UnregisterModernControlBind(const CKeyBind* bind)
+{
+    if (m_pModernInputAdapter && bind && bind->type == KeyBindType::GTA_CONTROL)
+        m_pModernInputAdapter->UnregisterBind(bind);
+}
+
+bool CKeyBinds::AttachModernInputAdapter(MtaSaModernCoreKeyBindAdapter* adapter)
+{
+    if (!adapter)
+        return false;
+    if (m_pModernInputAdapter == adapter)
+        return true;
+    if (m_pModernInputAdapter)
+        DetachModernInputAdapter();
+
+    m_pModernInputAdapter = adapter;
+    for (const KeyBindPtr& bind : m_binds)
+    {
+        if (bind->isBeingDeleted || bind->type != KeyBindType::GTA_CONTROL)
+            continue;
+        if (!RegisterModernControlBind(static_cast<CGTAControlBind*>(bind.get())))
+        {
+            adapter->Clear();
+            m_pModernInputAdapter = nullptr;
+            return false;
+        }
+    }
+    return true;
+}
+
+void CKeyBinds::DetachModernInputAdapter()
+{
+    if (!m_pModernInputAdapter)
+        return;
+    m_pModernInputAdapter->Clear();
+    m_pModernInputAdapter = nullptr;
+}
+#endif
+
 static void NullIfEmpty(const char*& str)
 {
     if (str && str[0] == 0)
