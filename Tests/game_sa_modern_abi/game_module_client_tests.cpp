@@ -136,7 +136,8 @@ int32_t MTA_SAMODERN_GAME_MODULE_CALL FakeGetControllerKey(
 int main()
 {
     constexpr uint64_t required =
-        MTA_SAMODERN_CAP_LIFECYCLE | MTA_SAMODERN_CAP_FRAME_CALLBACKS |\n        MTA_SAMODERN_CAP_LOCAL_PLAYER;
+        MTA_SAMODERN_CAP_LIFECYCLE | MTA_SAMODERN_CAP_FRAME_CALLBACKS |
+        MTA_SAMODERN_CAP_LOCAL_PLAYER | MTA_SAMODERN_CAP_CONTROLLER_CONFIG;
 
     MtaSaModernGameModuleClient client;
     MtaSaModernGameModuleApiError error = MTA_SAMODERN_GAME_MODULE_API_ERROR_NONE;
@@ -153,7 +154,9 @@ int main()
     api.get_state = &FakeGetState;
     api.set_paused = &FakeSetPaused;
     api.get_runtime_state = &FakeGetRuntimeState;
-    api.get_frame_info = &FakeGetFrameInfo;\n    api.get_local_player = &FakeGetLocalPlayer;\n    api.get_entity_state = &FakeGetEntityState;
+    api.get_frame_info = &FakeGetFrameInfo;
+    api.get_local_player = &FakeGetLocalPlayer;
+    api.get_entity_state = &FakeGetEntityState;
     api.get_controller_key = &FakeGetControllerKey;
 
     MtaSaModernGameModuleApi legacyApi = api;
