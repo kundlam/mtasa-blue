@@ -44,7 +44,8 @@ public:
             MTA_SAMODERN_CAP_FRAME_CALLBACKS |
             MTA_SAMODERN_CAP_LOCAL_PLAYER |
             MTA_SAMODERN_CAP_LOCAL_PAD_INPUT |
-            MTA_SAMODERN_CAP_PAD_UPDATE_CALLBACK;
+            MTA_SAMODERN_CAP_PAD_UPDATE_CALLBACK |
+            MTA_SAMODERN_CAP_CONTROLLER_CONFIG;
 
         MtaSaModernGameModuleApiError error = MTA_SAMODERN_GAME_MODULE_API_ERROR_NONE;
         if (!m_client.BindFromModule(
@@ -103,6 +104,37 @@ public:
     void SetGameplayActive(bool active) noexcept
     {
         m_controller.SetGameplayActive(active);
+    }
+
+    MtaSaModernResult GetControllerKey(
+        uint32_t action, uint32_t controllerType, int32_t* keyOut) const noexcept
+    {
+        if (!m_attached)
+            return MTA_SAMODERN_NOT_READY;
+        return m_client.GetControllerKey(action, controllerType, keyOut);
+    }
+
+    MtaSaModernResult GetLocalPlayerFlags(uint32_t* flagsOut) const noexcept
+    {
+        if (!m_attached)
+            return MTA_SAMODERN_NOT_READY;
+        if (!flagsOut)
+            return MTA_SAMODERN_INVALID_ARGUMENT;
+        *flagsOut = 0;
+
+        MtaSaModernEntityHandle player = MTA_SAMODERN_INVALID_ENTITY;
+        const MtaSaModernResult playerResult = m_client.GetLocalPlayer(&player);
+        if (playerResult != MTA_SAMODERN_OK)
+            return playerResult;
+        if (player == MTA_SAMODERN_INVALID_ENTITY)
+            return MTA_SAMODERN_NOT_READY;
+
+        MtaSaModernEntityState state{};
+        const MtaSaModernResult stateResult = m_client.GetEntityState(player, &state);
+        if (stateResult != MTA_SAMODERN_OK)
+            return stateResult;
+        *flagsOut = state.flags;
+        return MTA_SAMODERN_OK;
     }
 
     bool IsAttached() const noexcept { return m_attached; }
