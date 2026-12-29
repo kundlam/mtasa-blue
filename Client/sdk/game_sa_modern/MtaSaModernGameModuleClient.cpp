@@ -31,7 +31,7 @@ bool MtaSaModernGameModuleClient::BindApi(
         bool entriesPresent = true;
         if (requiredCapabilities & MTA_SAMODERN_CAP_LIFECYCLE)
             entriesPresent = entriesPresent && api->start && api->stop &&
-                api->get_state && api->set_paused;
+                api->get_state && api->set_paused && api->get_runtime_state;
         if (requiredCapabilities & MTA_SAMODERN_CAP_FRAME_CALLBACKS)
             entriesPresent = entriesPresent && api->get_frame_info;
         if (requiredCapabilities & MTA_SAMODERN_CAP_LOCAL_PLAYER)
@@ -151,6 +151,17 @@ uint32_t MtaSaModernGameModuleClient::GetState() const
     if (!m_api || !HasCapability(MTA_SAMODERN_CAP_LIFECYCLE) || !m_api->get_state)
         return UINT32_MAX;
     return m_api->get_state();
+}
+
+MtaSaModernResult MtaSaModernGameModuleClient::GetRuntimeState(uint32_t* stateOut) const
+{
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
+    if (!HasCapability(MTA_SAMODERN_CAP_LIFECYCLE) || !m_api->get_runtime_state)
+        return MTA_SAMODERN_UNSUPPORTED;
+    if (!stateOut)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
+    return m_api->get_runtime_state(stateOut);
 }
 
 MtaSaModernResult MtaSaModernGameModuleClient::SetPaused(bool paused) const
