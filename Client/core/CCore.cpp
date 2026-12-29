@@ -190,13 +190,11 @@ CCore::~CCore()
     WriteDebugEvent("CCore::~CCore");
 
 #if defined(MTA_SAMODERN_CORE_INPUT)
-    if (!ShutdownModernInputRuntime())
+    if (!ShutdownModernGameModule())
     {
-        // The host refused callback removal. The runtime has already detached
-        // CKeyBinds and disabled gameplay composition; retain it until process
-        // exit rather than destroy memory still referenced by the host callback.
-        WriteDebugEvent("Modern input callback remains registered; retaining runtime");
-        m_pModernInputRuntime = nullptr;
+        // Keep the module loaded if callback removal or module shutdown failed.
+        // Unloading code that may still own a host callback would be unsafe.
+        WriteDebugEvent("Modern game module shutdown incomplete; retaining module until process exit");
     }
 #endif
 
@@ -1050,24 +1048,74 @@ T* CreateModule(CModuleLoader& m_Loader, const SString& strName, const SString& 
 
 
 #if defined(MTA_SAMODERN_CORE_INPUT)
-bool CCore::AttachModernInputRuntime(void* loadedModuleHandle, bool gameplayActive)
+bool CCore::StartModernGameModule(const char* modulePath, bool gameplayActive)
 {
-    if (!m_pKeyBinds || !loadedModuleHandle)
+    if (!modulePath || !*modulePath || !m_pKeyBinds ||
+        m_ModernGameModule.IsOk() || m_bModernGameModuleStarted)
         return false;
+
+    if (!m_ModernGameModule.LoadModule(modulePath))
+    {
+        WriteDebugEvent(SString("Modern game module load failed: %s", m_ModernGameModule.GetLastErrorMessage().c_str()));
+        return false;
+    }
+
+    MtaSaModernGameModuleClient starter;
+    constexpr uint64_t requiredCapabilities =
+        MTA_SAMODERN_CAP_LIFECYCLE |
+        MTA_SAMODERN_CAP_FRAME_CALLBACKS |
+        MTA_SAMODERN_CAP_LOCAL_PLAYER |
+        MTA_SAMODERN_CAP_LOCAL_PAD_INPUT |
+        MTA_SAMODERN_CAP_PAD_UPDATE_CALLBACK;
+    MtaSaModernGameModuleApiError error = MTA_SAMODERN_GAME_MODULE_API_ERROR_NONE;
+    if (!starter.BindFromModule(m_ModernGameModule.GetModuleHandle(), requiredCapabilities, &error))
+    {
+        WriteDebugEvent("Modern game module ABI validation failed");
+        m_ModernGameModule.UnloadModule();
+        return false;
+    }
+
+    uint32_t startError = 0;
+    if (starter.Start(&startError) != MTA_SAMODERN_OK)
+    {
+        WriteDebugEvent(SString("Modern game module start failed (error %u)", startError));
+        m_ModernGameModule.UnloadModule();
+        return false;
+    }
+    m_bModernGameModuleStarted = true;
 
     if (!m_pModernInputRuntime)
         m_pModernInputRuntime = new MtaSaModernCoreInputRuntime();
-
-    const bool attached = m_pModernInputRuntime->Attach(
-        loadedModuleHandle, *m_pKeyBinds, gameplayActive);
-    if (!attached &&
-        !m_pModernInputRuntime->IsCallbackRegistered() &&
-        !m_pModernInputRuntime->IsCleanupPending())
+    if (!m_pModernInputRuntime->Attach(
+            m_ModernGameModule.GetModuleHandle(), *m_pKeyBinds, gameplayActive))
     {
-        delete m_pModernInputRuntime;
-        m_pModernInputRuntime = nullptr;
+        WriteDebugEvent("Modern game module started, but Core input attachment failed");
+        ShutdownModernGameModule();
+        return false;
     }
-    return attached;
+    WriteDebugEvent("Modern game module loaded, started and Core input attached");
+    return true;
+}
+
+bool CCore::ShutdownModernGameModule()
+{
+    if (!ShutdownModernInputRuntime())
+        return false;
+
+    if (m_bModernGameModuleStarted && m_ModernGameModule.IsOk())
+    {
+        MtaSaModernGameModuleClient stopper;
+        constexpr uint64_t requiredCapabilities = MTA_SAMODERN_CAP_LIFECYCLE;
+        if (!stopper.BindFromModule(m_ModernGameModule.GetModuleHandle(), requiredCapabilities))
+            return false;
+        if (stopper.Stop() != MTA_SAMODERN_OK)
+            return false;
+        m_bModernGameModuleStarted = false;
+    }
+
+    if (m_ModernGameModule.IsOk())
+        m_ModernGameModule.UnloadModule();
+    return true;
 }
 
 void CCore::SetModernGameplayActive(bool active)
