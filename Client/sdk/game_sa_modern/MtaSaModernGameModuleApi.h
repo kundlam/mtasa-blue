@@ -1,0 +1,67 @@
+#pragma once
+
+#include "MtaSaModernApi.h"
+
+#if defined(_WIN32)
+#define MTA_SAMODERN_GAME_MODULE_CALL __cdecl
+#if defined(MTA_SAMODERN_GAME_MODULE_BUILD)
+#if defined(__cplusplus)
+#define MTA_SAMODERN_GAME_MODULE_EXPORT extern "C" __declspec(dllexport)
+#else
+#define MTA_SAMODERN_GAME_MODULE_EXPORT __declspec(dllexport)
+#endif
+#else
+#if defined(__cplusplus)
+#define MTA_SAMODERN_GAME_MODULE_EXPORT extern "C" __declspec(dllimport)
+#else
+#define MTA_SAMODERN_GAME_MODULE_EXPORT __declspec(dllimport)
+#endif
+#endif
+#else
+#define MTA_SAMODERN_GAME_MODULE_CALL
+#if defined(__cplusplus)
+#define MTA_SAMODERN_GAME_MODULE_EXPORT extern "C"
+#else
+#define MTA_SAMODERN_GAME_MODULE_EXPORT
+#endif
+#endif
+
+#define MTA_SAMODERN_GAME_MODULE_ABI_VERSION 1u
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct MtaSaModernGameModuleApi
+{
+    uint32_t struct_size;
+    uint32_t abi_version;
+    uint64_t capabilities;
+
+    int32_t (MTA_SAMODERN_GAME_MODULE_CALL* start)(uint32_t* error_out);
+    int32_t (MTA_SAMODERN_GAME_MODULE_CALL* stop)(void);
+    uint32_t (MTA_SAMODERN_GAME_MODULE_CALL* get_state)(void);
+    int32_t (MTA_SAMODERN_GAME_MODULE_CALL* set_paused)(int32_t paused);
+    int32_t (MTA_SAMODERN_GAME_MODULE_CALL* get_frame_info)(MtaSaModernFrameInfo* frame_out);
+
+    int32_t (MTA_SAMODERN_GAME_MODULE_CALL* get_local_player)(MtaSaModernEntityHandle* entity_out);
+    int32_t (MTA_SAMODERN_GAME_MODULE_CALL* get_entity_state)(MtaSaModernEntityHandle entity, MtaSaModernEntityState* state_out);
+    int32_t (MTA_SAMODERN_GAME_MODULE_CALL* set_entity_transform)(MtaSaModernEntityHandle entity, const MtaSaModernTransform* transform);
+    int32_t (MTA_SAMODERN_GAME_MODULE_CALL* set_entity_velocity)(MtaSaModernEntityHandle entity, const MtaSaModernVec3* velocity);
+    int32_t (MTA_SAMODERN_GAME_MODULE_CALL* set_entity_health)(MtaSaModernEntityHandle entity, float health, float armour);
+    int32_t (MTA_SAMODERN_GAME_MODULE_CALL* set_entity_visible)(MtaSaModernEntityHandle entity, int32_t visible);
+    int32_t (MTA_SAMODERN_GAME_MODULE_CALL* set_entity_uses_collision)(MtaSaModernEntityHandle entity, int32_t enabled);
+
+    int32_t (MTA_SAMODERN_GAME_MODULE_CALL* request_model)(uint32_t model_id, uint32_t flags);
+    int32_t (MTA_SAMODERN_GAME_MODULE_CALL* is_model_loaded)(uint32_t model_id, int32_t* loaded_out);
+    int32_t (MTA_SAMODERN_GAME_MODULE_CALL* acquire_model_reference)(uint32_t model_id, uint32_t flags, MtaSaModernModelReferenceHandle* reference_out);
+    int32_t (MTA_SAMODERN_GAME_MODULE_CALL* release_model_reference)(MtaSaModernModelReferenceHandle reference);
+    int32_t (MTA_SAMODERN_GAME_MODULE_CALL* set_local_player_model)(MtaSaModernEntityHandle player, uint32_t model_id, MtaSaModernModelReferenceHandle model_reference);
+} MtaSaModernGameModuleApi;
+
+#ifdef __cplusplus
+}
+#endif
+
+MTA_SAMODERN_GAME_MODULE_EXPORT const MtaSaModernGameModuleApi* MTA_SAMODERN_GAME_MODULE_CALL
+MtaSaModernGame_GetApi(uint32_t requested_abi_version, uint32_t caller_struct_size);
