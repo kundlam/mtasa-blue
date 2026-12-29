@@ -1,0 +1,154 @@
+#pragma once
+
+#include "MtaSaModernControlComposer.h"
+
+#include <cstddef>
+#include <cstdint>
+
+/*
+ * Engine-independent key-bind state tracker.
+ *
+ * A logical GTA control is active while at least one enabled binding assigned
+ * to it is pressed. Binding IDs identify individual configured binds, not keys:
+ * two binds may use the same physical key or target the same control.
+ *
+ * All methods are intended for the game/input thread. The fixed capacity keeps
+ * this small component allocation-free and deterministic.
+ */
+class MtaSaModernControlBindingState
+{
+public:
+    static constexpr std::size_t MAX_BINDINGS = 256;
+    static constexpr uint32_t INVALID_BINDING = UINT32_MAX;
+
+    bool Bind(uint32_t bindingId, uint32_t control) noexcept
+    {
+        if (bindingId == INVALID_BINDING ||
+            control >= MtaSaModernControlComposer::CONTROL_COUNT)
+            return false;
+
+        Binding* existing = Find(bindingId);
+        if (existing)
+            return existing->control == control;
+
+        for (Binding& binding : m_bindings)
+        {
+            if (!binding.occupied)
+            {
+                binding.bindingId = bindingId;
+                binding.control = control;
+                binding.pressed = false;
+                binding.enabled = true;
+                binding.occupied = true;
+                ++m_bindingCount;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool Unbind(uint32_t bindingId) noexcept
+    {
+        Binding* binding = Find(bindingId);
+        if (!binding)
+            return false;
+        *binding = {};
+        --m_bindingCount;
+        return true;
+    }
+
+    bool SetPressed(uint32_t bindingId, bool pressed) noexcept
+    {
+        Binding* binding = Find(bindingId);
+        if (!binding)
+            return false;
+        binding->pressed = pressed;
+        return true;
+    }
+
+    bool SetEnabled(uint32_t bindingId, bool enabled) noexcept
+    {
+        Binding* binding = Find(bindingId);
+        if (!binding)
+            return false;
+        binding->enabled = enabled;
+        return true;
+    }
+
+    void SetAllEnabled(bool enabled) noexcept
+    {
+        for (Binding& binding : m_bindings)
+        {
+            if (binding.occupied)
+                binding.enabled = enabled;
+        }
+    }
+
+    void ResetPressedStates() noexcept
+    {
+        for (Binding& binding : m_bindings)
+        {
+            if (binding.occupied)
+                binding.pressed = false;
+        }
+    }
+
+    void Clear() noexcept
+    {
+        for (Binding& binding : m_bindings)
+            binding = {};
+        m_bindingCount = 0;
+    }
+
+    bool GetControlState(uint32_t control, bool& pressedOut) const noexcept
+    {
+        if (control >= MtaSaModernControlComposer::CONTROL_COUNT)
+            return false;
+
+        pressedOut = false;
+        for (const Binding& binding : m_bindings)
+        {
+            if (binding.occupied && binding.enabled &&
+                binding.control == control && binding.pressed)
+            {
+                pressedOut = true;
+                break;
+            }
+        }
+        return true;
+    }
+
+    void MergeInto(bool (&controls)[MtaSaModernControlComposer::CONTROL_COUNT]) const noexcept
+    {
+        for (const Binding& binding : m_bindings)
+        {
+            if (binding.occupied && binding.enabled && binding.pressed)
+                controls[binding.control] = true;
+        }
+    }
+
+    std::size_t GetBindingCount() const noexcept { return m_bindingCount; }
+
+private:
+    struct Binding
+    {
+        uint32_t bindingId = INVALID_BINDING;
+        uint32_t control = 0;
+        bool pressed = false;
+        bool enabled = false;
+        bool occupied = false;
+    };
+
+    Binding* Find(uint32_t bindingId) noexcept
+    {
+        for (Binding& binding : m_bindings)
+        {
+            if (binding.occupied && binding.bindingId == bindingId)
+                return &binding;
+        }
+        return nullptr;
+    }
+
+    Binding m_bindings[MAX_BINDINGS]{};
+    std::size_t m_bindingCount = 0;
+};
