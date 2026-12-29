@@ -131,6 +131,12 @@ public:
         return m_router.ProcessKeyEvent(keyToken, keyDown, context, processedCount);
     }
 
+    bool SetBindPressed(const void* bindIdentity, bool pressed) noexcept
+    {
+        Entry* entry = FindByIdentity(bindIdentity);
+        return entry && m_router.SetBindingPressed(entry->bindingId, pressed);
+    }
+
     bool HandleCursorVisibilityTransition(
         bool wasForcedVisible,
         bool isForcedVisible,
