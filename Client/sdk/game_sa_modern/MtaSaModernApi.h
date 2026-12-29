@@ -203,6 +203,7 @@ enum MtaSaModernEntityKind
         MtaSaModernResult(MTA_SAMODERN_CALL* set_local_player_model)(void* context, MtaSaModernEntityHandle player, uint32_t model_id, MtaSaModernModelReferenceHandle model_reference);
         MtaSaModernResult(MTA_SAMODERN_CALL* get_local_pad_state)(void* context, MtaSaModernControllerState* state_out);
         MtaSaModernResult(MTA_SAMODERN_CALL* set_local_pad_state)(void* context, const MtaSaModernControllerState* state);
+        MtaSaModernResult(MTA_SAMODERN_CALL* set_local_pad_previous_state)(void* context, const MtaSaModernControllerState* state);
     } MtaSaModernApi;
 
     /*
