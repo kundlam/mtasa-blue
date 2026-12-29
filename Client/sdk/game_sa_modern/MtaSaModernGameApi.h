@@ -35,6 +35,7 @@ public:
     MtaSaModernResult SetLocalPadPreviousState(const MtaSaModernControllerState* state) const;
     MtaSaModernResult SetLocalPadHornState(bool active) const;
     MtaSaModernResult GetControllerKey(uint32_t action, uint32_t controllerType, int32_t* keyOut) const;
+    MtaSaModernResult GetGameState(uint32_t* flagsOut) const;
 
     MtaSaModernResult GetLocalPlayerHandle(
         MtaSaModernEntityHandle* entityOut) const;
