@@ -369,7 +369,6 @@ private:
 #if defined(MTA_SAMODERN_CORE_INPUT)
     CModuleLoader m_ModernGameModule;
     MtaSaModernCoreInputRuntime* m_pModernInputRuntime = nullptr;
-    bool m_bModernGameModuleStarted = false;
 #endif
     CMouseControl* m_pMouseControl;
 
