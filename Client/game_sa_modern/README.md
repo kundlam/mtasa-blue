@@ -2,9 +2,9 @@
 
 This is the first loadable Windows x64 game-module boundary for the sa_modern host bridge.
 
-The module exports `MtaSaModernGame_GetApi`, a versioned C ABI table for the future x64 Core loader. The table exposes only host-backed lifecycle, module-session and host-runtime state, frame, local-player, mutation, streaming, model-reference, local-pad and controller-configuration operations; callers must check its ABI version, structure size, capabilities, and result codes. Module-session state and host-runtime state are separate state machines. The original `MtaSaModernGame_Start` / `Stop` exports remain available for the standalone host bootstrap.
+The module exports `MtaSaModernGame_GetApi`, a versioned C ABI table for the future x64 Core loader. The table exposes only host-backed lifecycle, module-session and host-runtime state, frame, local-player, mutation, streaming, model-reference, local-pad, controller-configuration and frontend/game-state operations; callers must check its ABI version, structure size, capabilities, and result codes. Module-session state and host-runtime state are separate state machines. The original `MtaSaModernGame_Start` / `Stop` exports remain available for the standalone host bootstrap.
 
-The public SDK includes `MtaSaModernGameModuleClient`, which validates the module table and can resolve it from an already loaded Windows DLL handle without taking ownership of that handle. Its CMake tests cover ABI rejection paths and the typed lifecycle/frame calls; the tests also cover pad callbacks and controller-configuration forwarding, and a separate C translation unit checks that the public module header remains C-compatible.
+The public SDK includes `MtaSaModernGameModuleClient`, which validates the module table and can resolve it from an already loaded Windows DLL handle without taking ownership of that handle. Its CMake tests cover ABI rejection paths and the typed lifecycle/frame calls; the tests also cover pad callbacks, controller-configuration and game-state forwarding, and a separate C translation unit checks that the public module header remains C-compatible.
 
 The module is intentionally a narrow bootstrap/runtime bridge, not a concrete MTA `CGame` implementation or a complete playable client. It exports a small C ABI for the future Core loader:
 
