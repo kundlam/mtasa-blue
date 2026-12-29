@@ -45,6 +45,7 @@ The host currently advertises only capabilities with real implementations. The M
 - `LOCAL_PLAYER_MUTATION`: position/heading, velocity, health/armour, visibility and collision setters for that local-player handle.
 - `STREAMING`: non-blocking DFF model requests and loaded-state queries. A request alone does not pin a model or assign it to the ped.
 - `MODEL_REFERENCES`: lease-based native model/TXD `AddRef/RemoveRef` ownership through unique opaque tokens. Duplicate/unknown release tokens are rejected, and outstanding leases are released during engine shutdown. Model assignment, custom archives and remote entities are still unavailable.
+- `MODEL_REFERENCES`: lease-based native model/TXD `AddRef/RemoveRef` ownership through unique opaque tokens. Duplicate/unknown release tokens are rejected, and outstanding leases are released during engine shutdown. Model assignment, custom archives and remote entities are still unavailable.
 
 Remote entity creation/mutation and remote input remain unavailable until each operation has a real implementation and tests. In particular, never report success from a placeholder that does not mutate the game.
 
