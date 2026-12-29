@@ -74,9 +74,6 @@ private:
     static void MTA_SAMODERN_CALL OnHostFrameBegin(
         void* user,
         const MtaSaModernFrameInfo* frame);
-    static void MTA_SAMODERN_CALL OnHostBeforeRender(
-        void* user,
-        const MtaSaModernFrameInfo* frame);
     static void MTA_SAMODERN_CALL OnHostEngineShutdown(void* user);
 
     std::atomic<uint32_t> m_state{
