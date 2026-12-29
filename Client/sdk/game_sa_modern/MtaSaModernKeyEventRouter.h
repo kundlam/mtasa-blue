@@ -157,6 +157,26 @@ public:
         return processed != 0;
     }
 
+    bool HandleCursorVisibilityTransition(
+        bool wasForcedVisible,
+        bool isForcedVisible,
+        bool cursorControlsToggled) noexcept
+    {
+        return m_controller && m_controller->HandleCursorVisibilityTransition(
+            wasForcedVisible, isForcedVisible, cursorControlsToggled);
+    }
+
+    bool SetGameplayControlEnabled(uint32_t control, bool enabled) noexcept
+    {
+        return m_controller && m_controller->SetGameplayControlEnabled(control, enabled);
+    }
+
+    void SetAllGameplayControlsEnabled(bool enabled) noexcept
+    {
+        if (m_controller)
+            m_controller->SetAllGameplayControlsEnabled(enabled);
+    }
+
     void OnLoseFocus() noexcept
     {
         if (m_controller)
