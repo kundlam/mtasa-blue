@@ -22,7 +22,7 @@ int main()
     if (Policy::ShouldApplyGtaControlEvent(context))
         return 4;
     context.ignoredByGui = true;
-    if (!Policy::ShouldApplyGtaControlEvent(context) == false)
+    if (!Policy::ShouldApplyGtaControlEvent(context))
         return 5;
     context.guiInputVisible = false;
     context.menuVisible = true;
