@@ -1,5 +1,6 @@
 #include "MtaSaModernGameModuleClient.h"
 
+#include <cstddef>
 #include <cstdint>
 
 namespace
