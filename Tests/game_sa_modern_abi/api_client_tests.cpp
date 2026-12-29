@@ -398,6 +398,14 @@ MtaSaModernApi MakeLocalPlayerMutationApi()
               MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING);
     }
 
+    void TestRejectsModelReferencesWithoutStreamingSlots()
+    {
+        MtaSaModernApi api = MakeModelReferencesApi();
+        api.request_model = nullptr;
+        CHECK(MtaSaModernValidateApi(&api, 0) ==
+              MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING);
+    }
+
     void TestHighLevelModelReferenceLeases()
     {
         MtaSaModernApi api = MakeModelReferencesApi();
@@ -589,6 +597,7 @@ int main()
     TestValidStreamingTable();
     TestValidModelReferencesTable();
     TestRejectsModelReferencesWithoutReleaseSlot();
+    TestRejectsModelReferencesWithoutStreamingSlots();
     TestHighLevelModelReferenceLeases();
     TestRejectsStreamingCapabilityWithoutLoadedQuery();
     TestRejectsIncompleteLocalPlayerMutationTable();
