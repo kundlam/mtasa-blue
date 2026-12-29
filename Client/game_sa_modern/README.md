@@ -1,0 +1,22 @@
+# Game SA Modern bootstrap module
+
+This is the first loadable Windows x64 game-module boundary for the sa_modern host bridge.
+
+The module is intentionally a bootstrap probe, not a concrete MTA `CGame` implementation and not a playable client. It exports a small C ABI for the future Core loader:
+
+- `MtaSaModernGame_Start`: resolve `MTA_SaModern_GetApi` from the current process, validate lifecycle/frame capabilities and register the session callbacks.
+- `MtaSaModernGame_Stop`: unregister host callbacks. Must run on the game thread before unloading this module.
+- `MtaSaModernGame_GetState`: read the session state.
+- `MtaSaModernGame_SetPaused`: forward the pause request to the host on the game thread.
+- `MtaSaModernGame_GetFrameInfo`: read the current host frame snapshot.
+
+The module is built only for Windows x64 and links the `game_sa_modern_bridge` SDK static library. The retail `Game SA` target remains x86-only.
+
+## Current limitations
+
+- The MTA launcher/Core does not load this module yet.
+- It does not implement the 137-method MTA `CGame` interface.
+- It does not create an MTA local-player wrapper or enable gameplay/networking.
+- The owner must call Stop on the game thread before unloading. The session destructor intentionally fails fast if a live callback registration would otherwise outlive the module.
+
+This target proves the next integration seam: a separately built x64 MTA game module can own the versioned host session without pulling retail x86 game-adapter code into the x64 build.
