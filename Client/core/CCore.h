@@ -189,6 +189,9 @@ public:
     bool IsModernFrontendActive() const;
     bool IsModernGameMenuOpen() const;
     bool GetModernPlayerInVehicle(bool& inVehicle) const;
+    MtaSaModernResult AcquireModernModelReference(
+        uint32_t modelId, uint32_t flags, MtaSaModernModelReferenceHandle* referenceOut) const;
+    MtaSaModernResult ReleaseModernModelReference(MtaSaModernModelReferenceHandle reference) const;
     bool IsModernGameModuleAttached() const;
     bool ShutdownModernInputRuntime();
 #endif
