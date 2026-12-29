@@ -1,6 +1,6 @@
 # sa_modern host-side integration map
 
-Status: initial host implementation committed to `kundlam/sa_modern` branch `dev/mta-x64-host-api`, with a shared C ABI, lifecycle/frame callbacks, main-thread pause, read-only local-player snapshots and basic local-player mutation. The MTA-side resolver/validator, typed `MtaSaModernGameApi` consumer wrapper, ABI tests and Windows x64 Premake SDK target are committed in this repository. The original x86 MTA local-player ownership path has been audited and documented; there is still no modern CPlayerPed/CPed adapter, embedded MTA Core or playable client. Cross-repository build and latest wrapper tests are queued or pending.
+Status: initial host implementation committed to `kundlam/sa_modern` branch `dev/mta-x64-host-api`, with a shared C ABI, lifecycle/frame callbacks, main-thread pause, local-player snapshots/mutation, DFF streaming and model-reference leases. The MTA-side resolver/validator, typed `MtaSaModernGameApi` consumer wrapper, ABI tests and Windows x64 Premake SDK target are committed in this repository. The original x86 MTA local-player ownership path has been audited and documented; there is still no modern CPlayerPed/CPed adapter, embedded MTA Core or playable client. Cross-repository build and latest wrapper tests are queued or pending.
 
 ## Verified host lifecycle seams
 
@@ -43,9 +43,10 @@ The host currently advertises only capabilities with real implementations. The M
 - `FRAME_CALLBACKS`: frame information and frame callbacks.
 - `LOCAL_PLAYER` (read-only): generation-checked local-player handle and world-state snapshot. Handles are invalidated on ped destruction, game restart and engine shutdown.
 - `LOCAL_PLAYER_MUTATION`: position/heading, velocity, health/armour, visibility and collision setters for that local-player handle.
-- `STREAMING`: non-blocking DFF model requests and loaded-state queries. The request only queues the model with optional priority; it does not pin a model reference or assign the model to the ped. Model assignment/reference management, custom archives and remote entities are still unavailable.
+- `STREAMING`: non-blocking DFF model requests and loaded-state queries. A request alone does not pin a model or assign it to the ped.
+- `MODEL_REFERENCES`: lease-based native model/TXD `AddRef/RemoveRef` ownership through unique opaque tokens. Duplicate/unknown release tokens are rejected, and outstanding leases are released during engine shutdown. Model assignment, custom archives and remote entities are still unavailable.
 
-Remote entity creation/mutation, streaming and remote input remain unavailable until each operation has a real implementation and tests. In particular, never report success from a placeholder that does not mutate the game.
+Remote entity creation/mutation and remote input remain unavailable until each operation has a real implementation and tests. In particular, never report success from a placeholder that does not mutate the game.
 
 ## ABI and threading rules
 
