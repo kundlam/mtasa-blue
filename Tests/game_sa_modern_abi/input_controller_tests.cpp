@@ -138,7 +138,8 @@ int main()
         !router.RegisterBinding(108, 0x61, MtaSaModernControlComposer::CONTROL_AIM) ||
         !router.RegisterBinding(110, 0x01, MtaSaModernControlComposer::CONTROL_ACTION) ||
         !router.RegisterBinding(112, 0x79, MtaSaModernControlComposer::CONTROL_ZOOM_OUT) ||
-        router.GetBindingCount() != 9)
+        !router.RegisterBinding(113, 0x45, MtaSaModernControlComposer::CONTROL_ENTER_EXIT) ||
+        router.GetBindingCount() != 10)
         return 4;
 
     // A physical key's GUI-ignore policy belongs to the key, not individual binds.
@@ -226,7 +227,7 @@ int main()
         return 42;
     router.OnLoseFocus();
     Tick(5);
-    if (g_current.left_stick_y != 0 || router.GetBindingCount() != 9)
+    if (g_current.left_stick_y != 0 || router.GetBindingCount() != 10)
         return 43;
 
     // One key may drive several GTA controls; deactivating a bind clears its
@@ -249,7 +250,7 @@ int main()
         return 48;
     Tick(8);
     if (g_current.dpad_right != 0 ||
-        !router.UnregisterBinding(111) || router.GetBindingCount() != 9)
+        !router.UnregisterBinding(111) || router.GetBindingCount() != 10)
         return 49;
 
     // Entering forced cursor mode with gameplay cursor controls enabled clears
@@ -281,8 +282,25 @@ int main()
     if (g_current.left_stick_y != -128)
         return 21;
 
-    g_playerFlags = MTA_SAMODERN_ENTITY_FLAG_DETONATOR_EQUIPPED;
+    // CONTROL_BOTH (enter/exit) survives the foot/vehicle bind reset.
+    if (!router.ProcessKeyEvent(0x45, true, MtaSaModernKeyEventPolicy::Context{}))
+        return 51;
+    g_playerFlags = MTA_SAMODERN_ENTITY_FLAG_IN_VEHICLE;
     Tick(2);
+    if (g_current.left_stick_y != 0 || g_current.button_circle != 0 ||
+        g_current.button_triangle != 255)
+        return 52;
+    g_playerFlags = 0;
+    Tick(3);
+    if (g_current.left_stick_y != 0 || g_current.button_triangle != 255)
+        return 53;
+    if (!router.ProcessKeyEvent(0x45, false, MtaSaModernKeyEventPolicy::Context{}) ||
+        !router.ProcessKeyEvent(0x57, true, MtaSaModernKeyEventPolicy::Context{}) ||
+        !router.ProcessKeyEvent(0x01, true, MtaSaModernKeyEventPolicy::Context{}))
+        return 54;
+
+    g_playerFlags = MTA_SAMODERN_ENTITY_FLAG_DETONATOR_EQUIPPED;
+    Tick(4);
     if (g_current.button_circle != 0)
         return 7;
 
