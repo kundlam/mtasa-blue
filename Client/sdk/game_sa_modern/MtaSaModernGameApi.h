@@ -70,6 +70,10 @@ public:
         MtaSaModernModelReferenceHandle* referenceOut) const;
     MtaSaModernResult ReleaseModelReference(
         MtaSaModernModelReferenceHandle reference) const;
+    MtaSaModernResult SetLocalPlayerModel(
+        MtaSaModernEntityHandle player,
+        uint32_t modelId,
+        MtaSaModernModelReferenceHandle modelReference) const;
 
 private:
     const MtaSaModernApi* m_api = nullptr;
