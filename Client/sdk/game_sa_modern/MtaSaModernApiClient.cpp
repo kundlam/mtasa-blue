@@ -83,6 +83,17 @@ namespace
              !MTA_SAMODERN_HAS_FIELD(api, release_model_reference) || !api.release_model_reference))
             return MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING;
 
+        if (HasCapability(api, MTA_SAMODERN_CAP_LOCAL_PLAYER_MODEL_ASSIGNMENT)) {
+            if (!HasCapability(api, MTA_SAMODERN_CAP_LOCAL_PLAYER) ||
+                !HasCapability(api, MTA_SAMODERN_CAP_STREAMING) ||
+                !HasCapability(api, MTA_SAMODERN_CAP_MODEL_REFERENCES))
+                return MTA_SAMODERN_API_ERROR_CAPABILITY_MISSING;
+            if (!MTA_SAMODERN_HAS_FIELD(api, set_local_player_model) ||
+                !api.set_local_player_model)
+                return MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING;
+        }
+
+
 
         return MTA_SAMODERN_API_ERROR_NONE;
     }
