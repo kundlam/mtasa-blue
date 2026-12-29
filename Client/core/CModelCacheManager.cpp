@@ -150,6 +150,13 @@ void CModelCacheManagerImpl::PreLoad()
 
     m_bDonePreLoad = true;
 
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    // The host streams models through its own lease service. The old bulk
+    // preload loop depends on CStreaming/CModelInfo internals and is not safe
+    // to run through the modern Core.
+    return;
+#endif
+
     CTickCount startTicks = CTickCount::Now();
 #if 0
     for ( uint i = 321 ; i <= 372 ; i++ )
@@ -259,6 +266,11 @@ void CModelCacheManagerImpl::DoPulse()
 {
     m_TickCountNow = CTickCount::Now();
 
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    // The streaming-memory budget below is read from a fixed 32-bit GTA
+    // address. Keep the modern path away from retail process memory.
+    return;
+#else
     PreLoad();
 
     // Adjust cache numbers depending on amount of streaming memory allocated
@@ -279,6 +291,7 @@ void CModelCacheManagerImpl::DoPulse()
         SSamplePoint<float> vehPoints[] = {{65536, 7}, {98304, 28}, {131072, 56}, {262144, 56}};
         m_uiMaxCachedVehicleModels = (int)EvalSamplePosition<float>(vehPoints, NUMELMS(vehPoints), (float)iStreamingMemoryAvailableKB);
     }
+#endif
 }
 
 ///////////////////////////////////////////////////////////////
@@ -290,8 +303,12 @@ void CModelCacheManagerImpl::DoPulse()
 ///////////////////////////////////////////////////////////////
 void CModelCacheManagerImpl::UpdatePedModelCaching(const std::map<ushort, float>& newNeedCacheList)
 {
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    (void)newNeedCacheList;
+#else
     DoPulse();
     UpdateModelCaching(newNeedCacheList, m_PedModelCacheInfoMap, m_uiMaxCachedPedModels);
+#endif
 }
 
 ///////////////////////////////////////////////////////////////
@@ -303,8 +320,12 @@ void CModelCacheManagerImpl::UpdatePedModelCaching(const std::map<ushort, float>
 ///////////////////////////////////////////////////////////////
 void CModelCacheManagerImpl::UpdateVehicleModelCaching(const std::map<ushort, float>& newNeedCacheList)
 {
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    (void)newNeedCacheList;
+#else
     DoPulse();
     UpdateModelCaching(newNeedCacheList, m_VehicleModelCacheInfoMap, m_uiMaxCachedVehicleModels);
+#endif
 }
 
 ///////////////////////////////////////////////////////////////
@@ -465,10 +486,15 @@ void CModelCacheManagerImpl::UpdateModelCaching(const std::map<ushort, float>& n
 ///////////////////////////////////////////////////////////////
 int CModelCacheManagerImpl::GetModelRefCount(ushort usModelId)
 {
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    (void)usModelId;
+    return 0;
+#else
     CModelInfo* pModelInfo = m_pGame->GetModelInfo(usModelId);
     if (pModelInfo)
         return pModelInfo->GetRefCount();
     return 0;
+#endif
 }
 
 ///////////////////////////////////////////////////////////////
@@ -478,9 +504,13 @@ int CModelCacheManagerImpl::GetModelRefCount(ushort usModelId)
 ///////////////////////////////////////////////////////////////
 void CModelCacheManagerImpl::AddModelRefCount(ushort usModelId)
 {
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    (void)usModelId;
+#else
     CModelInfo* pModelInfo = m_pGame->GetModelInfo(usModelId);
     if (pModelInfo)
         pModelInfo->ModelAddRef(NON_BLOCKING, "cache");
+#endif
 }
 
 ///////////////////////////////////////////////////////////////
@@ -490,9 +520,13 @@ void CModelCacheManagerImpl::AddModelRefCount(ushort usModelId)
 ///////////////////////////////////////////////////////////////
 void CModelCacheManagerImpl::SubModelRefCount(ushort usModelId)
 {
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    (void)usModelId;
+#else
     CModelInfo* pModelInfo = m_pGame->GetModelInfo(usModelId);
     if (pModelInfo)
         pModelInfo->RemoveRef();
+#endif
 }
 
 ///////////////////////////////////////////////////////////////
@@ -512,12 +546,18 @@ bool CModelCacheManagerImpl::UnloadModel(ushort usModelId)
     // Uncache usages here
     OnRestreamModel(usModelId);
 
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    // The host bridge exposes reference leases, not ForceUnload. Restreaming
+    // client users is not proof that the engine has removed the model and TXD.
+    return false;
+#else
     // Ensure model and txd are removed
     CModelInfo* pModelInfo = m_pGame->GetModelInfo(usModelId);
     if (pModelInfo)
         return pModelInfo->ForceUnload();
 
     return false;
+#endif
 }
 
 ///////////////////////////////////////////////////////////////
@@ -560,6 +600,13 @@ void CModelCacheManagerImpl::OnRestreamModel(ushort usModelId)
 ///////////////////////////////////////////////////////////////
 bool CModelCacheManagerImpl::TryReleaseCachedModel(ushort usModelId, SModelCacheInfo& info, const char* contextTag, uint& uiNumModelsCachedHereOnly)
 {
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    (void)usModelId;
+    (void)info;
+    (void)contextTag;
+    (void)uiNumModelsCachedHereOnly;
+    return false;
+#else
     assert(info.bIsModelCachedHere);
 
     CStreaming* pStreaming = m_pGame->GetStreaming();
@@ -616,4 +663,5 @@ bool CModelCacheManagerImpl::TryReleaseCachedModel(ushort usModelId, SModelCache
     OutputDebugLine(SString("[Cache] End caching model %d  (%s)", usModelId, contextTag));
 
     return true;
+#endif
 }
