@@ -61,6 +61,7 @@ typedef struct MtaSaModernGameModuleApi
     int32_t (MTA_SAMODERN_GAME_MODULE_CALL* get_runtime_state)(uint32_t* state_out);
     int32_t (MTA_SAMODERN_GAME_MODULE_CALL* get_local_pad_state)(MtaSaModernControllerState* state_out);
     int32_t (MTA_SAMODERN_GAME_MODULE_CALL* set_local_pad_state)(const MtaSaModernControllerState* state);
+    int32_t (MTA_SAMODERN_GAME_MODULE_CALL* set_local_pad_previous_state)(const MtaSaModernControllerState* state);
     int32_t (MTA_SAMODERN_GAME_MODULE_CALL* set_callbacks)(
         const MtaSaModernCallbacks* callbacks, void* user);
 } MtaSaModernGameModuleApi;
