@@ -1,4 +1,4 @@
-#include "MtaSaModernKeyEventRouter.h"
+#include "MtaSaModernCoreKeyBindAdapter.h"
 
 #include <cstring>
 
@@ -11,6 +11,7 @@ void* g_callbackUser = nullptr;
 uint32_t g_playerFlags = 0;
 bool g_playerExists = true;
 bool g_horn = false;
+int g_bindIdentities[256]{};
 
 int32_t MTA_SAMODERN_GAME_MODULE_CALL Start(uint32_t*) { return MTA_SAMODERN_OK; }
 int32_t MTA_SAMODERN_GAME_MODULE_CALL Stop() { return MTA_SAMODERN_OK; }
@@ -128,22 +129,29 @@ int main()
     if (controller.SetControlState(MtaSaModernControlComposer::CONTROL_COUNT, true))
         return 3;
     controller.SetGameplayActive(true);
-    MtaSaModernKeyEventRouter router(&controller);
-    if (!router.RegisterBinding(100, 0x57, MtaSaModernControlComposer::CONTROL_FORWARD) ||
-        !router.RegisterBinding(101, 0x26, MtaSaModernControlComposer::CONTROL_FORWARD) ||
-        !router.RegisterBinding(102, 0x01, MtaSaModernControlComposer::CONTROL_FIRE) ||
-        !router.RegisterBinding(105, 0x53, MtaSaModernControlComposer::CONTROL_BACKWARD, true) ||
-        !router.RegisterBinding(106, 0x78, MtaSaModernControlComposer::CONTROL_ZOOM_IN) ||
-        !router.RegisterBinding(107, 0x51, MtaSaModernControlComposer::CONTROL_RADIO_SKIP) ||
-        !router.RegisterBinding(108, 0x61, MtaSaModernControlComposer::CONTROL_AIM) ||
-        !router.RegisterBinding(110, 0x01, MtaSaModernControlComposer::CONTROL_ACTION) ||
-        !router.RegisterBinding(112, 0x79, MtaSaModernControlComposer::CONTROL_ZOOM_OUT) ||
-        !router.RegisterBinding(113, 0x45, MtaSaModernControlComposer::CONTROL_ENTER_EXIT) ||
+    MtaSaModernCoreKeyBindAdapter router(&controller);
+    if (!router.RegisterBind(&g_bindIdentities[100], 0x57, MtaSaModernControlComposer::CONTROL_FORWARD) ||
+        !router.RegisterBind(&g_bindIdentities[101], 0x26, MtaSaModernControlComposer::CONTROL_FORWARD) ||
+        !router.RegisterBind(&g_bindIdentities[102], 0x01, MtaSaModernControlComposer::CONTROL_FIRE) ||
+        !router.RegisterBind(&g_bindIdentities[105], 0x53, MtaSaModernControlComposer::CONTROL_BACKWARD, true) ||
+        !router.RegisterBind(&g_bindIdentities[106], 0x78, MtaSaModernControlComposer::CONTROL_ZOOM_IN) ||
+        !router.RegisterBind(&g_bindIdentities[107], 0x51, MtaSaModernControlComposer::CONTROL_RADIO_SKIP) ||
+        !router.RegisterBind(&g_bindIdentities[108], 0x61, MtaSaModernControlComposer::CONTROL_AIM) ||
+        !router.RegisterBind(&g_bindIdentities[110], 0x01, MtaSaModernControlComposer::CONTROL_ACTION) ||
+        !router.RegisterBind(&g_bindIdentities[112], 0x79, MtaSaModernControlComposer::CONTROL_ZOOM_OUT) ||
+        !router.RegisterBind(&g_bindIdentities[113], 0x45, MtaSaModernControlComposer::CONTROL_ENTER_EXIT) ||
         router.GetBindingCount() != 10)
         return 4;
 
+    uint32_t stableBindingId = 0;
+    if (!router.GetBindingId(&g_bindIdentities[100], stableBindingId) ||
+        stableBindingId == 0 ||
+        !router.RegisterBind(&g_bindIdentities[100], 0x57,
+                            MtaSaModernControlComposer::CONTROL_FORWARD))
+        return 55;
+
     // A physical key's GUI-ignore policy belongs to the key, not individual binds.
-    if (router.RegisterBinding(109, 0x78, MtaSaModernControlComposer::CONTROL_FIRE, true))
+    if (router.RegisterBind(&g_bindIdentities[109], 0x78, MtaSaModernControlComposer::CONTROL_FIRE, true))
         return 33;
     std::size_t processedForMouse1 = 0;
     if (!router.ProcessKeyEvent(0x57, true, MtaSaModernKeyEventPolicy::Context{}) ||
@@ -232,11 +240,11 @@ int main()
 
     // One key may drive several GTA controls; deactivating a bind clears its
     // held state so reactivation cannot resurrect an old key-down.
-    if (!router.RegisterBinding(111, 0x44,
+    if (!router.RegisterBind(&g_bindIdentities[111], 0x44,
                                 MtaSaModernControlComposer::CONTROL_CONVERSATION_YES) ||
-        !router.SetBindingActive(111, false) ||
+        !router.SetBindActive(&g_bindIdentities[111], false) ||
         router.ProcessKeyEvent(0x44, true, MtaSaModernKeyEventPolicy::Context{}) ||
-        !router.SetBindingActive(111, true))
+        !router.SetBindActive(&g_bindIdentities[111], true))
         return 44;
     Tick(6);
     if (g_current.dpad_right != 0)
@@ -246,11 +254,11 @@ int main()
     Tick(7);
     if (g_current.dpad_right != 255)
         return 47;
-    if (!router.SetBindingActive(111, false))
+    if (!router.SetBindActive(&g_bindIdentities[111], false))
         return 48;
     Tick(8);
     if (g_current.dpad_right != 0 ||
-        !router.UnregisterBinding(111) || router.GetBindingCount() != 10)
+        !router.UnregisterBind(&g_bindIdentities[111]) || router.GetBindingCount() != 10)
         return 49;
 
     // Entering forced cursor mode with gameplay cursor controls enabled clears
@@ -312,8 +320,8 @@ int main()
 
     g_playerFlags = MTA_SAMODERN_ENTITY_FLAG_IN_VEHICLE;
     controller.ResetControls();
-    if (!router.RegisterBinding(103, 0x41, MtaSaModernControlComposer::CONTROL_ACCELERATE) ||
-        !router.RegisterBinding(104, 0x42, MtaSaModernControlComposer::CONTROL_HORN) ||
+    if (!router.RegisterBind(&g_bindIdentities[103], 0x41, MtaSaModernControlComposer::CONTROL_ACCELERATE) ||
+        !router.RegisterBind(&g_bindIdentities[104], 0x42, MtaSaModernControlComposer::CONTROL_HORN) ||
         !router.ProcessKeyEvent(0x41, true, MtaSaModernKeyEventPolicy::Context{}) ||
         !router.ProcessKeyEvent(0x42, true, MtaSaModernKeyEventPolicy::Context{}))
         return 9;
