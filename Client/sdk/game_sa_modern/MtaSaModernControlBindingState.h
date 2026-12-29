@@ -44,6 +44,7 @@ public:
                 binding.bindingId = bindingId;
                 binding.control = control;
                 binding.pressed = false;
+                binding.suppressedUntilFrameEnd = false;
                 binding.enabled = true;
                 binding.occupied = true;
                 ++m_bindingCount;
@@ -82,7 +83,30 @@ public:
         if (!binding)
             return false;
         binding->pressed = pressed;
+        binding->suppressedUntilFrameEnd = false;
         return true;
+    }
+
+    bool SetTransientPressed(uint32_t bindingId) noexcept
+    {
+        Binding* binding = Find(bindingId);
+        if (!binding)
+            return false;
+        binding->pressed = true;
+        binding->suppressedUntilFrameEnd = true;
+        return true;
+    }
+
+    void ReleaseTransientBindings() noexcept
+    {
+        for (Binding& binding : m_bindings)
+        {
+            if (binding.occupied && binding.suppressedUntilFrameEnd)
+            {
+                binding.pressed = false;
+                binding.suppressedUntilFrameEnd = false;
+            }
+        }
     }
 
     bool SetEnabled(uint32_t bindingId, bool enabled) noexcept
@@ -144,7 +168,8 @@ public:
         for (const Binding& binding : m_bindings)
         {
             if (binding.occupied && binding.enabled &&
-                binding.control == control && binding.pressed)
+                binding.control == control && binding.pressed &&
+                !binding.suppressedUntilFrameEnd)
             {
                 pressedOut = true;
                 break;
@@ -166,7 +191,7 @@ public:
         for (const Binding& binding : m_bindings)
         {
             if (binding.occupied && binding.enabled && binding.pressed &&
-                m_controlEnabled[binding.control])
+                !binding.suppressedUntilFrameEnd && m_controlEnabled[binding.control])
                 controls[binding.control] = true;
         }
     }
@@ -179,6 +204,7 @@ private:
         uint32_t bindingId = INVALID_BINDING;
         uint32_t control = 0;
         bool pressed = false;
+        bool suppressedUntilFrameEnd = false;
         bool enabled = false;
         bool occupied = false;
     };
