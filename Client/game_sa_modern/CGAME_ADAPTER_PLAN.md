@@ -250,3 +250,17 @@ The SDK now includes `MtaSaModernKeyEventRouter`, which owns the mapping from op
 - The router is fixed-capacity and game-thread-only. The Core adapter must translate the `SBindableKey` identity to a stable, collision-free token; raw pointers must not cross the ABI.
 
 Mouse-wheel zoom follows the legacy one-frame behavior more closely now. The key-down is recorded as a transient binding state, omitted from the pad aggregate, and cleared immediately after the next successful pad composition. A normal zoom key remains held until key-up. The key-event policy permits this event; the input controller derives whether the target control is zoom-in/out, instead of trusting an external caller-provided zoom flag.
+
+
+### Input event router integration contract
+
+The intended `CKeyBinds` adapter will use the router as follows:
+
+1. Assign each live `CGTAControlBind` a monotonically allocated 32-bit binding ID. Do not truncate a 64-bit object pointer.
+2. Convert each `SBindableKey*` to a stable key-table index/token. Every bind attached to the same key token must pass the same `bIgnoredByGUI` value.
+3. On bind creation/removal or resource cleanup, call `RegisterBinding` / `UnregisterBinding`. On bind activation changes, call `SetBindingActive`.
+4. In `ProcessKeyStroke`, evaluate `TriggerKeyStrokeHandler` once for the incoming key event, create the policy context from menu/console/chat/GUI and cursor state, then call `ProcessKeyEvent` for the matching key token. The result fans out to all eligible gameplay-control binds.
+5. Preserve the legacy `CallGTAControlBind` path for control-function callbacks until those callbacks have a separate modern event contract. Do not route command/function/Lua dispatch through this gameplay-only class.
+6. On `OnLoseFocus`, invoke `OnLoseFocus` on the router after the normal MTA key-up processing, as a fail-safe against stale held input.
+
+The router is now an executable and testable input producer, but step 4 is not yet installed in `CKeyBinds::ProcessKeyStroke`. The current Core target is still excluded from x64; enabling the call site requires a wider Core migration and a tested ownership/lifecycle point for the router.
