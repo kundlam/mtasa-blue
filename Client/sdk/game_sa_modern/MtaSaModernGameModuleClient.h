@@ -41,6 +41,7 @@ public:
     MtaSaModernResult GetRuntimeState(uint32_t* stateOut) const;
     MtaSaModernResult GetLocalPadState(MtaSaModernControllerState* stateOut) const;
     MtaSaModernResult SetLocalPadState(const MtaSaModernControllerState* state) const;
+    MtaSaModernResult SetLocalPadPreviousState(const MtaSaModernControllerState* state) const;
     MtaSaModernResult SetCallbacks(
         const MtaSaModernCallbacks* callbacks,
         void* user) const;
