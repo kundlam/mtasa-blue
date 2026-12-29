@@ -244,6 +244,7 @@ namespace
 
     MtaSaModernControllerState g_fakePadState{};
     MtaSaModernControllerState g_fakePreviousPadState{};
+    bool g_fakeHornActive = false;
 
     MtaSaModernResult MTA_SAMODERN_CALL GetLocalPadState(
         void*, MtaSaModernControllerState* stateOut)
@@ -269,6 +270,15 @@ namespace
         if (!state)
             return MTA_SAMODERN_INVALID_ARGUMENT;
         g_fakePreviousPadState = *state;
+        return MTA_SAMODERN_OK;
+    }
+
+    MtaSaModernResult MTA_SAMODERN_CALL SetLocalPadHornState(
+        void*, int32_t active)
+    {
+        if (active != 0 && active != 1)
+            return MTA_SAMODERN_INVALID_ARGUMENT;
+        g_fakeHornActive = active != 0;
         return MTA_SAMODERN_OK;
     }
 
@@ -347,6 +357,7 @@ MtaSaModernApi MakeLocalPlayerMutationApi()
         api.get_local_pad_state = &GetLocalPadState;
         api.set_local_pad_state = &SetLocalPadState;
         api.set_local_pad_previous_state = &SetLocalPadPreviousState;
+        api.set_local_pad_horn_state = &SetLocalPadHornState;
         return api;
     }
 
@@ -592,6 +603,10 @@ MtaSaModernApi& HostApi()
         CHECK(gameApi.SetLocalPadPreviousState(&input) == MTA_SAMODERN_OK);
         CHECK(g_fakePreviousPadState.button_cross == 255);
         CHECK(gameApi.SetLocalPadPreviousState(nullptr) == MTA_SAMODERN_INVALID_ARGUMENT);
+        CHECK(gameApi.SetLocalPadHornState(true) == MTA_SAMODERN_OK);
+        CHECK(g_fakeHornActive);
+        CHECK(gameApi.SetLocalPadHornState(false) == MTA_SAMODERN_OK);
+        CHECK(!g_fakeHornActive);
     }
 
     void TestValidLocalPlayerModelAssignmentTable()
