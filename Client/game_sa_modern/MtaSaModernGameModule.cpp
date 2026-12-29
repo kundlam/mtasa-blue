@@ -174,6 +174,14 @@ namespace
         return g_session.GetApi().SetLocalPlayerModel(player, modelId, modelReference);
     }
 
+    int32_t MTA_SAMODERN_GAME_MODULE_CALL SetCallbacks(
+        const MtaSaModernCallbacks* callbacks, void* user)
+    {
+        if (!g_session.IsAttached())
+            return MTA_SAMODERN_NOT_READY;
+        return g_session.SetObserverCallbacks(callbacks, user);
+    }
+
     int32_t MTA_SAMODERN_GAME_MODULE_CALL GetLocalPadState(MtaSaModernControllerState* stateOut)
     {
         if (!g_session.IsAttached())
@@ -226,7 +234,8 @@ namespace
         &SetLocalPlayerModel,
         &GetRuntimeState,
         &GetLocalPadState,
-        &SetLocalPadState
+        &SetLocalPadState,
+        &SetCallbacks
     };
 }
 
