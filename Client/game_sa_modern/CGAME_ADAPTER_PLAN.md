@@ -149,3 +149,15 @@ This is the transport seam for the eventual `CKeyBinds` modern handler; it is no
 ### Build-system correction
 
 The x64 SDK Premake file had a missing comma between `MtaSaModernGameModuleClient.cpp` and `MtaSaModernPadAdapter.h`; this has been corrected. The SDK project now includes the pad adapter and input callback bridge sources. The CMake ABI suite builds and registers the new input-bridge test executable.
+
+## Local-player gameplay context flags
+
+The existing `MtaSaModernEntityState::flags` field now has a shared, fixed-width bit contract in both host and MTA ABI headers:
+
+- `MTA_SAMODERN_ENTITY_FLAG_IN_VEHICLE`
+- `MTA_SAMODERN_ENTITY_FLAG_AIMING_GUN`
+- `MTA_SAMODERN_ENTITY_FLAG_DEAD`
+
+The host derives these from the native player's ped flags/state and health while producing the local-player snapshot. This is additive use of the existing `flags` field; it does not change the entity-state structure size or ABI version. The module-client test now verifies that the flags survive the typed client boundary.
+
+This provides part of the context needed by `CKeyBinds::DoPostFramePulse`, but it is not enough to migrate that method yet. The legacy code also distinguishes detonator weapon slot, vehicle-entry tasks, dead-event tasks, secondary attack tasks, and controller mappings. Those semantics must be represented explicitly before the modern handler can safely replace the legacy one.
