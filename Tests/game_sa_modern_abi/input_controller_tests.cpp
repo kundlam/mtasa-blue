@@ -144,9 +144,14 @@ int main()
         return 4;
 
     uint32_t stableBindingId = 0;
+    uint32_t secondBindingId = 0;
     if (!router.GetBindingId(&g_bindIdentities[100], stableBindingId) ||
         stableBindingId == 0 ||
+        !router.GetBindingId(&g_bindIdentities[101], secondBindingId) ||
+        secondBindingId == 0 || secondBindingId == stableBindingId ||
         !router.RegisterBind(&g_bindIdentities[100], 0x57,
+                            MtaSaModernControlComposer::CONTROL_FORWARD) ||
+        router.RegisterBind(&g_bindIdentities[100], 0x26,
                             MtaSaModernControlComposer::CONTROL_FORWARD))
         return 55;
 
