@@ -205,3 +205,18 @@ A follow-up source inspection of `CKeyBinds::CallGTAControlBind`, `GetMultiGTACo
 - Per-bind activity and per-control gameplay enablement are separate concepts. The tracker exposes `SetEnabled` / `SetAllEnabled` for individual binding activity, and `SetControlEnabled` / `SetAllControlsEnabled` for the logical GTA-control gate.
 - Focus loss in the legacy path synthesizes key-up transitions through `ProcessKeyStroke`; the modern producer should do the same for every active bind, or call `ResetBindingStates` as a fail-safe when the source key state is no longer trustworthy.
 - GUI focus, cursor visibility/toggle policy, key-stroke vetoes, and mouse-wheel zoom suppression are evaluated in `ProcessKeyStroke` / `CallGTAControlBind`. They remain producer responsibilities and must be applied before calling `SetBindingPressed`. The modern tracker deliberately does not pretend to know window or GUI state.
+
+
+### Key-event policy extraction
+
+A pure `MtaSaModernKeyEventPolicy` now models the GTA-control decision gate from `CKeyBinds::ProcessKeyStroke`:
+
+- The key-stroke hook's allow/veto result gates both key-down and key-up transitions.
+- Menu visibility always blocks gameplay key-down, even for keys marked ignored-by-GUI.
+- Console/chat/GUI input blocks key-down unless the key is explicitly ignored by GUI.
+- Key-up is allowed through GUI and cursor capture when the key-stroke hook allows it, preventing ordinary focus transitions from trapping a held control.
+- A forced cursor blocks key-down only when cursor controls are toggled on.
+- Mouse-wheel zoom transitions are excluded from pad composition, while other mouse-wheel-bound controls remain eligible.
+- The helper also reproduces the legacy classification of F1-F12 and mouse buttons for the console-input argument passed to the key-stroke handler.
+
+The controller exposes `ApplyBindingKeyEvent`, which accepts an individual binding ID, the key transition, and a context already evaluated by the Core. It applies the pure policy and then updates the binding tracker. This is an integration seam, not a direct `CKeyBinds` hook: the x64 Core remains excluded, and the caller must still derive menu/console/chat/GUI/cursor state and call the existing key-stroke handler in the correct order. The helper does not invoke Lua or command/function binds.
