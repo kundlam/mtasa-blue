@@ -304,7 +304,7 @@ namespace
         return MTA_SAMODERN_OK;
     }
 
-MtaSaModernApi MakeLifecycleApi()
+    MtaSaModernApi MakeLifecycleApi()
     {
         MtaSaModernApi api{};
         api.struct_size = static_cast<uint32_t>(sizeof(api));
@@ -317,7 +317,7 @@ MtaSaModernApi MakeLifecycleApi()
         return api;
     }
 
-        MtaSaModernApi MakeStreamingApi()
+    MtaSaModernApi MakeStreamingApi()
     {
         MtaSaModernApi api = MakeLifecycleApi();
         api.capabilities |= MTA_SAMODERN_CAP_STREAMING;
@@ -335,29 +335,29 @@ MtaSaModernApi MakeLifecycleApi()
         return api;
     }
 
-MtaSaModernResult MTA_SAMODERN_CALL SetLocalPlayerModel(
-    void*,
-    MtaSaModernEntityHandle player,
-    uint32_t modelId,
-    MtaSaModernModelReferenceHandle modelReference)
-{
-    if (player != g_testLocalPlayerHandle)
-        return MTA_SAMODERN_INVALID_HANDLE;
+    MtaSaModernResult MTA_SAMODERN_CALL SetLocalPlayerModel(
+        void*,
+        MtaSaModernEntityHandle player,
+        uint32_t modelId,
+        MtaSaModernModelReferenceHandle modelReference)
+    {
+        if (player != g_testLocalPlayerHandle)
+            return MTA_SAMODERN_INVALID_HANDLE;
 
-    const auto lease = g_activeModelReferences.find(modelReference);
-    if (lease == g_activeModelReferences.end())
-        return MTA_SAMODERN_INVALID_HANDLE;
-    if (lease->second != modelId)
-        return MTA_SAMODERN_INVALID_ARGUMENT;
-    if (!g_testModelLoaded)
-        return MTA_SAMODERN_NOT_READY;
+        const auto lease = g_activeModelReferences.find(modelReference);
+        if (lease == g_activeModelReferences.end())
+            return MTA_SAMODERN_INVALID_HANDLE;
+        if (lease->second != modelId)
+            return MTA_SAMODERN_INVALID_ARGUMENT;
+        if (!g_testModelLoaded)
+            return MTA_SAMODERN_NOT_READY;
 
-    g_currentPlayerModelReference = modelReference;
-    g_currentPlayerModelId = modelId;
-    return MTA_SAMODERN_OK;
-}
+        g_currentPlayerModelReference = modelReference;
+        g_currentPlayerModelId = modelId;
+        return MTA_SAMODERN_OK;
+    }
 
-MtaSaModernApi MakeLocalPlayerMutationApi()
+    MtaSaModernApi MakeLocalPlayerMutationApi()
     {
         MtaSaModernApi api = MakeLifecycleApi();
         api.capabilities |= MTA_SAMODERN_CAP_LOCAL_PLAYER |
@@ -372,7 +372,7 @@ MtaSaModernApi MakeLocalPlayerMutationApi()
         return api;
     }
 
-        MtaSaModernApi MakeLocalPadInputApi()
+    MtaSaModernApi MakeLocalPadInputApi()
     {
         MtaSaModernApi api = MakeLifecycleApi();
         api.capabilities |= MTA_SAMODERN_CAP_LOCAL_PAD_INPUT;
@@ -399,18 +399,18 @@ MtaSaModernApi MakeLocalPlayerMutationApi()
         return api;
     }
 
-MtaSaModernApi MakeLocalPlayerModelAssignmentApi()
-{
-    MtaSaModernApi api = MakeModelReferencesApi();
-    api.capabilities |= MTA_SAMODERN_CAP_LOCAL_PLAYER |
-                        MTA_SAMODERN_CAP_LOCAL_PLAYER_MODEL_ASSIGNMENT;
-    api.get_local_player = &GetLocalPlayer;
-    api.get_entity_state = &GetEntityState;
-    api.set_local_player_model = &SetLocalPlayerModel;
-    return api;
-}
+    MtaSaModernApi MakeLocalPlayerModelAssignmentApi()
+    {
+        MtaSaModernApi api = MakeModelReferencesApi();
+        api.capabilities |= MTA_SAMODERN_CAP_LOCAL_PLAYER |
+                            MTA_SAMODERN_CAP_LOCAL_PLAYER_MODEL_ASSIGNMENT;
+        api.get_local_player = &GetLocalPlayer;
+        api.get_entity_state = &GetEntityState;
+        api.set_local_player_model = &SetLocalPlayerModel;
+        return api;
+    }
 
-MtaSaModernApi& HostApi()
+    MtaSaModernApi& HostApi()
     {
         static MtaSaModernApi api = MakeLifecycleApi();
         return api;
