@@ -180,10 +180,14 @@ public:
 
     // Subsystems
 #if defined(MTA_SAMODERN_CORE_INPUT)
-    bool AttachModernGameModule(const char* modulePath, bool gameplayActive);
+    bool AttachModernGameModule(const char* modulePath);
     bool ShutdownModernGameModule();
     void SetModernGameplayActive(bool active);
     bool GetModernControllerKey(unsigned int action, unsigned int controllerType, int& keyOut) const;
+    bool GetModernGameState(uint32_t* flagsOut) const;
+    bool IsModernGameplayActive() const;
+    bool IsModernFrontendActive() const;
+    bool IsModernGameMenuOpen() const;
     bool GetModernPlayerInVehicle(bool& inVehicle) const;
     bool IsModernGameModuleAttached() const;
     bool ShutdownModernInputRuntime();
