@@ -1,0 +1,302 @@
+#include "MtaSaModernGameSession.h"
+
+#include <cstddef>
+
+namespace
+{
+    constexpr size_t OBSERVER_CALLBACKS_V1_MIN_SIZE =
+        offsetof(MtaSaModernCallbacks, on_engine_ready);
+
+    void SetError(MtaSaModernApiError* errorOut, MtaSaModernApiError error)
+    {
+        if (errorOut)
+            *errorOut = error;
+    }
+}
+
+bool MtaSaModernGameSession::StartFromCurrentProcess(
+    uint64_t requiredCapabilities,
+    const MtaSaModernCallbacks* observerCallbacks,
+    void* observerUser,
+    MtaSaModernApiError* errorOut)
+{
+    if (m_api.IsAttached())
+    {
+        SetError(errorOut, MTA_SAMODERN_API_ERROR_HOST_REJECTED);
+        return false;
+    }
+
+    m_state.store(
+        static_cast<uint32_t>(MtaSaModernGameSessionState::ATTACHING),
+        std::memory_order_release);
+
+    if (!m_api.AttachFromCurrentProcess(requiredCapabilities, errorOut))
+    {
+        m_state.store(
+            static_cast<uint32_t>(MtaSaModernGameSessionState::FAILED),
+            std::memory_order_release);
+        return false;
+    }
+
+    return StartBoundApi(observerCallbacks, observerUser, errorOut);
+}
+
+bool MtaSaModernGameSession::StartWithApi(
+    const MtaSaModernApi* api,
+    uint64_t requiredCapabilities,
+    const MtaSaModernCallbacks* observerCallbacks,
+    void* observerUser,
+    MtaSaModernApiError* errorOut)
+{
+    if (m_api.IsAttached())
+    {
+        SetError(errorOut, MTA_SAMODERN_API_ERROR_HOST_REJECTED);
+        return false;
+    }
+
+    m_state.store(
+        static_cast<uint32_t>(MtaSaModernGameSessionState::ATTACHING),
+        std::memory_order_release);
+
+    if (!m_api.BindApi(api, requiredCapabilities, errorOut))
+    {
+        m_state.store(
+            static_cast<uint32_t>(MtaSaModernGameSessionState::FAILED),
+            std::memory_order_release);
+        return false;
+    }
+
+    return StartBoundApi(observerCallbacks, observerUser, errorOut);
+}
+
+bool MtaSaModernGameSession::StartBoundApi(
+    const MtaSaModernCallbacks* observerCallbacks,
+    void* observerUser,
+    MtaSaModernApiError* errorOut)
+{
+    if (!CopyObserverCallbacks(observerCallbacks, errorOut))
+    {
+        ResetAfterFailure();
+        return false;
+    }
+
+    m_observerUser = observerUser;
+    m_hostCallbacks = {};
+    m_hostCallbacks.struct_size =
+        static_cast<uint32_t>(sizeof(m_hostCallbacks));
+    m_hostCallbacks.on_engine_ready = &OnHostEngineReady;
+    m_hostCallbacks.on_frame_begin = &OnHostFrameBegin;
+    m_hostCallbacks.on_before_render = &OnHostBeforeRender;
+    m_hostCallbacks.on_engine_shutdown = &OnHostEngineShutdown;
+
+    m_state.store(
+        static_cast<uint32_t>(MtaSaModernGameSessionState::ATTACHED),
+        std::memory_order_release);
+
+    const MtaSaModernResult callbackResult =
+        m_api.RegisterCallbacks(&m_hostCallbacks, this);
+    if (callbackResult != MTA_SAMODERN_OK)
+    {
+        SetError(errorOut, MTA_SAMODERN_API_ERROR_HOST_REJECTED);
+        ResetAfterFailure();
+        return false;
+    }
+
+    uint32_t runtimeState = MTA_SAMODERN_STATE_STARTING;
+    if (m_api.GetRuntimeState(&runtimeState) == MTA_SAMODERN_OK)
+    {
+        if (runtimeState == MTA_SAMODERN_STATE_READY)
+        {
+            m_state.store(
+                static_cast<uint32_t>(MtaSaModernGameSessionState::READY),
+                std::memory_order_release);
+        }
+        else if (runtimeState == MTA_SAMODERN_STATE_RUNNING)
+        {
+            m_state.store(
+                static_cast<uint32_t>(MtaSaModernGameSessionState::RUNNING),
+                std::memory_order_release);
+        }
+        else if (runtimeState == MTA_SAMODERN_STATE_STOPPING ||
+                 runtimeState == MTA_SAMODERN_STATE_STOPPED ||
+                 runtimeState == MTA_SAMODERN_STATE_FAILED)
+        {
+            SetError(errorOut, MTA_SAMODERN_API_ERROR_HOST_REJECTED);
+            ResetAfterFailure();
+            return false;
+        }
+    }
+
+    SetError(errorOut, MTA_SAMODERN_API_ERROR_NONE);
+    return true;
+}
+
+bool MtaSaModernGameSession::CopyObserverCallbacks(
+    const MtaSaModernCallbacks* callbacks,
+    MtaSaModernApiError* errorOut)
+{
+    m_observerCallbacks = {};
+    m_observerCallbacks.struct_size =
+        static_cast<uint32_t>(sizeof(m_observerCallbacks));
+
+    if (!callbacks)
+        return true;
+
+    if (callbacks->struct_size < OBSERVER_CALLBACKS_V1_MIN_SIZE)
+    {
+        SetError(errorOut, MTA_SAMODERN_API_ERROR_STRUCT_TOO_SMALL);
+        return false;
+    }
+
+#define MTA_SAMODERN_COPY_OBSERVER(field)                                      \
+    if (callbacks->struct_size >=                                            \
+        offsetof(MtaSaModernCallbacks, field) + sizeof(callbacks->field))    \
+        m_observerCallbacks.field = callbacks->field
+
+    MTA_SAMODERN_COPY_OBSERVER(on_engine_ready);
+    MTA_SAMODERN_COPY_OBSERVER(on_frame_begin);
+    MTA_SAMODERN_COPY_OBSERVER(on_before_render);
+    MTA_SAMODERN_COPY_OBSERVER(on_engine_shutdown);
+
+#undef MTA_SAMODERN_COPY_OBSERVER
+
+    return true;
+}
+
+MtaSaModernResult MtaSaModernGameSession::Stop()
+{
+    if (!m_api.IsAttached())
+    {
+        m_state.store(
+            static_cast<uint32_t>(MtaSaModernGameSessionState::STOPPED),
+            std::memory_order_release);
+        return MTA_SAMODERN_OK;
+    }
+
+    m_state.store(
+        static_cast<uint32_t>(MtaSaModernGameSessionState::STOPPING),
+        std::memory_order_release);
+
+    const MtaSaModernResult result =
+        m_api.RegisterCallbacks(nullptr, nullptr);
+    if (result != MTA_SAMODERN_OK)
+    {
+        const MtaSaModernGameSessionState previousState =
+            m_api.GetRuntimeState(nullptr) == MTA_SAMODERN_INVALID_ARGUMENT
+                ? MtaSaModernGameSessionState::FAILED
+                : MtaSaModernGameSessionState::ATTACHED;
+        m_state.store(static_cast<uint32_t>(previousState),
+                      std::memory_order_release);
+        return result;
+    }
+
+    m_api.Reset();
+    m_observerCallbacks = {};
+    m_observerUser = nullptr;
+    m_hostCallbacks = {};
+    m_state.store(
+        static_cast<uint32_t>(MtaSaModernGameSessionState::STOPPED),
+        std::memory_order_release);
+    return MTA_SAMODERN_OK;
+}
+
+MtaSaModernGameSessionState MtaSaModernGameSession::GetState() const noexcept
+{
+    return static_cast<MtaSaModernGameSessionState>(
+        m_state.load(std::memory_order_acquire));
+}
+
+bool MtaSaModernGameSession::IsAttached() const noexcept
+{
+    return m_api.IsAttached();
+}
+
+MtaSaModernGameApi& MtaSaModernGameSession::GetApi() noexcept
+{
+    return m_api;
+}
+
+const MtaSaModernGameApi& MtaSaModernGameSession::GetApi() const noexcept
+{
+    return m_api;
+}
+
+void MtaSaModernGameSession::ResetAfterFailure()
+{
+    m_api.Reset();
+    m_observerCallbacks = {};
+    m_observerUser = nullptr;
+    m_hostCallbacks = {};
+    m_state.store(
+        static_cast<uint32_t>(MtaSaModernGameSessionState::FAILED),
+        std::memory_order_release);
+}
+
+void MTA_SAMODERN_CALL MtaSaModernGameSession::OnHostEngineReady(void* user)
+{
+    auto* session = static_cast<MtaSaModernGameSession*>(user);
+    if (!session)
+        return;
+
+    session->m_state.store(
+        static_cast<uint32_t>(MtaSaModernGameSessionState::READY),
+        std::memory_order_release);
+
+    if (session->m_observerCallbacks.on_engine_ready)
+        session->m_observerCallbacks.on_engine_ready(session->m_observerUser);
+}
+
+void MTA_SAMODERN_CALL MtaSaModernGameSession::OnHostFrameBegin(
+    void* user,
+    const MtaSaModernFrameInfo* frame)
+{
+    auto* session = static_cast<MtaSaModernGameSession*>(user);
+    if (!session)
+        return;
+
+    session->m_state.store(
+        static_cast<uint32_t>(MtaSaModernGameSessionState::RUNNING),
+        std::memory_order_release);
+
+    if (session->m_observerCallbacks.on_frame_begin)
+        session->m_observerCallbacks.on_frame_begin(
+            session->m_observerUser, frame);
+}
+
+void MTA_SAMODERN_CALL MtaSaModernGameSession::OnHostBeforeRender(
+    void* user,
+    const MtaSaModernFrameInfo* frame)
+{
+    auto* session = static_cast<MtaSaModernGameSession*>(user);
+    if (!session)
+        return;
+
+    if (session->m_observerCallbacks.on_before_render)
+        session->m_observerCallbacks.on_before_render(
+            session->m_observerUser, frame);
+}
+
+void MTA_SAMODERN_CALL MtaSaModernGameSession::OnHostEngineShutdown(void* user)
+{
+    auto* session = static_cast<MtaSaModernGameSession*>(user);
+    if (!session)
+        return;
+
+    session->m_state.store(
+        static_cast<uint32_t>(MtaSaModernGameSessionState::STOPPING),
+        std::memory_order_release);
+
+    // The observer runs before the host flushes model-reference leases. It can
+    // release all active leases through session.GetApi() at this point.
+    if (session->m_observerCallbacks.on_engine_shutdown)
+        session->m_observerCallbacks.on_engine_shutdown(
+            session->m_observerUser);
+
+    session->m_api.Reset();
+    session->m_observerCallbacks = {};
+    session->m_observerUser = nullptr;
+    session->m_hostCallbacks = {};
+    session->m_state.store(
+        static_cast<uint32_t>(MtaSaModernGameSessionState::STOPPED),
+        std::memory_order_release);
+}
