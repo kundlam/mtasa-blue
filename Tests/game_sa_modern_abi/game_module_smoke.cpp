@@ -33,7 +33,8 @@ int main()
         !api->set_entity_health || !api->set_entity_visible ||
         !api->set_entity_uses_collision || !api->request_model ||
         !api->is_model_loaded || !api->acquire_model_reference ||
-        !api->release_model_reference || !api->set_local_player_model)
+        !api->release_model_reference || !api->set_local_player_model ||
+        !api->get_runtime_state)
         return 3;
     if (MtaSaModernGame_GetApi(99u, sizeof(MtaSaModernGameModuleApi)) != nullptr)
         return 4;
@@ -53,6 +54,8 @@ int main()
         return 10;
     if (api->get_frame_info(nullptr) != MTA_SAMODERN_NOT_READY)
         return 11;
+    if (api->get_runtime_state(nullptr) != MTA_SAMODERN_NOT_READY)
+        return 22;
 
     MtaSaModernEntityHandle localPlayer = MTA_SAMODERN_INVALID_ENTITY;
     if (api->get_local_player(&localPlayer) != MTA_SAMODERN_NOT_READY)
