@@ -87,7 +87,8 @@ namespace
         if (HasCapability(api, MTA_SAMODERN_CAP_LOCAL_PAD_INPUT) &&
             (!MTA_SAMODERN_HAS_FIELD(api, get_local_pad_state) || !api.get_local_pad_state ||
              !MTA_SAMODERN_HAS_FIELD(api, set_local_pad_state) || !api.set_local_pad_state ||
-             !MTA_SAMODERN_HAS_FIELD(api, set_local_pad_previous_state) || !api.set_local_pad_previous_state))
+             !MTA_SAMODERN_HAS_FIELD(api, set_local_pad_previous_state) || !api.set_local_pad_previous_state ||
+             !MTA_SAMODERN_HAS_FIELD(api, set_local_pad_horn_state) || !api.set_local_pad_horn_state))
             return MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING;
 
         if (HasCapability(api, MTA_SAMODERN_CAP_MODEL_REFERENCES) &&
