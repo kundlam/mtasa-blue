@@ -100,6 +100,7 @@ bool MtaSaModernGameSession::StartBoundApi(
         static_cast<uint32_t>(sizeof(m_hostCallbacks));
     m_hostCallbacks.on_engine_ready = &OnHostEngineReady;
     m_hostCallbacks.on_frame_begin = &OnHostFrameBegin;
+    m_hostCallbacks.on_pad_updated = &OnHostPadUpdated;
     m_hostCallbacks.on_engine_shutdown = &OnHostEngineShutdown;
 
     m_state.store(
@@ -212,6 +213,7 @@ bool MtaSaModernGameSession::CopyObserverCallbacks(
 
     MTA_SAMODERN_COPY_OBSERVER(on_engine_ready);
     MTA_SAMODERN_COPY_OBSERVER(on_frame_begin);
+    MTA_SAMODERN_COPY_OBSERVER(on_pad_updated);
     MTA_SAMODERN_COPY_OBSERVER(on_engine_shutdown);
 
 #undef MTA_SAMODERN_COPY_OBSERVER
@@ -299,6 +301,23 @@ MtaSaModernResult MtaSaModernGameSession::Stop()
     return MTA_SAMODERN_OK;
 }
 
+MtaSaModernResult MtaSaModernGameSession::SetObserverCallbacks(
+    const MtaSaModernCallbacks* callbacks,
+    void* observerUser)
+{
+    if (!m_api.IsAttached())
+        return MTA_SAMODERN_NOT_READY;
+
+    MtaSaModernApiError error = MTA_SAMODERN_API_ERROR_NONE;
+    if (!CopyObserverCallbacks(callbacks, &error))
+        return error == MTA_SAMODERN_API_ERROR_CAPABILITY_MISSING
+            ? MTA_SAMODERN_UNSUPPORTED
+            : MTA_SAMODERN_INVALID_ARGUMENT;
+
+    m_observerUser = callbacks ? observerUser : nullptr;
+    return MTA_SAMODERN_OK;
+}
+
 MtaSaModernGameSessionState MtaSaModernGameSession::GetState() const noexcept
 {
     return static_cast<MtaSaModernGameSessionState>(
@@ -365,6 +384,18 @@ void MTA_SAMODERN_CALL MtaSaModernGameSession::OnHostFrameBegin(
     if (session->m_observerCallbacks.on_frame_begin)
         session->m_observerCallbacks.on_frame_begin(
             session->m_observerUser, frame);
+}
+
+void MTA_SAMODERN_CALL MtaSaModernGameSession::OnHostPadUpdated(
+    void* user,
+    const MtaSaModernFrameInfo* frame)
+{
+    auto* session = static_cast<MtaSaModernGameSession*>(user);
+    if (!session || !session->m_observerCallbacks.on_pad_updated)
+        return;
+
+    session->m_observerCallbacks.on_pad_updated(
+        session->m_observerUser, frame);
 }
 
 void MTA_SAMODERN_CALL MtaSaModernGameSession::OnHostEngineShutdown(void* user)
