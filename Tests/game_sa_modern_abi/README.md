@@ -20,7 +20,9 @@ The tests cover:
 - model-assignment dependency and function-slot validation;
 - lease-backed local-player model assignment, wrong-model token and unloaded-model rejection;
 - in-use lease protection while a model is bound to the local player;
-- matching model/lease checks, unloaded-model rejection, and `IN_USE` protection while a lease is bound to the local player;
+- process session attach and late-ready handling;
+- frame/before-render observer forwarding;
+- orderly callback unregister, terminal host shutdown and re-entrant READY callback detach;
 - forward-compatible appended table size.
 
 Build and run with CMake:
