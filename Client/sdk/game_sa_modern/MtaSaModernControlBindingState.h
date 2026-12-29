@@ -146,7 +146,10 @@ public:
         for (Binding& binding : m_bindings)
         {
             if (binding.occupied)
+            {
                 binding.pressed = false;
+                binding.suppressedUntilFrameEnd = false;
+            }
         }
     }
 
