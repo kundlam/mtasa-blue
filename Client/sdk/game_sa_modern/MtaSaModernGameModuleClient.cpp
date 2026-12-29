@@ -161,6 +161,7 @@ MtaSaModernResult MtaSaModernGameModuleClient::GetRuntimeState(uint32_t* stateOu
         return MTA_SAMODERN_UNSUPPORTED;
     if (!stateOut)
         return MTA_SAMODERN_INVALID_ARGUMENT;
+    *stateOut = UINT32_MAX;
     return m_api->get_runtime_state(stateOut);
 }
 
