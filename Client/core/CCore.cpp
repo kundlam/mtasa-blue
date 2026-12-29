@@ -1060,7 +1060,8 @@ bool CCore::AttachModernGameModule(const char* modulePath, bool gameplayActive)
     // export from this path or the host session would be started twice.
     if (!m_ModernGameModule.LoadModule(modulePath))
     {
-        WriteDebugEvent(SString("Modern game module load failed: %s", m_ModernGameModule.GetLastErrorMessage().c_str()));
+        WriteDebugEvent(SString(
+            "Modern game module load failed: %s", m_ModernGameModule.GetLastErrorMessage().c_str()));
         return false;
     }
 
