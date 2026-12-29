@@ -173,9 +173,11 @@ int main()
     // Mouse-wheel zoom updates binding state, but contributes for no pad frame.
     keyPolicy = {};
     keyPolicy.mouseWheel = true;
-    if (!router.ProcessKeyEvent(0x78, true, keyPolicy) ||
+    if (router.ProcessKeyEvent(0x77, true, keyPolicy))
+        return 26; // unbound wheel event still starts the frame's wheel pulse
+    if (!router.ProcessKeyEvent(0x78, true, MtaSaModernKeyEventPolicy::Context{}) ||
         !router.ProcessKeyEvent(0x79, true, MtaSaModernKeyEventPolicy::Context{}))
-        return 26;
+        return 50;
 
     g_current = {};
     g_current.right_stick_x = 19;
