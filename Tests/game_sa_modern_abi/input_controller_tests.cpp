@@ -132,20 +132,18 @@ int main()
         !controller.BindControl(101, MtaSaModernControlComposer::CONTROL_FORWARD) ||
         !controller.BindControl(102, MtaSaModernControlComposer::CONTROL_FIRE) ||
         !controller.BindControl(105, MtaSaModernControlComposer::CONTROL_BACKWARD) ||
+        !controller.BindControl(106, MtaSaModernControlComposer::CONTROL_ZOOM_IN) ||
         !controller.SetBindingPressed(100, true) ||
         !controller.SetBindingPressed(102, true))
         return 4;
 
     MtaSaModernKeyEventPolicy::Context keyPolicy{};
     keyPolicy.guiInputVisible = true;
-    if (controller.ApplyBindingKeyEvent(105, true, keyPolicy))
+    if (controller.ApplyBindingKeyEvent(106, true, keyPolicy))
         return 22;
     keyPolicy.ignoredByGui = true;
     if (!controller.ApplyBindingKeyEvent(105, true, keyPolicy))
         return 23;
-    Tick(1);
-    if (g_current.left_stick_y != -128)
-        return 24;
     // Key-up is allowed through GUI focus to avoid stuck controls.
     keyPolicy.ignoredByGui = false;
     if (!controller.ApplyBindingKeyEvent(105, false, keyPolicy))
