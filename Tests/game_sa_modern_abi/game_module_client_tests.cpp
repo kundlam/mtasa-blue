@@ -93,6 +93,13 @@ int main()
     api.get_runtime_state = &FakeGetRuntimeState;
     api.get_frame_info = &FakeGetFrameInfo;
 
+    MtaSaModernGameModuleApi legacyApi = api;
+    legacyApi.struct_size = static_cast<uint32_t>(
+        offsetof(MtaSaModernGameModuleApi, get_local_pad_state));
+    if (!client.BindApi(&legacyApi, required, &error) ||
+        error != MTA_SAMODERN_GAME_MODULE_API_ERROR_NONE)
+        return 22;
+
     api.struct_size = static_cast<uint32_t>(offsetof(MtaSaModernGameModuleApi, get_frame_info));
     if (client.BindApi(&api, required, &error) ||
         error != MTA_SAMODERN_GAME_MODULE_API_ERROR_STRUCT_TOO_SMALL)
