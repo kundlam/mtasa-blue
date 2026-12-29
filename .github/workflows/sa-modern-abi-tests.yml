@@ -13,10 +13,19 @@ on:
       - "Client/sdk/game_sa_modern/**"
       - "Tests/game_sa_modern_abi/**"
       - ".github/workflows/sa-modern-abi-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sa-modern-abi-tests-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   abi-tests:
     runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Configure x64 tests
