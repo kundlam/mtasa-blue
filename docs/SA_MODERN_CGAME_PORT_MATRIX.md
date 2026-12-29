@@ -5,7 +5,7 @@ This is a source-derived implementation inventory for the MTA x64 game adapter. 
 ## Interface size
 
 - `CGame`: 137 pure virtual methods.
-- The exact virtual inheritance chain is `CEntity → CPhysical → CPed → CPlayerPed`. `CPed` adds 80 pure virtuals and `CPlayerPed` adds 6; `CPhysical` and `CEntity` add their own inherited slots. Each layer must be satisfied by a concrete player adapter.
+- The exact virtual inheritance chain is `CEntity → CPhysical → CPed → CPlayerPed`: `CEntity` adds 54 pure virtuals, `CPhysical` adds 31, `CPed` adds 80, and `CPlayerPed` adds 6. The complete player wrapper therefore has 171 inherited/declared pure-virtual slots to satisfy, not just the 6 declared directly on `CPlayerPed`.
 - The retail `CGameSA`, `CPedSA` and related `*SAInterface` classes are tied to the 32-bit GTA executable and are not an x64 implementation.
 
 ## CGame virtual methods by subsystem
