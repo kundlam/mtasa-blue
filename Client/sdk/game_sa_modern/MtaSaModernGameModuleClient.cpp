@@ -88,7 +88,8 @@ bool MtaSaModernGameModuleClient::BindApi(
             entriesPresent = entriesPresent &&
                 MTA_SAMODERN_MODULE_HAS_FIELD(*api, get_local_pad_state) && api->get_local_pad_state &&
                 MTA_SAMODERN_MODULE_HAS_FIELD(*api, set_local_pad_state) && api->set_local_pad_state &&
-                MTA_SAMODERN_MODULE_HAS_FIELD(*api, set_local_pad_previous_state) && api->set_local_pad_previous_state;
+                MTA_SAMODERN_MODULE_HAS_FIELD(*api, set_local_pad_previous_state) && api->set_local_pad_previous_state &&
+                MTA_SAMODERN_MODULE_HAS_FIELD(*api, set_local_pad_horn_state) && api->set_local_pad_horn_state;
 
         if (!entriesPresent)
             error = MTA_SAMODERN_GAME_MODULE_API_ERROR_ENTRY_POINT_MISSING;
@@ -241,6 +242,16 @@ MtaSaModernResult MtaSaModernGameModuleClient::SetLocalPadPreviousState(
     if (!state)
         return MTA_SAMODERN_INVALID_ARGUMENT;
     return m_api->set_local_pad_previous_state(state);
+}
+
+MtaSaModernResult MtaSaModernGameModuleClient::SetLocalPadHornState(bool active) const
+{
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
+    if (!HasCapability(MTA_SAMODERN_CAP_LOCAL_PAD_INPUT) ||
+        !m_api->set_local_pad_horn_state)
+        return MTA_SAMODERN_UNSUPPORTED;
+    return m_api->set_local_pad_horn_state(active ? 1 : 0);
 }
 
 MtaSaModernResult MtaSaModernGameModuleClient::SetCallbacks(
