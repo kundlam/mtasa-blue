@@ -1,5 +1,12 @@
 #include "MtaSaModernPadAdapter.h"
 
+#if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#include <Windows.h>
+#endif
+#include <string.h>
+#include "../game/CPad.h"
+
 #include <cstring>
 #include <type_traits>
 
