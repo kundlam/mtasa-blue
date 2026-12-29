@@ -18,12 +18,17 @@ int main()
     context.allowed = true;
 
     context.keyDown = true;
-    context.inputGoesToGui = true;
+    context.guiInputVisible = true;
     if (Policy::ShouldApplyGtaControlEvent(context))
         return 4;
     context.ignoredByGui = true;
-    if (!Policy::ShouldApplyGtaControlEvent(context))
+    if (!Policy::ShouldApplyGtaControlEvent(context) == false)
         return 5;
+    context.guiInputVisible = false;
+    context.menuVisible = true;
+    if (Policy::ShouldApplyGtaControlEvent(context))
+        return 13;
+    context.menuVisible = false;
 
     context.keyDown = false;
     context.ignoredByGui = false;
@@ -31,7 +36,6 @@ int main()
         return 6;
 
     context.keyDown = true;
-    context.inputGoesToGui = false;
     context.cursorForcedVisible = true;
     context.cursorControlsToggled = true;
     if (Policy::ShouldApplyGtaControlEvent(context))
@@ -54,11 +58,11 @@ int main()
     if (!Policy::ShouldApplyGtaControlEvent(context))
         return 11;
 
-    if (!Policy::IsConsoleInputKey(0x70) ||
-        !Policy::IsConsoleInputKey(0x7B) ||
-        !Policy::IsConsoleInputKey(0x01) ||
-        !Policy::IsConsoleInputKey(0x04) ||
-        Policy::IsConsoleInputKey(0x41))
+    if (Policy::IsConsoleInputKey(0x70) ||
+        Policy::IsConsoleInputKey(0x7B) ||
+        Policy::IsConsoleInputKey(0x01) ||
+        Policy::IsConsoleInputKey(0x04) ||
+        !Policy::IsConsoleInputKey(0x41))
         return 12;
 
     return 0;
