@@ -118,24 +118,24 @@ int main()
         return 12;
     const MtaSaModernVec3 velocity{};
     if (client.SetEntityVelocity(1u, &velocity) != MTA_SAMODERN_UNSUPPORTED)
-        return 12;
+        return 13;
     if (client.SetLocalPlayerModel(
             1u, 7u, 1u) != MTA_SAMODERN_UNSUPPORTED)
-        return 13;
+        return 14;
 
     MtaSaModernFrameInfo frame{};
     if (client.GetFrameInfo(&frame) != MTA_SAMODERN_OK ||
         frame.struct_size != sizeof(frame) || frame.frame_number != 123u)
-        return 14;
+        return 15;
 
     client.Reset();
     if (client.IsBound() || client.Start() != MTA_SAMODERN_NOT_READY)
-        return 15;
+        return 16;
 
 #if defined(_WIN32)
     if (client.BindFromModule(GetModuleHandleA(nullptr), required, &error) ||
         error != MTA_SAMODERN_GAME_MODULE_API_ERROR_ENTRY_POINT_MISSING)
-        return 15;
+        return 17;
 #endif
 
     return 0;
