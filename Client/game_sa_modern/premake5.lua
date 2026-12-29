@@ -4,6 +4,10 @@ project "Game SA Modern"
 	targetname "game_sa_modern"
 	targetdir(buildpath("mta"))
 
+	defines {
+		"MTA_SAMODERN_GAME_MODULE_BUILD"
+	}
+
 	vpaths {
 		["Headers/*"] = { "**.h", "**.hpp" },
 		["Sources/*"] = "**.cpp",
