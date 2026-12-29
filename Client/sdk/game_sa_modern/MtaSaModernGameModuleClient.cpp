@@ -113,7 +113,10 @@ void MtaSaModernGameModuleClient::Reset()
     m_capabilities = 0;
 }
 
-bool MtaSaModernGameModuleClient::IsBound() const { return m_api != nullptr; }
+bool MtaSaModernGameModuleClient::IsBound() const
+{
+    return m_api != nullptr;
+}
 
 bool MtaSaModernGameModuleClient::HasCapability(uint64_t capability) const
 {
@@ -127,7 +130,8 @@ const MtaSaModernGameModuleApi* MtaSaModernGameModuleClient::GetApi() const
 
 MtaSaModernResult MtaSaModernGameModuleClient::Start(uint32_t* errorOut) const
 {
-    if (!m_api) return MTA_SAMODERN_NOT_READY;
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
     if (!HasCapability(MTA_SAMODERN_CAP_LIFECYCLE) || !m_api->start)
         return MTA_SAMODERN_UNSUPPORTED;
     return m_api->start(errorOut);
@@ -135,7 +139,8 @@ MtaSaModernResult MtaSaModernGameModuleClient::Start(uint32_t* errorOut) const
 
 MtaSaModernResult MtaSaModernGameModuleClient::Stop() const
 {
-    if (!m_api) return MTA_SAMODERN_NOT_READY;
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
     if (!HasCapability(MTA_SAMODERN_CAP_LIFECYCLE) || !m_api->stop)
         return MTA_SAMODERN_UNSUPPORTED;
     return m_api->stop();
@@ -150,7 +155,8 @@ uint32_t MtaSaModernGameModuleClient::GetState() const
 
 MtaSaModernResult MtaSaModernGameModuleClient::SetPaused(bool paused) const
 {
-    if (!m_api) return MTA_SAMODERN_NOT_READY;
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
     if (!HasCapability(MTA_SAMODERN_CAP_LIFECYCLE) || !m_api->set_paused)
         return MTA_SAMODERN_UNSUPPORTED;
     return m_api->set_paused(paused ? 1 : 0);
@@ -158,20 +164,24 @@ MtaSaModernResult MtaSaModernGameModuleClient::SetPaused(bool paused) const
 
 MtaSaModernResult MtaSaModernGameModuleClient::GetFrameInfo(MtaSaModernFrameInfo* frameOut) const
 {
-    if (!m_api) return MTA_SAMODERN_NOT_READY;
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
     if (!HasCapability(MTA_SAMODERN_CAP_FRAME_CALLBACKS) || !m_api->get_frame_info)
         return MTA_SAMODERN_UNSUPPORTED;
-    if (!frameOut) return MTA_SAMODERN_INVALID_ARGUMENT;
+    if (!frameOut)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
     frameOut->struct_size = static_cast<uint32_t>(sizeof(*frameOut));
     return m_api->get_frame_info(frameOut);
 }
 
 MtaSaModernResult MtaSaModernGameModuleClient::GetLocalPlayer(MtaSaModernEntityHandle* entityOut) const
 {
-    if (!m_api) return MTA_SAMODERN_NOT_READY;
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
     if (!HasCapability(MTA_SAMODERN_CAP_LOCAL_PLAYER) || !m_api->get_local_player)
         return MTA_SAMODERN_UNSUPPORTED;
-    if (!entityOut) return MTA_SAMODERN_INVALID_ARGUMENT;
+    if (!entityOut)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
     *entityOut = MTA_SAMODERN_INVALID_ENTITY;
     return m_api->get_local_player(entityOut);
 }
@@ -179,11 +189,14 @@ MtaSaModernResult MtaSaModernGameModuleClient::GetLocalPlayer(MtaSaModernEntityH
 MtaSaModernResult MtaSaModernGameModuleClient::GetEntityState(
     MtaSaModernEntityHandle entity, MtaSaModernEntityState* stateOut) const
 {
-    if (!m_api) return MTA_SAMODERN_NOT_READY;
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
     if (!HasCapability(MTA_SAMODERN_CAP_LOCAL_PLAYER) || !m_api->get_entity_state)
         return MTA_SAMODERN_UNSUPPORTED;
-    if (!stateOut) return MTA_SAMODERN_INVALID_ARGUMENT;
-    if (entity == MTA_SAMODERN_INVALID_ENTITY) return MTA_SAMODERN_INVALID_HANDLE;
+    if (!stateOut)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
+    if (entity == MTA_SAMODERN_INVALID_ENTITY)
+        return MTA_SAMODERN_INVALID_HANDLE;
     stateOut->struct_size = static_cast<uint32_t>(sizeof(*stateOut));
     return m_api->get_entity_state(entity, stateOut);
 }
@@ -191,11 +204,14 @@ MtaSaModernResult MtaSaModernGameModuleClient::GetEntityState(
 MtaSaModernResult MtaSaModernGameModuleClient::SetEntityTransform(
     MtaSaModernEntityHandle entity, const MtaSaModernTransform* transform) const
 {
-    if (!m_api) return MTA_SAMODERN_NOT_READY;
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
     if (!HasCapability(MTA_SAMODERN_CAP_LOCAL_PLAYER_MUTATION) || !m_api->set_entity_transform)
         return MTA_SAMODERN_UNSUPPORTED;
-    if (!transform) return MTA_SAMODERN_INVALID_ARGUMENT;
-    if (entity == MTA_SAMODERN_INVALID_ENTITY) return MTA_SAMODERN_INVALID_HANDLE;
+    if (!transform)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
+    if (entity == MTA_SAMODERN_INVALID_ENTITY)
+        return MTA_SAMODERN_INVALID_HANDLE;
     return m_api->set_entity_transform(entity, transform);
 }
 
@@ -216,10 +232,12 @@ MtaSaModernResult MtaSaModernGameModuleClient::SetEntityVelocity(
 MtaSaModernResult MtaSaModernGameModuleClient::SetEntityHealth(
     MtaSaModernEntityHandle entity, float health, float armour) const
 {
-    if (!m_api) return MTA_SAMODERN_NOT_READY;
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
     if (!HasCapability(MTA_SAMODERN_CAP_LOCAL_PLAYER_MUTATION) || !m_api->set_entity_health)
         return MTA_SAMODERN_UNSUPPORTED;
-    if (entity == MTA_SAMODERN_INVALID_ENTITY) return MTA_SAMODERN_INVALID_HANDLE;
+    if (entity == MTA_SAMODERN_INVALID_ENTITY)
+        return MTA_SAMODERN_INVALID_HANDLE;
     return m_api->set_entity_health(entity, health, armour);
 }
 
@@ -265,7 +283,8 @@ MtaSaModernResult MtaSaModernGameModuleClient::SetLocalPlayerModel(
 
 MtaSaModernResult MtaSaModernGameModuleClient::RequestModel(uint32_t modelId, uint32_t flags) const
 {
-    if (!m_api) return MTA_SAMODERN_NOT_READY;
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
     if (!HasCapability(MTA_SAMODERN_CAP_STREAMING) || !m_api->request_model)
         return MTA_SAMODERN_UNSUPPORTED;
     return m_api->request_model(modelId, flags);
@@ -273,10 +292,12 @@ MtaSaModernResult MtaSaModernGameModuleClient::RequestModel(uint32_t modelId, ui
 
 MtaSaModernResult MtaSaModernGameModuleClient::IsModelLoaded(uint32_t modelId, int32_t* loadedOut) const
 {
-    if (!m_api) return MTA_SAMODERN_NOT_READY;
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
     if (!HasCapability(MTA_SAMODERN_CAP_STREAMING) || !m_api->is_model_loaded)
         return MTA_SAMODERN_UNSUPPORTED;
-    if (!loadedOut) return MTA_SAMODERN_INVALID_ARGUMENT;
+    if (!loadedOut)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
     *loadedOut = 0;
     return m_api->is_model_loaded(modelId, loadedOut);
 }
@@ -284,10 +305,12 @@ MtaSaModernResult MtaSaModernGameModuleClient::IsModelLoaded(uint32_t modelId, i
 MtaSaModernResult MtaSaModernGameModuleClient::AcquireModelReference(
     uint32_t modelId, uint32_t flags, MtaSaModernModelReferenceHandle* referenceOut) const
 {
-    if (!m_api) return MTA_SAMODERN_NOT_READY;
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
     if (!HasCapability(MTA_SAMODERN_CAP_MODEL_REFERENCES) || !m_api->acquire_model_reference)
         return MTA_SAMODERN_UNSUPPORTED;
-    if (!referenceOut) return MTA_SAMODERN_INVALID_ARGUMENT;
+    if (!referenceOut)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
     *referenceOut = MTA_SAMODERN_INVALID_MODEL_REFERENCE;
     return m_api->acquire_model_reference(modelId, flags, referenceOut);
 }
@@ -295,9 +318,11 @@ MtaSaModernResult MtaSaModernGameModuleClient::AcquireModelReference(
 MtaSaModernResult MtaSaModernGameModuleClient::ReleaseModelReference(
     MtaSaModernModelReferenceHandle reference) const
 {
-    if (!m_api) return MTA_SAMODERN_NOT_READY;
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
     if (!HasCapability(MTA_SAMODERN_CAP_MODEL_REFERENCES) || !m_api->release_model_reference)
         return MTA_SAMODERN_UNSUPPORTED;
-    if (reference == MTA_SAMODERN_INVALID_MODEL_REFERENCE) return MTA_SAMODERN_INVALID_HANDLE;
+    if (reference == MTA_SAMODERN_INVALID_MODEL_REFERENCE)
+        return MTA_SAMODERN_INVALID_HANDLE;
     return m_api->release_model_reference(reference);
 }
