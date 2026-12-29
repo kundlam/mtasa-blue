@@ -40,7 +40,8 @@ int main()
         const char* otherHost = equals(MtaFixedServer::kServerIp, "255.255.255.254")
                                     ? "255.255.255.253"
                                     : "255.255.255.254";
-        if (MtaFixedServer::IsAllowed(otherHost, MtaFixedServer::kServerPort))
+        if (MtaFixedServer::IsAllowed(otherHost, MtaFixedServer::kServerPort) ||
+            MtaFixedServer::IsAllowed("server.example.com", MtaFixedServer::kServerPort))
             return 5;
     }
     else if (MtaFixedServer::IsAllowed(
