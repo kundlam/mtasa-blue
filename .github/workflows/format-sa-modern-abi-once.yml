@@ -34,7 +34,6 @@ jobs:
           git add Client/sdk/game_sa_modern/MtaSaModernGameApi.cpp
           git add Client/sdk/game_sa_modern/MtaSaModernGameSession.h
           git add Client/sdk/game_sa_modern/MtaSaModernGameSession.cpp
-          git add Client/sdk/game_sa_modern/MtaSaModernGameSession.h
           git add Tests/game_sa_modern_abi/api_client_tests.cpp
           if git diff --cached --quiet; then
             echo "No bridge formatting changes."
