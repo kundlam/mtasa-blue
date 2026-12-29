@@ -24,6 +24,12 @@ public:
         uint64_t requiredCapabilities,
         MtaSaModernGameModuleApiError* errorOut = nullptr);
 
+    /* Resolve MtaSaModernGame_GetApi from an already loaded module handle. */
+    bool BindFromModule(
+        void* moduleHandle,
+        uint64_t requiredCapabilities,
+        MtaSaModernGameModuleApiError* errorOut = nullptr);
+
     void Reset();
     bool IsBound() const;
     bool HasCapability(uint64_t capability) const;
