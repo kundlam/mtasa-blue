@@ -20,6 +20,10 @@ class CKeyBinds;
 #include <core/CCoreInterface.h>
 #include <core/CCommandsInterface.h>
 
+#if defined(MTA_SAMODERN_CORE_INPUT)
+#include "MtaSaModernCoreKeyBindAdapter.h"
+#endif
+
 struct SDefaultCommandBind
 {
     char szKey[20];
@@ -32,6 +36,12 @@ class CKeyBinds final : public CKeyBindsInterface
 {
 public:
     CKeyBinds(class CCore* pCore) : m_pCore(pCore) {}
+
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    // The owner retains the adapter/controller and detaches before destruction.
+    bool AttachModernInputAdapter(MtaSaModernCoreKeyBindAdapter* adapter);
+    void DetachModernInputAdapter();
+#endif
 
     bool ProcessMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
     void OnLoseFocus() override;
@@ -166,6 +176,12 @@ public:
     bool TriggerKeyStrokeHandler(const SString& strKey, bool bState, bool bIsConsoleInputKey);
 
 private:
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    bool RegisterModernControlBind(CGTAControlBind* bind);
+    void UnregisterModernControlBind(const CKeyBind* bind);
+    MtaSaModernCoreKeyBindAdapter* m_pModernInputAdapter = nullptr;
+#endif
+
     CCore* m_pCore;
 
     std::list<std::unique_ptr<CKeyBind>> m_binds;
