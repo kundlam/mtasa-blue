@@ -46,7 +46,6 @@ The host currently advertises only capabilities with real implementations. The M
 - `STREAMING`: non-blocking DFF model requests and loaded-state queries. A request alone does not pin a model or assign it to the ped.
 - `MODEL_REFERENCES`: lease-based native model/TXD `AddRef/RemoveRef` ownership through unique opaque tokens. Duplicate/unknown release tokens are rejected; a token bound to the current local-player model returns `IN_USE` until a later model swap or player invalidation.
 - `LOCAL_PLAYER_MODEL_ASSIGNMENT`: assign a loaded `MI_TYPE_PED` clump to the native local player using a matching active model-reference lease. It is rejected while the player is in a vehicle. This is a host operation only; the MTA CClientPed adapter does not call it yet. Custom archives and remote entities remain unavailable.
-- `MODEL_REFERENCES`: lease-based native model/TXD `AddRef/RemoveRef` ownership through unique opaque tokens. Duplicate/unknown release tokens are rejected, and outstanding leases are released during engine shutdown. Model assignment, custom archives and remote entities are still unavailable.
 
 Remote entity creation/mutation and remote input remain unavailable until each operation has a real implementation and tests. In particular, never report success from a placeholder that does not mutate the game.
 
