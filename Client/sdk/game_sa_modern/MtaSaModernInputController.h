@@ -51,6 +51,16 @@ public:
         return m_bridge.Unregister();
     }
 
+    // Only valid after the module reports STOPPED, which guarantees the host
+    // has removed the callback and can no longer invoke OnPadUpdated.
+    void AbandonAfterHostShutdown() noexcept
+    {
+        m_bridge.AbandonAfterHostShutdown();
+        m_gameplayActive = false;
+        ResetControls();
+        m_lastContextResult = MTA_SAMODERN_NOT_READY;
+    }
+
     bool IsRegistered() const noexcept { return m_bridge.IsRegistered(); }
 
     void SetGameplayActive(bool active) noexcept
