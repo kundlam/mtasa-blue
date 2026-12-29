@@ -490,10 +490,15 @@ void CChat::Output(const char* szText, bool bColorCoded)
     const char* szRemainingText = szText;
     CColor      color = m_TextColor;
 
-    // Allow smooth scroll when text is added if game FX Quality is not low
+    // Allow smooth scroll when text is added if game FX Quality is not low.
+    // The modern renderer does not expose the legacy CGameSettings field yet.
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    m_fSmoothScroll -= 1.0f;
+#else
     CGameSettings* gameSettings = CCore::GetSingleton().GetGame()->GetSettings();
     if (gameSettings->GetFXQuality() > 0)
         m_fSmoothScroll -= 1.0f;
+#endif
 
     do
     {
