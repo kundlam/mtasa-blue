@@ -8,8 +8,9 @@
  * Owns the modern control-state -> player-context -> pad-state pipeline.
  * All methods are game-thread-only, matching the host pad callback contract.
  *
- * The Core/input event layer feeds final logical GTA-control states through
- * SetControlState. It deliberately does not know about CKeyBinds or CGame.
+ * The Core/input event layer feeds final, multi-bind-aggregated logical
+ * GTA-control states through SetControlState. It deliberately does not know
+ * about CKeyBinds or CGame. Destroy only after a successful Unregister().
  */
 class MtaSaModernInputController
 {
@@ -19,6 +20,11 @@ public:
         : m_client(client), m_bridge(client)
     {
     }
+
+    MtaSaModernInputController(const MtaSaModernInputController&) = delete;
+    MtaSaModernInputController& operator=(const MtaSaModernInputController&) = delete;
+    MtaSaModernInputController(MtaSaModernInputController&&) = delete;
+    MtaSaModernInputController& operator=(MtaSaModernInputController&&) = delete;
 
     MtaSaModernResult Attach(MtaSaModernGameModuleClient* client) noexcept
     {
