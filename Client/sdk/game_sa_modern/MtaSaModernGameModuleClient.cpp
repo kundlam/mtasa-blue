@@ -1,6 +1,18 @@
 #include "MtaSaModernGameModuleClient.h"
 
 #include <cstdint>
+#include <cstddef>
+
+namespace
+{
+bool HasModuleApiField(
+    const MtaSaModernGameModuleApi& api, size_t offset, size_t fieldSize)
+{
+    return api.struct_size >= offset + fieldSize;
+}
+#define MTA_SAMODERN_MODULE_HAS_FIELD(api, field) \
+    HasModuleApiField(api, offsetof(MtaSaModernGameModuleApi, field), sizeof((api).field))
+}
 
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
@@ -19,7 +31,9 @@ bool MtaSaModernGameModuleClient::BindApi(
 
     if (!api)
         error = MTA_SAMODERN_GAME_MODULE_API_ERROR_NULL_TABLE;
-    else if (api->struct_size < sizeof(MtaSaModernGameModuleApi))
+    else if (api->struct_size <
+             offsetof(MtaSaModernGameModuleApi, get_runtime_state) +
+                 sizeof(api->get_runtime_state))
         error = MTA_SAMODERN_GAME_MODULE_API_ERROR_STRUCT_TOO_SMALL;
     else if (api->abi_version != MTA_SAMODERN_GAME_MODULE_ABI_VERSION)
         error = MTA_SAMODERN_GAME_MODULE_API_ERROR_ABI_MISMATCH;
@@ -30,28 +44,41 @@ bool MtaSaModernGameModuleClient::BindApi(
     {
         bool entriesPresent = true;
         if (requiredCapabilities & MTA_SAMODERN_CAP_LIFECYCLE)
-            entriesPresent = entriesPresent && api->start && api->stop &&
-                api->get_state && api->set_paused && api->get_runtime_state;
+            entriesPresent = entriesPresent &&
+                MTA_SAMODERN_MODULE_HAS_FIELD(*api, start) && api->start &&
+                MTA_SAMODERN_MODULE_HAS_FIELD(*api, stop) && api->stop &&
+                MTA_SAMODERN_MODULE_HAS_FIELD(*api, get_state) && api->get_state &&
+                MTA_SAMODERN_MODULE_HAS_FIELD(*api, set_paused) && api->set_paused &&
+                MTA_SAMODERN_MODULE_HAS_FIELD(*api, get_runtime_state) && api->get_runtime_state;
         if (requiredCapabilities & MTA_SAMODERN_CAP_FRAME_CALLBACKS)
-            entriesPresent = entriesPresent && api->get_frame_info;
+            entriesPresent = entriesPresent &&
+                MTA_SAMODERN_MODULE_HAS_FIELD(*api, get_frame_info) && api->get_frame_info;
         if (requiredCapabilities & MTA_SAMODERN_CAP_LOCAL_PLAYER)
-            entriesPresent = entriesPresent && api->get_local_player &&
-                api->get_entity_state;
+            entriesPresent = entriesPresent &&
+                MTA_SAMODERN_MODULE_HAS_FIELD(*api, get_local_player) && api->get_local_player &&
+                MTA_SAMODERN_MODULE_HAS_FIELD(*api, get_entity_state) && api->get_entity_state;
         if (requiredCapabilities & MTA_SAMODERN_CAP_LOCAL_PLAYER_MUTATION)
-            entriesPresent = entriesPresent && api->set_entity_transform &&
-                api->set_entity_velocity && api->set_entity_health &&
-                api->set_entity_visible && api->set_entity_uses_collision;
+            entriesPresent = entriesPresent &&
+                MTA_SAMODERN_MODULE_HAS_FIELD(*api, set_entity_transform) && api->set_entity_transform &&
+                MTA_SAMODERN_MODULE_HAS_FIELD(*api, set_entity_velocity) && api->set_entity_velocity &&
+                MTA_SAMODERN_MODULE_HAS_FIELD(*api, set_entity_health) && api->set_entity_health &&
+                MTA_SAMODERN_MODULE_HAS_FIELD(*api, set_entity_visible) && api->set_entity_visible &&
+                MTA_SAMODERN_MODULE_HAS_FIELD(*api, set_entity_uses_collision) && api->set_entity_uses_collision;
         if (requiredCapabilities & MTA_SAMODERN_CAP_STREAMING)
-            entriesPresent = entriesPresent && api->request_model &&
-                api->is_model_loaded;
+            entriesPresent = entriesPresent &&
+                MTA_SAMODERN_MODULE_HAS_FIELD(*api, request_model) && api->request_model &&
+                MTA_SAMODERN_MODULE_HAS_FIELD(*api, is_model_loaded) && api->is_model_loaded;
         if (requiredCapabilities & MTA_SAMODERN_CAP_MODEL_REFERENCES)
-            entriesPresent = entriesPresent && api->acquire_model_reference &&
-                api->release_model_reference;
+            entriesPresent = entriesPresent &&
+                MTA_SAMODERN_MODULE_HAS_FIELD(*api, acquire_model_reference) && api->acquire_model_reference &&
+                MTA_SAMODERN_MODULE_HAS_FIELD(*api, release_model_reference) && api->release_model_reference;
         if (requiredCapabilities & MTA_SAMODERN_CAP_LOCAL_PLAYER_MODEL_ASSIGNMENT)
-            entriesPresent = entriesPresent && api->set_local_player_model;
+            entriesPresent = entriesPresent &&
+                MTA_SAMODERN_MODULE_HAS_FIELD(*api, set_local_player_model) && api->set_local_player_model;
         if (requiredCapabilities & MTA_SAMODERN_CAP_LOCAL_PAD_INPUT)
-            entriesPresent = entriesPresent && api->get_local_pad_state &&
-                api->set_local_pad_state;
+            entriesPresent = entriesPresent &&
+                MTA_SAMODERN_MODULE_HAS_FIELD(*api, get_local_pad_state) && api->get_local_pad_state &&
+                MTA_SAMODERN_MODULE_HAS_FIELD(*api, set_local_pad_state) && api->set_local_pad_state;
 
         if (!entriesPresent)
             error = MTA_SAMODERN_GAME_MODULE_API_ERROR_ENTRY_POINT_MISSING;
@@ -366,3 +393,5 @@ MtaSaModernResult MtaSaModernGameModuleClient::ReleaseModelReference(
         return MTA_SAMODERN_INVALID_HANDLE;
     return m_api->release_model_reference(reference);
 }
+
+#undef MTA_SAMODERN_MODULE_HAS_FIELD
