@@ -3091,22 +3091,7 @@ void CServerBrowser::SetNextHistoryText(bool bDown)
 
 void CServerBrowser::OnQuickConnectButtonClick()
 {
-    // Show help text
-    if (m_uiShownQuickConnectHelpCount < 1)
-    {
-        m_pQuickConnectHelpWindow->SetVisible(true);
-        m_pQuickConnectHelpWindow->BringToFront();
-        m_uiShownQuickConnectHelpCount++;
-    }
-
-    // Switch to LAN tab, but don't save it as selected
-    if (!m_uiIsUsingTempTab)
-        m_BeforeTempServerBrowserType = GetCurrentServerBrowserType();
-    m_uiIsUsingTempTab = 2;
-    m_pPanel->SetSelectedTab(m_pTab[ServerBrowserTypes::LAN]);
-
-    // Show history
-    m_pComboAddressHistory[ServerBrowserTypes::LAN]->ShowDropList();
+    // Fixed-server mode has no address history or browser quick-connect UI.
 }
 
 bool CServerBrowser::OnServerListChangeRow(CGUIKeyEventArgs Args)
