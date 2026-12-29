@@ -2006,6 +2006,15 @@ void CJoystickManager::ApplyVibration()
     const int iElapsedMs = static_cast<int>(std::min<unsigned long long>(m_VibrationTimer.Get(), 50));
     m_VibrationTimer.Reset();
 
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    // The current host ABI has no GTA shake-duration/frequency query. Do not
+    // dereference legacy CGame/CPad here, and release a motor that was active
+    // before entering this backend.
+    (void)iElapsedMs;
+    if (m_bVibrationWasActive)
+        StopVibration();
+    return;
+#else
     if (!m_bUseXInput)
         return;
 
@@ -2044,6 +2053,7 @@ void CJoystickManager::ApplyVibration()
         XInputSetState(m_iXInputUserIndex, &vibration);
 
     m_bVibrationWasActive = bShouldRumble;
+#endif
 }
 
 void CJoystickManager::ReleaseDirectInputDevice()
