@@ -9,6 +9,7 @@ MtaSaModernControllerState g_previous{};
 MtaSaModernCallbacks g_callbacks{};
 void* g_callbackUser = nullptr;
 bool g_horn = false;
+bool g_rejectCallbackRegistration = false;
 int g_handlerCalls = 0;
 int g_userToken = 0;
 bool g_receivedExpectedFrame = false;
@@ -59,6 +60,8 @@ int32_t MTA_SAMODERN_GAME_MODULE_CALL SetCallbacks(
 {
     if (!callbacks || callbacks->struct_size < sizeof(MtaSaModernCallbacks))
         return MTA_SAMODERN_INVALID_ARGUMENT;
+    if (g_rejectCallbackRegistration)
+        return MTA_SAMODERN_FAILED;
     g_callbacks = *callbacks;
     g_callbackUser = user;
     return MTA_SAMODERN_OK;
@@ -108,14 +111,35 @@ int main()
     MtaSaModernGameModuleApiError error{};
     if (!client.BindApi(&api, required, &error))
         return 3;
-    if (bridge.Attach(&client) != MTA_SAMODERN_OK)
+
+    MtaSaModernGameModuleApi limitedApi = api;
+    limitedApi.capabilities &= ~MTA_SAMODERN_CAP_PAD_UPDATE_CALLBACK;
+    MtaSaModernGameModuleClient limitedClient;
+    if (!limitedClient.BindApi(
+            &limitedApi,
+            MTA_SAMODERN_CAP_LIFECYCLE |
+                MTA_SAMODERN_CAP_FRAME_CALLBACKS |
+                MTA_SAMODERN_CAP_LOCAL_PAD_INPUT,
+            &error))
         return 4;
-    if (bridge.Register(nullptr, nullptr) != MTA_SAMODERN_INVALID_ARGUMENT)
+    if (bridge.Attach(&limitedClient) != MTA_SAMODERN_OK)
         return 5;
-    if (bridge.Register(&OnPad, &g_userToken) != MTA_SAMODERN_OK)
+    if (bridge.Register(&OnPad, &g_userToken) != MTA_SAMODERN_UNSUPPORTED)
         return 6;
-    if (!bridge.IsRegistered() || !g_callbacks.on_pad_updated || g_callbackUser != &bridge)
+
+    if (bridge.Attach(&client) != MTA_SAMODERN_OK)
         return 7;
+    if (bridge.Register(nullptr, nullptr) != MTA_SAMODERN_INVALID_ARGUMENT)
+        return 8;
+    g_rejectCallbackRegistration = true;
+    if (bridge.Register(&OnPad, &g_userToken) != MTA_SAMODERN_FAILED ||
+        bridge.IsRegistered())
+        return 9;
+    g_rejectCallbackRegistration = false;
+    if (bridge.Register(&OnPad, &g_userToken) != MTA_SAMODERN_OK)
+        return 10;
+    if (!bridge.IsRegistered() || !g_callbacks.on_pad_updated || g_callbackUser != &bridge)
+        return 11;
 
     g_current = {};
     g_current.left_stick_x = -42;
@@ -126,20 +150,20 @@ int main()
     g_callbacks.on_pad_updated(g_callbackUser, &frame);
 
     if (g_handlerCalls != 1 || !g_receivedExpectedFrame)
-        return 8;
+        return 13;
     if (g_previous.left_stick_x != -42 || g_previous.shock_button_l != 0)
-        return 9;
+        return 14;
     if (g_current.left_stick_x != 111 || g_current.shock_button_l != 255 || !g_horn)
-        return 10;
+        return 15;
     if (bridge.GetLastCallbackResult() != MTA_SAMODERN_OK)
-        return 11;
+        return 16;
 
     if (bridge.Unregister() != MTA_SAMODERN_OK)
-        return 12;
+        return 17;
     if (bridge.IsRegistered() || g_callbacks.on_pad_updated || g_callbackUser != nullptr)
-        return 13;
+        return 18;
     if (bridge.Unregister() != MTA_SAMODERN_OK)
-        return 14;
+        return 19;
 
     return 0;
 }
