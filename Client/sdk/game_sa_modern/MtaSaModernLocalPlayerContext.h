@@ -19,6 +19,8 @@ public:
         context = {};
         context.gameplayActive = gameplayActive;
 
+        if (!gameplayActive)
+            return MTA_SAMODERN_OK;
         if (!client.IsBound())
             return MTA_SAMODERN_NOT_READY;
         if (!client.HasCapability(MTA_SAMODERN_CAP_LOCAL_PLAYER))
