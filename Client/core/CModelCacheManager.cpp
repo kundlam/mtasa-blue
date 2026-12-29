@@ -530,8 +530,8 @@ int CModelCacheManagerImpl::GetModelRefCount(ushort usModelId)
 bool CModelCacheManagerImpl::AddModelRefCount(ushort usModelId)
 {
 #if defined(MTA_SAMODERN_CORE_INPUT)
-    auto& references = m_ModernModelReferences[usModelId];
-    if (!references.empty())
+    const auto existing = m_ModernModelReferences.find(usModelId);
+    if (existing != m_ModernModelReferences.end() && !existing->second.empty())
         return true;
 
     MtaSaModernModelReferenceHandle reference = MTA_SAMODERN_INVALID_MODEL_REFERENCE;
@@ -547,7 +547,7 @@ bool CModelCacheManagerImpl::AddModelRefCount(ushort usModelId)
 
     try
     {
-        references.push_back(reference);
+        m_ModernModelReferences[usModelId].push_back(reference);
     }
     catch (...)
     {
@@ -637,6 +637,22 @@ bool CModelCacheManagerImpl::UnloadModel(ushort usModelId)
 ///////////////////////////////////////////////////////////////
 void CModelCacheManagerImpl::OnRestreamModel(ushort usModelId)
 {
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    // Drop this manager's preload lease so the host may evict the model after
+    // all actual game/resource references have gone away.
+    while (true)
+    {
+        const auto it = m_ModernModelReferences.find(usModelId);
+        if (it == m_ModernModelReferences.end() || it->second.empty())
+            break;
+        const size_t previousCount = it->second.size();
+        SubModelRefCount(usModelId);
+        const auto remaining = m_ModernModelReferences.find(usModelId);
+        if (remaining != m_ModernModelReferences.end() && remaining->second.size() == previousCount)
+            break;
+    }
+#endif
+
     // Keep forced restream untouched: callers expect full removal when restreaming.
     std::map<ushort, SModelCacheInfo>* mapList[] = {&m_PedModelCacheInfoMap, &m_VehicleModelCacheInfoMap};
 
