@@ -67,13 +67,13 @@ int32_t MTA_SAMODERN_GAME_MODULE_CALL SetCallbacks(
     return MTA_SAMODERN_OK;
 }
 
-void OnPad(void* user, CControllerState* state, const MtaSaModernFrameInfo* frame)
+void OnPad(void* user, MtaSaModernControllerState* state, const MtaSaModernFrameInfo* frame)
 {
     ++g_handlerCalls;
     g_receivedExpectedFrame = user == &g_userToken && frame &&
         frame->frame_number == 77;
-    state->LeftStickX = 111;
-    state->ShockButtonL = 255;
+    state->left_stick_x = 111;
+    state->shock_button_l = 255;
 }
 }
 
