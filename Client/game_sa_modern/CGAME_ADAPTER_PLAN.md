@@ -297,6 +297,10 @@ A direct comparison with `CKeyBinds::DoPostFramePulse` confirmed that the legacy
 This adapter means the Core no longer needs to invent or truncate object pointers into IDs. The actual calls in `CKeyBinds::AddGTAControl`, `RemoveGTAControl`, `RemoveAllGTAControls`, `Remove`, `ClearCommandsAndControls`, and `ProcessKeyStroke` have not yet been patched; those call sites remain pending until the Core x64 build and its lifetime ownership path are ready.
 
 
+### Modern pad previous-state ownership
+
+Under `MTA_SAMODERN_CORE_INPUT`, `CKeyBinds::DoPreFramePulse` no longer reads and copies the retail `CGame` pad state. The modern `MtaSaModernInputBridge` obtains the host's freshly sampled controller snapshot and calls `SetLocalPadPreviousState` immediately before invoking the MTA composition callback. This preserves the legacy previous-state timing without dereferencing the retail pad from the x64 path. The original pad-copy code remains unchanged for x86.
+
 ### Explicit Core input runtime owner
 
 `Client/core/MtaSaModernCoreInputRuntime.h` now provides the Core-side ownership object for the completed input chain:
