@@ -105,6 +105,16 @@ public:
         context.keyDown = keyDown;
         if (!MtaSaModernKeyEventPolicy::ShouldApplyGtaControlEvent(context))
             return false;
+
+        uint32_t control = 0;
+        if (!m_bindings.GetControl(bindingId, control))
+            return false;
+
+        // CKeyBinds::CallGTAControlBind deliberately ignores
+        // RADIO_USER_TRACK_SKIP; preserve that behavior for key events.
+        if (control == MtaSaModernControlComposer::CONTROL_RADIO_SKIP)
+            return false;
+
         return m_bindings.SetPressed(bindingId, keyDown);
     }
 
