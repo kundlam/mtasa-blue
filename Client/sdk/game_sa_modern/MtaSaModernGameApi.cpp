@@ -242,6 +242,38 @@ MtaSaModernResult MtaSaModernGameApi::IsModelLoaded(
     return m_api->is_model_loaded(m_api->context, modelId, loadedOut);
 }
 
+MtaSaModernResult MtaSaModernGameApi::AcquireModelReference(
+    uint32_t modelId,
+    uint32_t flags,
+    MtaSaModernModelReferenceHandle* referenceOut) const
+{
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
+    if (!HasCapability(MTA_SAMODERN_CAP_MODEL_REFERENCES) ||
+        !m_api->acquire_model_reference)
+        return MTA_SAMODERN_UNSUPPORTED;
+    if (!referenceOut)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
+
+    *referenceOut = MTA_SAMODERN_INVALID_MODEL_REFERENCE;
+    return m_api->acquire_model_reference(
+        m_api->context, modelId, flags, referenceOut);
+}
+
+MtaSaModernResult MtaSaModernGameApi::ReleaseModelReference(
+    MtaSaModernModelReferenceHandle reference) const
+{
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
+    if (!HasCapability(MTA_SAMODERN_CAP_MODEL_REFERENCES) ||
+        !m_api->release_model_reference)
+        return MTA_SAMODERN_UNSUPPORTED;
+    if (reference == MTA_SAMODERN_INVALID_MODEL_REFERENCE)
+        return MTA_SAMODERN_INVALID_HANDLE;
+
+    return m_api->release_model_reference(m_api->context, reference);
+}
+
 MtaSaModernResult MtaSaModernGameApi::GetLocalPlayerState(
     MtaSaModernEntityState* stateOut) const
 {
