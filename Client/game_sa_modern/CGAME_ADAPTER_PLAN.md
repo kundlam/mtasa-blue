@@ -131,3 +131,5 @@ The first local-input transport is now implemented across the host ABI and the M
 - The new `LOCAL_PAD_INPUT` and `PAD_UPDATE_CALLBACK` capability bits are advertised separately. Module startup requires both; an older host that lacks them fails closed instead of silently claiming input support.
 
 This is an ABI and timing bridge, not yet a working MTA input integration. `CKeyBinds` still needs to be attached to the module client, and its GTA-specific player/ped/controller-config queries remain unimplemented. In particular, this bridge does not replace the required game-state query, local-player vehicle/task state, or controller mapping services. The x64 Core build remains excluded until those call sites are migrated.
+
+The pad bridge also exposes `set_local_pad_previous_state`. The typed adapter's `SnapshotCurrentAsPrevious()` mirrors the important part of `CPadSA::GetCurrentControllerState` followed by `SetLastControllerState`: it snapshots the current native state and updates the previous-state slot before MTA control processing. This preserves the expected old/new controller-state relationship without exposing the host's `CPad` object.
