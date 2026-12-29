@@ -133,3 +133,19 @@ The first local-input transport is now implemented across the host ABI and the M
 This is an ABI and timing bridge, not yet a working MTA input integration. `CKeyBinds` still needs to be attached to the module client, and its GTA-specific player/ped/controller-config queries remain unimplemented. In particular, this bridge does not replace the required game-state query, local-player vehicle/task state, or controller mapping services. The x64 Core build remains excluded until those call sites are migrated.
 
 The pad bridge also exposes `set_local_pad_previous_state`. The typed adapter's `SnapshotCurrentAsPrevious()` mirrors the important part of `CPadSA::GetCurrentControllerState` followed by `SetLastControllerState`: it snapshots the current native state and updates the previous-state slot before MTA control processing. This preserves the expected old/new controller-state relationship without exposing the host's `CPad` object.
+
+## Typed post-pad-update input bridge
+
+The x64 SDK now has a callback bridge that connects the host's post-`CPad::UpdatePads()` notification to a typed MTA handler:
+
+- `MtaSaModernInputBridge` registers only the `on_pad_updated` observer through the versioned game-module client.
+- It requires lifecycle, frame-callback, local-pad-input, and pad-update-callback capabilities. Missing any one of these returns an explicit unsupported result.
+- On each callback it reads the host's current pad snapshot, writes that exact snapshot to the previous-state slot, invokes the consumer on the host game thread, writes the modified state back, and synchronizes horn history.
+- The bridge does not own the module or its client. The owner must successfully unregister it before destroying the bridge or unloading the module. A failed unregister leaves the bridge registered and must be treated as a shutdown blocker.
+- The callback bridge and the raw pad adapter have independent tests. The pad adapter test now checks all 24 controller fields, and the callback test verifies callback registration, user/frame forwarding, previous-state preservation, state mutation, horn synchronization, and unregister behavior.
+
+This is the transport seam for the eventual `CKeyBinds` modern handler; it is not yet wired into `CCore::DoPreFramePulse` / `DoPostFramePulse`. The current `CKeyBinds::DoPostFramePulse` still depends on legacy game-state, ped, vehicle, task, and controller-configuration objects. Do not call it from the modern callback until those dependencies have been replaced with explicit modern services. MTA-only keyboard command/function binds can be migrated independently from GTA gameplay-control binds.
+
+### Build-system correction
+
+The x64 SDK Premake file had a missing comma between `MtaSaModernGameModuleClient.cpp` and `MtaSaModernPadAdapter.h`; this has been corrected. The SDK project now includes the pad adapter and input callback bridge sources. The CMake ABI suite builds and registers the new input-bridge test executable.
