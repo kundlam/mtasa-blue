@@ -80,20 +80,23 @@ const MtaSaModernGameModuleApi* MtaSaModernGameModuleClient::GetApi() const
 MtaSaModernResult MtaSaModernGameModuleClient::Start(uint32_t* errorOut) const
 {
     if (!m_api) return MTA_SAMODERN_NOT_READY;
-    if (!m_api->start) return MTA_SAMODERN_UNSUPPORTED;
+    if (!HasCapability(MTA_SAMODERN_CAP_LIFECYCLE) || !m_api->start)
+        return MTA_SAMODERN_UNSUPPORTED;
     return m_api->start(errorOut);
 }
 
 MtaSaModernResult MtaSaModernGameModuleClient::Stop() const
 {
     if (!m_api) return MTA_SAMODERN_NOT_READY;
-    if (!m_api->stop) return MTA_SAMODERN_UNSUPPORTED;
+    if (!HasCapability(MTA_SAMODERN_CAP_LIFECYCLE) || !m_api->stop)
+        return MTA_SAMODERN_UNSUPPORTED;
     return m_api->stop();
 }
 
 uint32_t MtaSaModernGameModuleClient::GetState() const
 {
-    if (!m_api || !m_api->get_state) return UINT32_MAX;
+    if (!m_api || !HasCapability(MTA_SAMODERN_CAP_LIFECYCLE) || !m_api->get_state)
+        return UINT32_MAX;
     return m_api->get_state();
 }
 
