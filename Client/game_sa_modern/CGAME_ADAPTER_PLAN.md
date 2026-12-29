@@ -254,16 +254,17 @@ Mouse-wheel zoom follows the legacy frame-scoped behavior more closely now. The 
 
 ### Input event router integration contract
 
-The intended `CKeyBinds` adapter will use the router as follows:
+The guarded `CKeyBinds` integration now uses the adapter as follows:
 
-1. Assign each live `CGTAControlBind` a monotonically allocated 32-bit binding ID. Do not truncate a 64-bit object pointer.
-2. Convert each `SBindableKey*` to a stable key-table index/token. Every bind attached to the same key token must pass the same `bIgnoredByGUI` value.
-3. On bind creation/removal or resource cleanup, call `RegisterBinding` / `UnregisterBinding`. On bind activation changes, call `SetBindingActive`.
-4. In `ProcessKeyStroke`, evaluate `TriggerKeyStrokeHandler` once for the incoming key event, create the policy context from menu/console/chat/GUI and cursor state, then call `ProcessKeyEvent` for the matching key token. The result fans out to all eligible gameplay-control binds.
-5. Preserve the legacy `CallGTAControlBind` path for control-function callbacks until those callbacks have a separate modern event contract. Do not route command/function/Lua dispatch through this gameplay-only class.
-6. On `OnLoseFocus`, invoke `OnLoseFocus` on the router after the normal MTA key-up processing, as a fail-safe against stale held input.
+1. `CKeyBinds::RegisterModernControlBind` converts each live `CGTAControlBind*` to an adapter identity, a nonzero generated 32-bit ID, and a stable key-table index. The object pointer remains process-local and never crosses the game-module ABI.
+2. `AddGTAControl` registers new binds; `RemoveGTAControl`, `RemoveAllGTAControls`, `Remove`, `RemoveDeletedBinds`, and `ClearCommandsAndControls` unregister them before the underlying objects are released or marked for deferred deletion.
+3. `ProcessKeyStroke` evaluates the existing `TriggerKeyStrokeHandler` once, builds the modern policy context from menu/console/chat/GUI and cursor state, and routes the physical key event after the legacy `CallGTAControlBind` loop. This ordering preserves existing control-function callbacks while the modern router builds the pad state.
+4. `CallGTAControlBind` mirrors programmatic bind-state changes into the modern tracker. The `m_bMouseWheel` flag is sent on every key event, including an unbound wheel event, so the one-frame zoom suppression remains global.
+5. `SetControlEnabled` and `SetAllControlsEnabled` mirror gameplay-control enable flags. Adapter attachment also snapshots the current 44 control-enable values.
+6. `OnLoseFocus` still sends ordinary key-up events first, then performs a final modern held-state reset.
+7. The x64 Core Premake configuration defines `MTA_SAMODERN_CORE_INPUT`, so these hooks are selected when the x64 Core target is eventually enabled.
 
-The router is now an executable and testable input producer, but step 4 is not yet installed in `CKeyBinds::ProcessKeyStroke`. The current Core target is still excluded from x64; enabling the call site requires a wider Core migration and a tested ownership/lifecycle point for the router.
+These source hooks are now present, but they are guarded and not compiled today: `Client/core/premake5.lua` still excludes the Core for every architecture other than x86. The remaining ownership step is to have the modern Core runtime create and retain `MtaSaModernInputController` and `MtaSaModernCoreKeyBindAdapter`, call `AttachModernInputAdapter` only after the module client is bound and gameplay callback is ready, and call `DetachModernInputAdapter` plus unregister the controller before shutdown. Until that owner exists and the Core exclusion is removed after the other legacy call sites are migrated, no live keyboard integration or x64 Core build is claimed.
 
 
 ### Control-domain transitions
