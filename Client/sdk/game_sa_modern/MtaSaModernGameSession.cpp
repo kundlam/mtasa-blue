@@ -116,10 +116,28 @@ bool MtaSaModernGameSession::StartBoundApi(
         return false;
     }
 
+    // A READY callback may run synchronously inside set_callbacks. An observer
+    // is allowed to stop the session from that callback, so do not resurrect a
+    // session that has already detached before registration returns.
+    if (!m_api.IsAttached())
+    {
+        SetError(errorOut, MTA_SAMODERN_API_ERROR_HOST_REJECTED);
+        return false;
+    }
+
     uint32_t runtimeState = MTA_SAMODERN_STATE_STARTING;
     const MtaSaModernResult stateResult = m_api.GetRuntimeState(&runtimeState);
     if (stateResult != MTA_SAMODERN_OK)
     {
+        // The host may have completed shutdown and invoked our callback while
+        // the state query was being made. In that case the callback already
+        // detached this session and its state must be preserved.
+        if (!m_api.IsAttached())
+        {
+            SetError(errorOut, MTA_SAMODERN_API_ERROR_HOST_REJECTED);
+            return false;
+        }
+
         // Registration succeeded, so unregister before dropping the user
         // pointer. Otherwise the host would retain a callback to this object.
         m_api.RegisterCallbacks(nullptr, nullptr);
