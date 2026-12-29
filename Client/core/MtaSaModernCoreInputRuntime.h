@@ -130,7 +130,7 @@ public:
         if (!referenceOut)
             return MTA_SAMODERN_INVALID_ARGUMENT;
         *referenceOut = MTA_SAMODERN_INVALID_MODEL_REFERENCE;
-        if (!m_attached)
+        if (!m_attached || m_cleanupPending)
             return MTA_SAMODERN_NOT_READY;
 
         MtaSaModernModelReferenceHandle reference = MTA_SAMODERN_INVALID_MODEL_REFERENCE;
@@ -169,7 +169,7 @@ public:
 
     void SetGameplayActive(bool active) noexcept
     {
-        m_controller.SetGameplayActive(active);
+        m_controller.SetGameplayActive(active && !m_cleanupPending);
     }
 
     MtaSaModernResult GetControllerKey(
@@ -210,7 +210,7 @@ public:
         return MTA_SAMODERN_OK;
     }
 
-    bool IsAttached() const noexcept { return m_attached; }
+    bool IsAttached() const noexcept { return m_attached && !m_cleanupPending; }
     bool IsCleanupPending() const noexcept { return m_cleanupPending; }
     bool IsCallbackRegistered() const noexcept { return m_controller.IsRegistered(); }
 
