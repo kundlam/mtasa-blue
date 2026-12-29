@@ -18,6 +18,8 @@ The tests cover:
 - validation of required model-reference and streaming slots;
 - multiple live model-reference tokens, one-time release and duplicate-release rejection;
 - model-assignment dependency and function-slot validation;
+- lease-backed local-player model assignment, wrong-model token and unloaded-model rejection;
+- in-use lease protection while a model is bound to the local player;
 - matching model/lease checks, unloaded-model rejection, and `IN_USE` protection while a lease is bound to the local player;
 - forward-compatible appended table size.
 
