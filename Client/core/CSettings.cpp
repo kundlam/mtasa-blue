@@ -2844,12 +2844,18 @@ void CSettings::UpdateBorderlessAdjustmentControls()
 
 void CSettings::ResetGTAVolume()
 {
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    // The host currently has no GTA audio-settings bridge. Keep the saved MTA
+    // CVAR values, but never dereference the legacy game settings interface.
+    return;
+#else
     // This will set the GTA volume to the GTA volume value in the settings,
     // and is not affected by the master volume setting.
     CGameSettings* gameSettings = CCore::GetSingleton().GetGame()->GetSettings();
     gameSettings->SetRadioVolume(m_fRadioVolume * 64.0f);
     gameSettings->SetSFXVolume(m_fSFXVolume * 64.0f);
     gameSettings->Save();
+#endif
 }
 
 void CSettings::SetRadioVolume(float fVolume)
@@ -2859,7 +2865,9 @@ void CSettings::SetRadioVolume(float fVolume)
     m_fRadioVolume = fVolume;
     CVARS_SET("radiovolume", fVolume);
 
+#if !defined(MTA_SAMODERN_CORE_INPUT)
     CCore::GetSingleton().GetGame()->GetSettings()->SetRadioVolume(m_fRadioVolume * CVARS_GET_VALUE<float>("mastervolume") * 64.0f);
+#endif
 }
 
 void CSettings::SetSFXVolume(float fVolume)
@@ -2869,7 +2877,9 @@ void CSettings::SetSFXVolume(float fVolume)
     m_fSFXVolume = fVolume;
     CVARS_SET("sfxvolume", fVolume);
 
+#if !defined(MTA_SAMODERN_CORE_INPUT)
     CCore::GetSingleton().GetGame()->GetSettings()->SetSFXVolume(m_fSFXVolume * CVARS_GET_VALUE<float>("mastervolume") * 64.0f);
+#endif
 }
 
 //
