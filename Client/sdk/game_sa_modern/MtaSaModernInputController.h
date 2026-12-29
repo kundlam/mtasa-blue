@@ -97,12 +97,20 @@ public:
         return true;
     }
 
+    void NotifyMouseWheelEvent() noexcept
+    {
+        m_mouseWheelPending = true;
+    }
+
     bool ApplyBindingKeyEvent(
         uint32_t bindingId,
         bool keyDown,
         MtaSaModernKeyEventPolicy::Context context) noexcept
     {
         context.keyDown = keyDown;
+        if (context.mouseWheel)
+            m_mouseWheelPending = true;
+        context.mouseWheel = m_mouseWheelPending;
         uint32_t control = 0;
         if (!m_bindings.GetControl(bindingId, control))
             return false;
@@ -167,6 +175,7 @@ public:
     {
         m_controls.Reset();
         m_bindings.ResetPressedStates();
+        m_mouseWheelPending = false;
     }
 
     MtaSaModernResult GetLastContextResult() const noexcept
@@ -204,6 +213,7 @@ private:
 
         padState = composed;
         m_bindings.ReleaseTransientBindings();
+        m_mouseWheelPending = false;
     }
 
     MtaSaModernGameModuleClient* m_client = nullptr;
@@ -213,4 +223,5 @@ private:
     MtaSaModernControlComposer m_composer;
     MtaSaModernResult m_lastContextResult = MTA_SAMODERN_NOT_READY;
     bool m_gameplayActive = false;
+    bool m_mouseWheelPending = false;
 };
