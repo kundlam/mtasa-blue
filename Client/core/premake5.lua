@@ -37,6 +37,14 @@ project "Client Core"
 
 	filter {}
 
+	-- The x64 Core will consume the versioned sa_modern module API through
+	-- this SDK. The current Core target remains x86-only until its legacy
+	-- CGame call sites are migrated.
+	filter "platforms:x64"
+		includedirs { "../sdk/game_sa_modern" }
+		links { "game_sa_modern_bridge" }
+	filter {}
+
 	vpaths {
 		["Headers/*"] = {"**.h", "**.hpp"},
 		["Sources/*"] = "**.cpp",
