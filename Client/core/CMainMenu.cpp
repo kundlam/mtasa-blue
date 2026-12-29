@@ -806,6 +806,13 @@ bool CMainMenu::IsVisible()
     return m_bIsVisible;
 }
 
+bool CMainMenu::IsGameplayInputBlocked() const
+{
+    // Do not reopen gameplay input during fade-out or before fade-in completes.
+    // m_bIsVisible is intentionally not used: it changes before either fade ends.
+    return m_ucFade != FADE_INVISIBLE;
+}
+
 void CMainMenu::SetIsIngame(bool bIsIngame)
 {
     // Save some performance by making sure we don't do all this if the new state == old
