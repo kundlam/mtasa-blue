@@ -25,6 +25,7 @@ The x64 path needs an explicit capability boundary between the generic MTA Core 
 
 The first milestone should prove a real x64 Core lifecycle without claiming multiplayer readiness:
 
+- Read both module-session lifecycle state and the underlying host runtime state; these are distinct state machines and must not be conflated.
 - Load the x64 game module from the Core.
 - Attach to the host API and validate ABI version, structure sizes, and required capabilities.
 - Receive engine-ready, frame-begin, before-render, and shutdown callbacks on the game thread.
