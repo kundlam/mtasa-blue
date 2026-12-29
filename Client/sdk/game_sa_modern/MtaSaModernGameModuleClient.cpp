@@ -1,7 +1,12 @@
 #include "MtaSaModernGameModuleClient.h"
 
-#include <cstddef>
 #include <cstdint>
+
+#if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <Windows.h>
+#endif
 
 
 bool MtaSaModernGameModuleClient::BindApi(
@@ -57,6 +62,49 @@ bool MtaSaModernGameModuleClient::BindApi(
     m_api = api;
     m_capabilities = api->capabilities;
     return true;
+}
+
+bool MtaSaModernGameModuleClient::BindFromModule(
+    void* moduleHandle,
+    uint64_t requiredCapabilities,
+    MtaSaModernGameModuleApiError* errorOut)
+{
+    Reset();
+#if defined(_WIN32)
+    if (!moduleHandle)
+    {
+        if (errorOut)
+            *errorOut = MTA_SAMODERN_GAME_MODULE_API_ERROR_NULL_TABLE;
+        return false;
+    }
+
+    const auto getApi = reinterpret_cast<MtaSaModernGameModuleGetApiFn>(
+        GetProcAddress(static_cast<HMODULE>(moduleHandle), "MtaSaModernGame_GetApi"));
+    if (!getApi)
+    {
+        if (errorOut)
+            *errorOut = MTA_SAMODERN_GAME_MODULE_API_ERROR_ENTRY_POINT_MISSING;
+        return false;
+    }
+
+    const MtaSaModernGameModuleApi* api = getApi(
+        MTA_SAMODERN_GAME_MODULE_ABI_VERSION,
+        static_cast<uint32_t>(sizeof(MtaSaModernGameModuleApi)));
+    if (!api)
+    {
+        if (errorOut)
+            *errorOut = MTA_SAMODERN_GAME_MODULE_API_ERROR_NULL_TABLE;
+        return false;
+    }
+
+    return BindApi(api, requiredCapabilities, errorOut);
+#else
+    (void)moduleHandle;
+    (void)requiredCapabilities;
+    if (errorOut)
+        *errorOut = MTA_SAMODERN_GAME_MODULE_API_ERROR_ENTRY_POINT_MISSING;
+    return false;
+#endif
 }
 
 void MtaSaModernGameModuleClient::Reset()
