@@ -51,6 +51,26 @@ int32_t MTA_SAMODERN_GAME_MODULE_CALL FakeGetFrameInfo(MtaSaModernFrameInfo* fra
 }
 }
 
+MtaSaModernControllerState g_padState{};
+
+int32_t MTA_SAMODERN_GAME_MODULE_CALL FakeGetLocalPadState(
+    MtaSaModernControllerState* stateOut)
+{
+    if (!stateOut)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
+    *stateOut = g_padState;
+    return MTA_SAMODERN_OK;
+}
+
+int32_t MTA_SAMODERN_GAME_MODULE_CALL FakeSetLocalPadState(
+    const MtaSaModernControllerState* state)
+{
+    if (!state)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
+    g_padState = *state;
+    return MTA_SAMODERN_OK;
+}
+
 int main()
 {
     constexpr uint64_t required =
@@ -127,6 +147,24 @@ int main()
     if (client.GetFrameInfo(&frame) != MTA_SAMODERN_OK ||
         frame.struct_size != sizeof(frame) || frame.frame_number != 123u)
         return 15;
+
+    api.capabilities |= MTA_SAMODERN_CAP_LOCAL_PAD_INPUT;
+    api.get_local_pad_state = &FakeGetLocalPadState;
+    api.set_local_pad_state = &FakeSetLocalPadState;
+    if (!client.BindApi(&api, required | MTA_SAMODERN_CAP_LOCAL_PAD_INPUT, &error))
+        return 18;
+    MtaSaModernControllerState padIn{};
+    padIn.left_stick_y = -100;
+    padIn.button_triangle = 255;
+    if (client.SetLocalPadState(&padIn) != MTA_SAMODERN_OK)
+        return 19;
+    MtaSaModernControllerState padOut{};
+    if (client.GetLocalPadState(&padOut) != MTA_SAMODERN_OK ||
+        padOut.left_stick_y != -100 || padOut.button_triangle != 255)
+        return 20;
+    if (client.GetLocalPadState(nullptr) != MTA_SAMODERN_INVALID_ARGUMENT ||
+        client.SetLocalPadState(nullptr) != MTA_SAMODERN_INVALID_ARGUMENT)
+        return 21;
 
     client.Reset();
     if (client.IsBound() || client.Start() != MTA_SAMODERN_NOT_READY)
