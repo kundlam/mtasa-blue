@@ -94,6 +94,9 @@ namespace
         if (HasCapability(api, MTA_SAMODERN_CAP_CONTROLLER_CONFIG) &&
             (!MTA_SAMODERN_HAS_FIELD(api, get_controller_key) || !api.get_controller_key))
             return MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING;
+        if (HasCapability(api, MTA_SAMODERN_CAP_GAME_STATE) &&
+            (!MTA_SAMODERN_HAS_FIELD(api, get_game_state) || !api.get_game_state))
+            return MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING;
 
         if (HasCapability(api, MTA_SAMODERN_CAP_MODEL_REFERENCES) &&
             (!MTA_SAMODERN_HAS_FIELD(api, request_model) || !api.request_model ||
