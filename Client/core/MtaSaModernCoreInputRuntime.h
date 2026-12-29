@@ -77,6 +77,10 @@ public:
 
     bool Shutdown() noexcept
     {
+        // Stop touching the live pad before attempting callback removal. If
+        // removal fails, the still-registered callback remains inert and safe.
+        m_controller.SetGameplayActive(false);
+
         if (m_keyBinds)
         {
             m_keyBinds->DetachModernInputAdapter();
@@ -90,7 +94,6 @@ public:
             return false;
         }
 
-        m_controller.SetGameplayActive(false);
         m_client.Reset();
         m_attached = false;
         m_cleanupPending = false;
