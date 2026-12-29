@@ -39,7 +39,11 @@ add_test(NAME mta_sa_modern_game_module_api_c_smoke
 # checked without loading a real game process.
 add_library(mta_sa_modern_game_module SHARED
     "${CMAKE_CURRENT_LIST_DIR}/../../Client/game_sa_modern/MtaSaModernGameModule.cpp")
-target_include_directories(mta_sa_modern_game_module PRIVATE "${SA_MODERN_SDK_DIR}")
+target_include_directories(mta_sa_modern_game_module PRIVATE
+    "${SA_MODERN_SDK_DIR}"
+    "${CMAKE_CURRENT_LIST_DIR}/../../Client/game_sa_modern")
+target_compile_definitions(mta_sa_modern_game_module PRIVATE
+    MTA_SAMODERN_GAME_MODULE_BUILD)
 target_link_libraries(mta_sa_modern_game_module PRIVATE mta_sa_modern_api_client)
 
 add_executable(mta_sa_modern_game_module_smoke game_module_smoke.cpp)
