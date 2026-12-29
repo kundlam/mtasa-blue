@@ -160,9 +160,12 @@ int main()
     api.get_controller_key = &FakeGetControllerKey;
 
     MtaSaModernGameModuleApi legacyApi = api;
+    legacyApi.capabilities &= ~MTA_SAMODERN_CAP_CONTROLLER_CONFIG;
     legacyApi.struct_size = static_cast<uint32_t>(
         offsetof(MtaSaModernGameModuleApi, get_local_pad_state));
-    if (!client.BindApi(&legacyApi, required, &error) ||
+    constexpr uint64_t legacyRequired =
+        required & ~MTA_SAMODERN_CAP_CONTROLLER_CONFIG;
+    if (!client.BindApi(&legacyApi, legacyRequired, &error) ||
         error != MTA_SAMODERN_GAME_MODULE_API_ERROR_NONE)
         return 22;
 
