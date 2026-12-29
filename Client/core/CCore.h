@@ -185,6 +185,7 @@ public:
     void SetModernGameplayActive(bool active);
     bool GetModernControllerKey(unsigned int action, unsigned int controllerType, int& keyOut) const;
     bool GetModernGameState(uint32_t* flagsOut) const;
+    bool SetModernGamePaused(bool paused) const;
     bool IsModernGameplayActive() const;
     bool IsModernFrontendActive() const;
     bool IsModernGameMenuOpen() const;
