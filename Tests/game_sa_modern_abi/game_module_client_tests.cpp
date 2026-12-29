@@ -59,6 +59,46 @@ int32_t MTA_SAMODERN_GAME_MODULE_CALL FakeGetLocalPlayer(
     return MTA_SAMODERN_OK;
 }
 
+MtaSaModernModelReferenceHandle g_fakeModelReference = MTA_SAMODERN_INVALID_MODEL_REFERENCE;
+uint32_t g_requestedModel = 0;
+
+int32_t MTA_SAMODERN_GAME_MODULE_CALL FakeRequestModel(uint32_t modelId, uint32_t flags)
+{
+    if (flags != 0)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
+    g_requestedModel = modelId;
+    return MTA_SAMODERN_OK;
+}
+
+int32_t MTA_SAMODERN_GAME_MODULE_CALL FakeIsModelLoaded(uint32_t modelId, int32_t* loadedOut)
+{
+    if (!loadedOut)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
+    *loadedOut = (modelId == g_requestedModel) ? 1 : 0;
+    return MTA_SAMODERN_OK;
+}
+
+int32_t MTA_SAMODERN_GAME_MODULE_CALL FakeAcquireModelReference(
+    uint32_t modelId, uint32_t flags, MtaSaModernModelReferenceHandle* referenceOut)
+{
+    if (!referenceOut || flags != 0)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
+    g_requestedModel = modelId;
+    g_fakeModelReference = 0x5678u;
+    *referenceOut = g_fakeModelReference;
+    return MTA_SAMODERN_OK;
+}
+
+int32_t MTA_SAMODERN_GAME_MODULE_CALL FakeReleaseModelReference(
+    MtaSaModernModelReferenceHandle reference)
+{
+    if (reference == MTA_SAMODERN_INVALID_MODEL_REFERENCE ||
+        reference != g_fakeModelReference)
+        return MTA_SAMODERN_INVALID_HANDLE;
+    g_fakeModelReference = MTA_SAMODERN_INVALID_MODEL_REFERENCE;
+    return MTA_SAMODERN_OK;
+}
+
 int32_t MTA_SAMODERN_GAME_MODULE_CALL FakeGetEntityState(
     MtaSaModernEntityHandle entity,
     MtaSaModernEntityState* stateOut)
@@ -146,7 +186,8 @@ int main()
 {
     constexpr uint64_t required =
         MTA_SAMODERN_CAP_LIFECYCLE | MTA_SAMODERN_CAP_FRAME_CALLBACKS |
-        MTA_SAMODERN_CAP_LOCAL_PLAYER | MTA_SAMODERN_CAP_CONTROLLER_CONFIG |
+        MTA_SAMODERN_CAP_LOCAL_PLAYER | MTA_SAMODERN_CAP_STREAMING |
+        MTA_SAMODERN_CAP_MODEL_REFERENCES | MTA_SAMODERN_CAP_CONTROLLER_CONFIG |
         MTA_SAMODERN_CAP_GAME_STATE;
 
     MtaSaModernGameModuleClient client;
@@ -167,6 +208,10 @@ int main()
     api.get_frame_info = &FakeGetFrameInfo;
     api.get_local_player = &FakeGetLocalPlayer;
     api.get_entity_state = &FakeGetEntityState;
+    api.request_model = &FakeRequestModel;
+    api.is_model_loaded = &FakeIsModelLoaded;
+    api.acquire_model_reference = &FakeAcquireModelReference;
+    api.release_model_reference = &FakeReleaseModelReference;
     api.get_controller_key = &FakeGetControllerKey;
     api.get_game_state = &FakeGetGameState;
 
@@ -247,6 +292,26 @@ int main()
     if (client.SetLocalPlayerModel(
             1u, 7u, 1u) != MTA_SAMODERN_UNSUPPORTED)
         return 14;
+    if (client.RequestModel(1000u, 0u) != MTA_SAMODERN_OK)
+        return 36;
+    int32_t modelLoaded = 0;
+    if (client.IsModelLoaded(1000u, &modelLoaded) != MTA_SAMODERN_OK ||
+        modelLoaded != 1)
+        return 37;
+    if (client.IsModelLoaded(1000u, nullptr) != MTA_SAMODERN_INVALID_ARGUMENT)
+        return 38;
+    MtaSaModernModelReferenceHandle modelReference = MTA_SAMODERN_INVALID_MODEL_REFERENCE;
+    if (client.AcquireModelReference(1000u, 0u, &modelReference) != MTA_SAMODERN_OK ||
+        modelReference != 0x5678u)
+        return 39;
+    if (client.AcquireModelReference(1000u, 0u, nullptr) != MTA_SAMODERN_INVALID_ARGUMENT)
+        return 40;
+    if (client.ReleaseModelReference(modelReference) != MTA_SAMODERN_OK ||
+        g_fakeModelReference != MTA_SAMODERN_INVALID_MODEL_REFERENCE)
+        return 41;
+    if (client.ReleaseModelReference(modelReference) != MTA_SAMODERN_INVALID_HANDLE ||
+        client.ReleaseModelReference(MTA_SAMODERN_INVALID_MODEL_REFERENCE) != MTA_SAMODERN_INVALID_HANDLE)
+        return 42;
 
     MtaSaModernFrameInfo frame{};
     if (client.GetFrameInfo(&frame) != MTA_SAMODERN_OK ||
