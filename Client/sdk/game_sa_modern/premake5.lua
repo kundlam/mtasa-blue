@@ -26,6 +26,7 @@ project "Game SA Modern Bridge SDK"
 		"MtaSaModernPadAdapter.cpp",
 		"MtaSaModernInputBridge.h",
 		"MtaSaModernControlComposer.h",
+		"MtaSaModernLocalPlayerContext.h",
 		"MtaSaModernInputBridge.cpp"
 	}
 
