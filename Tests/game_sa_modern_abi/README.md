@@ -21,6 +21,7 @@ The tests cover:
 - process session attach and late-ready handling;
 - frame/before-render observer forwarding;
 - orderly callback unregister, terminal host shutdown and re-entrant READY callback detach;
+- model-reference release from the engine-shutdown observer before the host flushes remaining leases;
 - forward-compatible appended table size.
 
 Build and run with CMake:
