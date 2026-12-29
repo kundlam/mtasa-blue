@@ -119,3 +119,15 @@ The current scan covers the main Core implementation and a targeted set of high-
 ### Retail-address safety guard
 
 The fixed-address write in `CJoystickManager::SyncGtaVibrationPref` is now compiled only for 32-bit x86. On other architectures the function deliberately does nothing; this is not a replacement vibration implementation. The x64 backend must not infer game rumble state until a versioned host input/vibration capability exists.
+
+## Local pad bridge and frame timing seam
+
+The first local-input transport is now implemented across the host ABI and the MTA game-module ABI:
+
+- `MtaSaModernControllerState` is a fixed C structure containing the 24 signed 16-bit controller values used by the retail/MTA `CControllerState`. The host compile has a size assertion against its native `CControllerState`.
+- `get_local_pad_state` snapshots `CPad::GetPad(0)->NewState`; `set_local_pad_state` writes those values back to the same native state. Both operations require the host main thread and a READY/RUNNING runtime.
+- The host dispatches `on_pad_updated` immediately after `CPad::UpdatePads()` in `CGame::Process()`. This is the safe injection window: native keyboard/controller capture has completed, but gameplay processing has not yet consumed the resulting state.
+- The callback is forwarded through `MtaSaModernGameSession` and can be registered after the module has started through the module API's `set_callbacks` entry point. Re-registration goes through the host callback API to enforce the host main-thread contract.
+- The new `LOCAL_PAD_INPUT` and `PAD_UPDATE_CALLBACK` capability bits are advertised separately. Module startup requires both; an older host that lacks them fails closed instead of silently claiming input support.
+
+This is an ABI and timing bridge, not yet a working MTA input integration. `CKeyBinds` still needs to be attached to the module client, and its GTA-specific player/ped/controller-config queries remain unimplemented. In particular, this bridge does not replace the required game-state query, local-player vehicle/task state, or controller mapping services. The x64 Core build remains excluded until those call sites are migrated.
