@@ -26,8 +26,20 @@ int main()
         if (!MtaFixedServer::IsAllowed(
                 MtaFixedServer::kServerIp, MtaFixedServer::kServerPort))
             return 4;
-        if (MtaFixedServer::IsAllowed("127.0.0.1", MtaFixedServer::kServerPort) &&
-            MtaFixedServer::kServerIp[0] != '1')
+
+        const auto equals = [](const char* left, const char* right)
+        {
+            while (*left && *right && *left == *right)
+            {
+                ++left;
+                ++right;
+            }
+            return *left == *right;
+        };
+        const char* otherHost = equals(MtaFixedServer::kServerIp, "255.255.255.254")
+                                    ? "255.255.255.253"
+                                    : "255.255.255.254";
+        if (MtaFixedServer::IsAllowed(otherHost, MtaFixedServer::kServerPort))
             return 5;
     }
     else if (MtaFixedServer::IsAllowed(
