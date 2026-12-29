@@ -133,6 +133,7 @@ int main()
         !controller.BindControl(102, MtaSaModernControlComposer::CONTROL_FIRE) ||
         !controller.BindControl(105, MtaSaModernControlComposer::CONTROL_BACKWARD) ||
         !controller.BindControl(106, MtaSaModernControlComposer::CONTROL_ZOOM_IN) ||
+        !controller.BindControl(107, MtaSaModernControlComposer::CONTROL_RADIO_SKIP) ||
         !controller.SetBindingPressed(100, true) ||
         !controller.SetBindingPressed(102, true))
         return 4;
@@ -148,6 +149,11 @@ int main()
     keyPolicy.ignoredByGui = false;
     if (!controller.ApplyBindingKeyEvent(105, false, keyPolicy))
         return 25;
+
+    keyPolicy = {};
+    if (controller.ApplyBindingKeyEvent(107, true, keyPolicy) ||
+        controller.ApplyBindingKeyEvent(107, false, keyPolicy))
+        return 32;
 
     keyPolicy = {};
     keyPolicy.mouseWheel = true;
