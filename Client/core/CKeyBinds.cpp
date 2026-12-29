@@ -282,14 +282,14 @@ static bool GetModernKeyToken(const SBindableKey* key, uint32_t& token)
 {
     if (!key)
         return false;
-    const uintptr_t base = reinterpret_cast<uintptr_t>(&g_bkKeys[0]);
-    const uintptr_t address = reinterpret_cast<uintptr_t>(key);
+    const std::uintptr_t base = reinterpret_cast<std::uintptr_t>(&g_bkKeys[0]);
+    const std::uintptr_t address = reinterpret_cast<std::uintptr_t>(key);
     if (address < base)
         return false;
-    const uintptr_t offset = address - base;
+    const std::uintptr_t offset = address - base;
     if (offset % sizeof(SBindableKey) != 0)
         return false;
-    const uintptr_t index = offset / sizeof(SBindableKey);
+    const std::uintptr_t index = offset / sizeof(SBindableKey);
     if (index >= std::size(g_bkKeys) - 1)
         return false;
     token = static_cast<uint32_t>(index);
@@ -300,14 +300,14 @@ static bool GetModernControlIndex(const SBindableGTAControl* control, uint32_t& 
 {
     if (!control)
         return false;
-    const uintptr_t base = reinterpret_cast<uintptr_t>(&g_bcControls[0]);
-    const uintptr_t address = reinterpret_cast<uintptr_t>(control);
+    const std::uintptr_t base = reinterpret_cast<std::uintptr_t>(&g_bcControls[0]);
+    const std::uintptr_t address = reinterpret_cast<std::uintptr_t>(control);
     if (address < base)
         return false;
-    const uintptr_t offset = address - base;
+    const std::uintptr_t offset = address - base;
     if (offset % sizeof(SBindableGTAControl) != 0)
         return false;
-    const uintptr_t index = offset / sizeof(SBindableGTAControl);
+    const std::uintptr_t index = offset / sizeof(SBindableGTAControl);
     if (index >= MtaSaModernControlComposer::CONTROL_COUNT)
         return false;
     indexOut = static_cast<uint32_t>(index);
@@ -325,8 +325,13 @@ bool CKeyBinds::RegisterModernControlBind(CGTAControlBind* bind)
         !GetModernControlIndex(bind->control, controlIndex))
         return false;
 
-    return m_pModernInputAdapter->RegisterBind(
-        bind, keyToken, controlIndex, bind->boundKey->bIgnoredByGUI, bind->isActive);
+    if (!m_pModernInputAdapter->RegisterBind(
+            bind, keyToken, controlIndex, bind->boundKey->bIgnoredByGUI, bind->isActive))
+        return false;
+
+    // Adapter attachment may happen after a bind has already received a
+    // synthetic key transition; preserve that current per-bind state.
+    return !bind->state || m_pModernInputAdapter->SetBindPressed(bind, true);
 }
 
 void CKeyBinds::UnregisterModernControlBind(const CKeyBind* bind)
