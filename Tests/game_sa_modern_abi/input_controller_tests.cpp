@@ -157,6 +157,18 @@ int main()
     if (controller.GetLastContextResult() != MTA_SAMODERN_OK)
         return 6;
 
+    // Control-level disable suppresses the aggregate without losing bind state.
+    if (!controller.SetGameplayControlEnabled(MtaSaModernControlComposer::CONTROL_FORWARD, false))
+        return 18;
+    Tick(1);
+    if (g_current.left_stick_y != 0)
+        return 19;
+    if (!controller.SetGameplayControlEnabled(MtaSaModernControlComposer::CONTROL_FORWARD, true))
+        return 20;
+    Tick(1);
+    if (g_current.left_stick_y != -128)
+        return 21;
+
     g_playerFlags = MTA_SAMODERN_ENTITY_FLAG_DETONATOR_EQUIPPED;
     Tick(2);
     if (g_current.button_circle != 0)
