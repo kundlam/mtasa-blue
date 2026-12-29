@@ -1278,19 +1278,32 @@ bool CCore::ShutdownModernInputRuntime()
 
 void CCore::CreateGame()
 {
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    // Keep every modern startup route away from the 32-bit retail game_sa
+    // module, even if a future caller reaches this legacy factory.
+    WriteDebugEvent("Modern backend: refusing legacy game_sa module creation");
+    return;
+#else
     m_pGame = CreateModule<CGame>(m_GameModule, "Game", "game_sa", "GetGameInterface", this);
     if (m_pGame->GetGameVersion() >= VERSION_11)
     {
         BrowseToSolution("downgrade", TERMINATE_PROCESS,
                          "Only GTA:SA version 1.0 is supported!\n\nYou are now being redirected to a page where you can patch your version.");
     }
+#endif
 }
 
 void CCore::CreateMultiplayer()
 {
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    // MultiplayerSA depends on the same legacy 32-bit game interface.
+    WriteDebugEvent("Modern backend: refusing legacy multiplayer_sa module creation");
+    return;
+#else
     m_pMultiplayer = CreateModule<CMultiplayer>(m_MultiplayerModule, "Multiplayer", "multiplayer_sa", "InitMultiplayerInterface", this);
     if (m_pMultiplayer)
         m_pMultiplayer->SetIdleHandler(CCore::StaticIdleHandler);
+#endif
 }
 
 void CCore::DeinitGUI()
