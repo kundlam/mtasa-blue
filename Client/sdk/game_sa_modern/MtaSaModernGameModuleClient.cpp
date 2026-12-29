@@ -79,7 +79,7 @@ bool MtaSaModernGameModuleClient::BindFromModule(
     }
 
     const auto getApi = reinterpret_cast<MtaSaModernGameModuleGetApiFn>(
-        GetProcAddress(static_cast<HMODULE>(moduleHandle), "MtaSaModernGame_GetApi"));
+        GetProcAddress(static_cast<HMODULE>(moduleHandle), MTA_SAMODERN_GAME_MODULE_GET_API_SYMBOL));
     if (!getApi)
     {
         if (errorOut)
