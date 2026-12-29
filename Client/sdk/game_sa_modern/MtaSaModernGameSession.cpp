@@ -100,7 +100,6 @@ bool MtaSaModernGameSession::StartBoundApi(
         static_cast<uint32_t>(sizeof(m_hostCallbacks));
     m_hostCallbacks.on_engine_ready = &OnHostEngineReady;
     m_hostCallbacks.on_frame_begin = &OnHostFrameBegin;
-    m_hostCallbacks.on_before_render = &OnHostBeforeRender;
     m_hostCallbacks.on_engine_shutdown = &OnHostEngineShutdown;
 
     m_state.store(
@@ -213,10 +212,18 @@ bool MtaSaModernGameSession::CopyObserverCallbacks(
 
     MTA_SAMODERN_COPY_OBSERVER(on_engine_ready);
     MTA_SAMODERN_COPY_OBSERVER(on_frame_begin);
-    MTA_SAMODERN_COPY_OBSERVER(on_before_render);
     MTA_SAMODERN_COPY_OBSERVER(on_engine_shutdown);
 
 #undef MTA_SAMODERN_COPY_OBSERVER
+
+    if (callbacks->struct_size >=
+            offsetof(MtaSaModernCallbacks, on_before_render) +
+                sizeof(callbacks->on_before_render) &&
+        callbacks->on_before_render)
+    {
+        SetError(errorOut, MTA_SAMODERN_API_ERROR_CAPABILITY_MISSING);
+        return false;
+    }
 
     return true;
 }
@@ -357,19 +364,6 @@ void MTA_SAMODERN_CALL MtaSaModernGameSession::OnHostFrameBegin(
 
     if (session->m_observerCallbacks.on_frame_begin)
         session->m_observerCallbacks.on_frame_begin(
-            session->m_observerUser, frame);
-}
-
-void MTA_SAMODERN_CALL MtaSaModernGameSession::OnHostBeforeRender(
-    void* user,
-    const MtaSaModernFrameInfo* frame)
-{
-    auto* session = static_cast<MtaSaModernGameSession*>(user);
-    if (!session)
-        return;
-
-    if (session->m_observerCallbacks.on_before_render)
-        session->m_observerCallbacks.on_before_render(
             session->m_observerUser, frame);
 }
 
