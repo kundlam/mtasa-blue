@@ -233,3 +233,6 @@ A direct comparison of all 44 `g_bcControls[]` entries against the legacy `DoPos
 
 
 The cursor-capture edge is also explicit: the legacy Core clears logical GTA control states only when the cursor transitions from not-forced to forced while cursor controls are toggled. `MtaSaModernInputController::HandleCursorVisibilityTransition` reproduces that edge and resets both direct logical states and pressed bind contributions. It does not continuously disable controls while the cursor remains visible.
+
+
+The per-bind key-event entry point also preserves the legacy exception for `RADIO_USER_TRACK_SKIP`: `CKeyBinds::CallGTAControlBind` ignores this action before updating bind/control state. The modern keyboard-event path now rejects it, while the pure pad composer still retains the field for any future non-keyboard producer that legitimately supplies it.
