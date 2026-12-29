@@ -30,6 +30,8 @@ public:
         void* user) const;
     MtaSaModernResult GetFrameInfo(MtaSaModernFrameInfo* frameOut) const;
     MtaSaModernResult SetWorldPaused(bool paused) const;
+    MtaSaModernResult GetLocalPadState(MtaSaModernControllerState* stateOut) const;
+    MtaSaModernResult SetLocalPadState(const MtaSaModernControllerState* state) const;
 
     MtaSaModernResult GetLocalPlayerHandle(
         MtaSaModernEntityHandle* entityOut) const;
