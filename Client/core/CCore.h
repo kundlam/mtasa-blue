@@ -180,7 +180,7 @@ public:
 
     // Subsystems
 #if defined(MTA_SAMODERN_CORE_INPUT)
-    bool StartModernGameModule(const char* modulePath, bool gameplayActive);
+    bool AttachModernGameModule(const char* modulePath, bool gameplayActive);
     bool ShutdownModernGameModule();
     void SetModernGameplayActive(bool active);
     bool ShutdownModernInputRuntime();
