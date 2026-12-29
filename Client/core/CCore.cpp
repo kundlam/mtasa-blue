@@ -188,6 +188,17 @@ CCore::~CCore()
 {
     WriteDebugEvent("CCore::~CCore");
 
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    if (!ShutdownModernInputRuntime())
+    {
+        // The host refused callback removal. The runtime has already detached
+        // CKeyBinds and disabled gameplay composition; retain it until process
+        // exit rather than destroy memory still referenced by the host callback.
+        WriteDebugEvent("Modern input callback remains registered; retaining runtime");
+        m_pModernInputRuntime = nullptr;
+    }
+#endif
+
     if constexpr (bFreezeWatchdogEnabled)
         StopWatchdogThread();
 
@@ -1035,6 +1046,47 @@ T* CreateModule(CModuleLoader& m_Loader, const SString& strName, const SString& 
     LoadModule(m_Loader, strName, strModuleName);
     return InitModule<T>(m_Loader, strName, strInitializer, pObj);
 }
+
+
+#if defined(MTA_SAMODERN_CORE_INPUT)
+bool CCore::AttachModernInputRuntime(void* loadedModuleHandle, bool gameplayActive)
+{
+    if (!m_pKeyBinds || !loadedModuleHandle)
+        return false;
+
+    if (!m_pModernInputRuntime)
+        m_pModernInputRuntime = new MtaSaModernCoreInputRuntime();
+
+    const bool attached = m_pModernInputRuntime->Attach(
+        loadedModuleHandle, *m_pKeyBinds, gameplayActive);
+    if (!attached &&
+        !m_pModernInputRuntime->IsCallbackRegistered() &&
+        !m_pModernInputRuntime->IsCleanupPending())
+    {
+        delete m_pModernInputRuntime;
+        m_pModernInputRuntime = nullptr;
+    }
+    return attached;
+}
+
+void CCore::SetModernGameplayActive(bool active)
+{
+    if (m_pModernInputRuntime)
+        m_pModernInputRuntime->SetGameplayActive(active);
+}
+
+bool CCore::ShutdownModernInputRuntime()
+{
+    if (!m_pModernInputRuntime)
+        return true;
+    if (!m_pModernInputRuntime->Shutdown())
+        return false;
+
+    delete m_pModernInputRuntime;
+    m_pModernInputRuntime = nullptr;
+    return true;
+}
+#endif
 
 void CCore::CreateGame()
 {
