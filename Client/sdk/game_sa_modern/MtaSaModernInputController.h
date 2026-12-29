@@ -228,7 +228,20 @@ private:
         m_lastContextResult = MtaSaModernLocalPlayerContext::Read(
             *m_client, m_gameplayActive, context);
         if (m_lastContextResult != MTA_SAMODERN_OK)
+        {
+            m_bindings.ReleaseTransientBindings();
+            m_mouseWheelPending = false;
             return;
+        }
+
+        // The global mouse-wheel marker is frame-scoped, not gameplay-scoped.
+        // Consume it even while in the menu or while the local player is absent.
+        if (!context.gameplayActive || !context.hasLocalPlayer)
+        {
+            m_bindings.ReleaseTransientBindings();
+            m_mouseWheelPending = false;
+            return;
+        }
 
         if (context.gameplayActive && context.hasLocalPlayer)
         {
@@ -249,7 +262,11 @@ private:
 
         MtaSaModernControllerState composed{};
         if (!m_composer.Compose(controls, context, composed))
+        {
+            m_bindings.ReleaseTransientBindings();
+            m_mouseWheelPending = false;
             return;
+        }
 
         padState = composed;
         m_bindings.ReleaseTransientBindings();
