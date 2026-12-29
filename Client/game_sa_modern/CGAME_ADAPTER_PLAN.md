@@ -157,7 +157,9 @@ The existing `MtaSaModernEntityState::flags` field now has a shared, fixed-width
 - `MTA_SAMODERN_ENTITY_FLAG_IN_VEHICLE`
 - `MTA_SAMODERN_ENTITY_FLAG_AIMING_GUN`
 - `MTA_SAMODERN_ENTITY_FLAG_DEAD`
+- `MTA_SAMODERN_ENTITY_FLAG_DETONATOR_EQUIPPED`
+- `MTA_SAMODERN_ENTITY_FLAG_ENTERING_VEHICLE`
 
-The host derives these from the native player's ped flags/state and health while producing the local-player snapshot. This is additive use of the existing `flags` field; it does not change the entity-state structure size or ABI version. The module-client test now verifies that the flags survive the typed client boundary.
+The host derives these from the native player's ped flags, current weapon slot, ped state, and health while producing the local-player snapshot. This is additive use of the existing `flags` field; it does not change the entity-state structure size or ABI version. The module-client test now verifies that the flags survive the typed client boundary.
 
 This provides part of the context needed by `CKeyBinds::DoPostFramePulse`, but it is not enough to migrate that method yet. The legacy code also distinguishes detonator weapon slot, vehicle-entry tasks, dead-event tasks, secondary attack tasks, and controller mappings. Those semantics must be represented explicitly before the modern handler can safely replace the legacy one.
