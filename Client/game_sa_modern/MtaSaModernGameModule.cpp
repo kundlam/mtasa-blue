@@ -195,6 +195,14 @@ namespace
         return g_session.GetApi().GetLocalPadState(stateOut);
     }
 
+    int32_t MTA_SAMODERN_GAME_MODULE_CALL SetLocalPadPreviousState(
+        const MtaSaModernControllerState* state)
+    {
+        if (!g_session.IsAttached())
+            return MTA_SAMODERN_NOT_READY;
+        return g_session.GetApi().SetLocalPadPreviousState(state);
+    }
+
     int32_t MTA_SAMODERN_GAME_MODULE_CALL SetLocalPadState(const MtaSaModernControllerState* state)
     {
         if (!g_session.IsAttached())
@@ -242,6 +250,7 @@ namespace
         &GetRuntimeState,
         &GetLocalPadState,
         &SetLocalPadState,
+        &SetLocalPadPreviousState,
         &SetCallbacks
     };
 }
