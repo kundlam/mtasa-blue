@@ -213,9 +213,15 @@ CCore::~CCore()
 
     m_pFPSLimiter.reset();
 
+#if !defined(MTA_SAMODERN_CORE_INPUT)
     // This will set the GTA volume to the GTA volume value in the settings,
-    // and is not affected by the master volume setting.
+    // and is not affected by the master volume setting. The modern host path
+    // does not expose the legacy GTA audio-settings service.
     m_pLocalGUI->GetMainMenu()->GetSettingsWindow()->ResetGTAVolume();
+#else
+    // Do not call through CGameSettings during modern-backend teardown.
+    WriteDebugEvent("Skipping legacy GTA volume restore on modern backend");
+#endif
 
     // Remove input hook
     CMessageLoopHook::GetSingleton().RemoveHook();
