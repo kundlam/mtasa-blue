@@ -33,6 +33,23 @@
 extern "C" {
 #endif
 
+/*
+ * Values returned by MtaSaModernGameModuleApi::get_state. These mirror the
+ * process session states; STOPPED means the host has removed all callbacks
+ * and flushed its model-reference leases.
+ */
+typedef enum MtaSaModernGameModuleState
+{
+    MTA_SAMODERN_GAME_MODULE_STATE_DETACHED = 0,
+    MTA_SAMODERN_GAME_MODULE_STATE_ATTACHING = 1,
+    MTA_SAMODERN_GAME_MODULE_STATE_ATTACHED = 2,
+    MTA_SAMODERN_GAME_MODULE_STATE_READY = 3,
+    MTA_SAMODERN_GAME_MODULE_STATE_RUNNING = 4,
+    MTA_SAMODERN_GAME_MODULE_STATE_STOPPING = 5,
+    MTA_SAMODERN_GAME_MODULE_STATE_STOPPED = 6,
+    MTA_SAMODERN_GAME_MODULE_STATE_FAILED = 7
+} MtaSaModernGameModuleState;
+
 typedef struct MtaSaModernGameModuleApi
 {
     uint32_t struct_size;
