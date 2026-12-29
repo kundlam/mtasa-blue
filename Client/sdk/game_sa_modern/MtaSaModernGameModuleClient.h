@@ -39,6 +39,8 @@ public:
     MtaSaModernResult Stop() const;
     uint32_t GetState() const;
     MtaSaModernResult GetRuntimeState(uint32_t* stateOut) const;
+    MtaSaModernResult GetLocalPadState(MtaSaModernControllerState* stateOut) const;
+    MtaSaModernResult SetLocalPadState(const MtaSaModernControllerState* state) const;
     MtaSaModernResult SetPaused(bool paused) const;
     MtaSaModernResult GetFrameInfo(MtaSaModernFrameInfo* frameOut) const;
     MtaSaModernResult GetLocalPlayer(MtaSaModernEntityHandle* entityOut) const;
