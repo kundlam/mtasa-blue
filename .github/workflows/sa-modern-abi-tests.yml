@@ -6,7 +6,7 @@ on:
       - dev/x64-client-port
     paths:
       - "Client/sdk/game_sa_modern/**"
-      - "Tests/game_sa_modern_abi/**"
+      - "Tests/game_sa_modern_abi/**"\n      - "Client/game_sa_modern/**"\n      - "premake5.lua"\n      - "Client/game_sa_modern/**"\n      - "premake5.lua"
       - ".github/workflows/sa-modern-abi-tests.yml"
   pull_request:
     paths:
