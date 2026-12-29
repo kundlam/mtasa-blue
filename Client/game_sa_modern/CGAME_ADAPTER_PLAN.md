@@ -383,3 +383,9 @@ The host GAMEPLAY_ACTIVE flag covers the retail GTA frontend/menu/pause/cutscene
 The main menu exposes IsGameplayInputBlocked separately from IsVisible. The former remains true for FADE_IN, FADE_VISIBLE and FADE_OUT, and becomes false only at FADE_INVISIBLE. This avoids re-enabling gameplay input during either side of the fade transition while preserving the original IsVisible semantics.
 
 The modern main-menu path no longer calls MultiplayerSA::DisablePadHandler, which patches a fixed retail GTA code address. Initial Core settings application and disconnect cleanup also avoid MultiplayerSA heat-haze/fast-clothes/tyre-smoke patching and MultiplayerSA::Reset until those operations have safe host-side equivalents.
+## Additional modern Core safety isolation (2026-12-29)
+
+- CMouseControl no longer compiles the legacy CPad ApplyAxes entry point in the modern path. The optional legacy fly/steer-with-mouse feature returns without touching CGame, CPed, CModelInfo or CGameSettings until the host exposes vehicle model class and mouse sensitivity metadata.
+- CMessageLoopHook uses host FRONTEND/GAMEPLAY_ACTIVE state for Ctrl+Tab, Ctrl+1-9, F8 and client-message dispatch. Its CGame/SystemState checks remain only in the x86 branch.
+- CMemStats retains process Working Set and system virtual-memory measurements but does not read retail streaming addresses, CStreamingInfo layout, CPools, MultiplayerSA statistics or D3D9-only data on the modern path. Its legacy D3D9 overlay is disabled until a host renderer statistics API exists.
+- The modern main menu and Core settings path avoid MultiplayerSA's fixed-address pad handler, heat-haze, fast-clothes and tyre-smoke patches, and the mod stop path avoids MultiplayerSA::Reset.
