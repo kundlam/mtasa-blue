@@ -2504,7 +2504,18 @@ void CGraphics::DidRenderScene()
     m_LastRenderedSceneTimer.Reset();
     float fTargetAspectRatioValue = 0;
     if (CVARS_GET_VALUE<bool>("hud_match_aspect_ratio"))
+    {
+#if defined(MTA_SAMODERN_CORE_INPUT)
+        // The modern host owns its own game settings. Derive the target ratio
+        // from the active MTA viewport instead of querying legacy CGameSettings.
+        const uint uiViewportWidth = GetViewportWidth();
+        const uint uiViewportHeight = GetViewportHeight();
+        if (uiViewportWidth > 0 && uiViewportHeight > 0)
+            fTargetAspectRatioValue = static_cast<float>(uiViewportWidth) / uiViewportHeight;
+#else
         fTargetAspectRatioValue = CCore::GetSingleton().GetGame()->GetSettings()->GetAspectRatioValue();
+#endif
+    }
     m_pAspectRatioConverter->Pulse(fTargetAspectRatioValue);
 }
 
