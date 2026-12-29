@@ -28,6 +28,12 @@ enum class MtaSaModernGameSessionState : uint32_t
 class MtaSaModernGameSession
 {
 public:
+    ~MtaSaModernGameSession();
+
+    MtaSaModernGameSession() = default;
+    MtaSaModernGameSession(const MtaSaModernGameSession&) = delete;
+    MtaSaModernGameSession& operator=(const MtaSaModernGameSession&) = delete;
+
     bool StartFromCurrentProcess(
         uint64_t requiredCapabilities,
         const MtaSaModernCallbacks* observerCallbacks = nullptr,
