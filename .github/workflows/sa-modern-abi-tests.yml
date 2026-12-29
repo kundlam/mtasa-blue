@@ -7,6 +7,8 @@ on:
     paths:
       - "Client/sdk/game_sa_modern/**"
       - "Client/game_sa_modern/**"
+      - "Client/core/**"
+      - "Client/sdk/game/**"
       - "Tests/game_sa_modern_abi/**"
       - "premake5.lua"
       - ".github/workflows/sa-modern-abi-tests.yml"
