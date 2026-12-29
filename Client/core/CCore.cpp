@@ -1509,27 +1509,6 @@ void CCore::DoPostFramePulse()
         m_bDestroyMessageBox = false;
     }
 
-    static bool bFirstPulse = true;
-    if (bFirstPulse)
-    {
-        bFirstPulse = false;
-
-        // Validate CVARS
-        CClientVariables::GetSingleton().ValidateValues();
-
-        // Apply all settings
-        ApplyConsoleSettings();
-        ApplyGameSettings();
-
-        // Allow connecting with the local Steam client
-        bool allowSteamClient = false;
-        CVARS_GET("allow_steam_client", allowSteamClient);
-        if (allowSteamClient)
-            m_steamClient->Connect();
-
-        m_pGUI->SelectInputHandlers(INPUT_CORE);
-    }
-
     // Attach before evaluating the frontend state. The first Core frame
     // must not miss frontend startup bookkeeping while sa_modern is becoming
     // ready; otherwise m_menuFrame never reaches the network initialization.
@@ -1558,6 +1537,27 @@ void CCore::DoPostFramePulse()
         SetModernGameplayActive(IsModernGameplayActive());
     }
 #endif
+
+    static bool bFirstPulse = true;
+    if (bFirstPulse)
+    {
+        bFirstPulse = false;
+
+        // Validate CVARS
+        CClientVariables::GetSingleton().ValidateValues();
+
+        // Apply all settings
+        ApplyConsoleSettings();
+        ApplyGameSettings();
+
+        // Allow connecting with the local Steam client
+        bool allowSteamClient = false;
+        CVARS_GET("allow_steam_client", allowSteamClient);
+        if (allowSteamClient)
+            m_steamClient->Connect();
+
+        m_pGUI->SelectInputHandlers(INPUT_CORE);
+    }
 
     // This is the first frame in the menu?
 #if defined(MTA_SAMODERN_CORE_INPUT)
