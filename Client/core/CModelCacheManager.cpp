@@ -512,8 +512,8 @@ void CModelCacheManagerImpl::UpdateModelCaching(const std::map<ushort, float>& n
 int CModelCacheManagerImpl::GetModelRefCount(ushort usModelId)
 {
 #if defined(MTA_SAMODERN_CORE_INPUT)
-    (void)usModelId;
-    return 0;
+    const auto it = m_ModernModelReferences.find(usModelId);
+    return it != m_ModernModelReferences.end() ? static_cast<int>(it->second.size()) : 0;
 #else
     CModelInfo* pModelInfo = m_pGame->GetModelInfo(usModelId);
     if (pModelInfo)
@@ -527,14 +527,42 @@ int CModelCacheManagerImpl::GetModelRefCount(ushort usModelId)
 // CModelCacheManagerImpl::AddModelRefCount
 //
 ///////////////////////////////////////////////////////////////
-void CModelCacheManagerImpl::AddModelRefCount(ushort usModelId)
+bool CModelCacheManagerImpl::AddModelRefCount(ushort usModelId)
 {
 #if defined(MTA_SAMODERN_CORE_INPUT)
-    (void)usModelId;
+    auto& references = m_ModernModelReferences[usModelId];
+    if (!references.empty())
+        return true;
+
+    MtaSaModernModelReferenceHandle reference = MTA_SAMODERN_INVALID_MODEL_REFERENCE;
+    const MtaSaModernResult result =
+        CCore::GetSingleton().AcquireModernModelReference(usModelId, 0, &reference);
+    if (result == MTA_SAMODERN_UNSUPPORTED || result == MTA_SAMODERN_INVALID_ARGUMENT)
+        return true;  // A non-streamable/unused upgrade slot is equivalent to a null legacy model info.
+    if (result != MTA_SAMODERN_OK || reference == MTA_SAMODERN_INVALID_MODEL_REFERENCE)
+    {
+        OutputDebugLine(SString("Modern model lease acquisition failed for %u (result %d)", usModelId, static_cast<int>(result)));
+        return false;
+    }
+
+    try
+    {
+        references.push_back(reference);
+    }
+    catch (...)
+    {
+        CCore::GetSingleton().ReleaseModernModelReference(reference);
+        return false;
+    }
+    return true;
 #else
     CModelInfo* pModelInfo = m_pGame->GetModelInfo(usModelId);
     if (pModelInfo)
+    {
         pModelInfo->ModelAddRef(NON_BLOCKING, "cache");
+        return true;
+    }
+    return false;
 #endif
 }
 
@@ -546,7 +574,22 @@ void CModelCacheManagerImpl::AddModelRefCount(ushort usModelId)
 void CModelCacheManagerImpl::SubModelRefCount(ushort usModelId)
 {
 #if defined(MTA_SAMODERN_CORE_INPUT)
-    (void)usModelId;
+    auto it = m_ModernModelReferences.find(usModelId);
+    if (it == m_ModernModelReferences.end() || it->second.empty())
+        return;
+
+    const MtaSaModernModelReferenceHandle reference = it->second.back();
+    const MtaSaModernResult result = CCore::GetSingleton().ReleaseModernModelReference(reference);
+    if (result == MTA_SAMODERN_OK || result == MTA_SAMODERN_INVALID_HANDLE)
+    {
+        it->second.pop_back();
+        if (it->second.empty())
+            m_ModernModelReferences.erase(it);
+    }
+    else
+    {
+        OutputDebugLine(SString("Modern model lease release failed for %u (result %d)", usModelId, static_cast<int>(result)));
+    }
 #else
     CModelInfo* pModelInfo = m_pGame->GetModelInfo(usModelId);
     if (pModelInfo)
