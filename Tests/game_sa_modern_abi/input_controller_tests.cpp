@@ -1,4 +1,4 @@
-#include "MtaSaModernInputController.h"
+#include "MtaSaModernKeyEventRouter.h"
 
 #include <cstring>
 
@@ -128,37 +128,42 @@ int main()
     if (controller.SetControlState(MtaSaModernControlComposer::CONTROL_COUNT, true))
         return 3;
     controller.SetGameplayActive(true);
-    if (!controller.BindControl(100, MtaSaModernControlComposer::CONTROL_FORWARD) ||
-        !controller.BindControl(101, MtaSaModernControlComposer::CONTROL_FORWARD) ||
-        !controller.BindControl(102, MtaSaModernControlComposer::CONTROL_FIRE) ||
-        !controller.BindControl(105, MtaSaModernControlComposer::CONTROL_BACKWARD) ||
-        !controller.BindControl(106, MtaSaModernControlComposer::CONTROL_ZOOM_IN) ||
-        !controller.BindControl(107, MtaSaModernControlComposer::CONTROL_RADIO_SKIP) ||
-        !controller.SetBindingPressed(100, true) ||
-        !controller.SetBindingPressed(102, true))
+    MtaSaModernKeyEventRouter router(&controller);
+    if (!router.RegisterBinding(100, 0x57, MtaSaModernControlComposer::CONTROL_FORWARD) ||
+        !router.RegisterBinding(101, 0x26, MtaSaModernControlComposer::CONTROL_FORWARD) ||
+        !router.RegisterBinding(102, 0x01, MtaSaModernControlComposer::CONTROL_FIRE) ||
+        !router.RegisterBinding(105, 0x53, MtaSaModernControlComposer::CONTROL_BACKWARD, true) ||
+        !router.RegisterBinding(106, 0x78, MtaSaModernControlComposer::CONTROL_ZOOM_IN) ||
+        !router.RegisterBinding(107, 0x51, MtaSaModernControlComposer::CONTROL_RADIO_SKIP) ||
+        router.GetBindingCount() != 6)
         return 4;
+
+    // A physical key's GUI-ignore policy belongs to the key, not individual binds.
+    if (router.RegisterBinding(108, 0x78, MtaSaModernControlComposer::CONTROL_FIRE, true))
+        return 33;
+    if (!router.ProcessKeyEvent(0x57, true, MtaSaModernKeyEventPolicy::Context{}) ||
+        !router.ProcessKeyEvent(0x01, true, MtaSaModernKeyEventPolicy::Context{}))
+        return 34;
 
     MtaSaModernKeyEventPolicy::Context keyPolicy{};
     keyPolicy.guiInputVisible = true;
-    if (controller.ApplyBindingKeyEvent(106, true, keyPolicy))
+    if (router.ProcessKeyEvent(0x78, true, keyPolicy))
         return 22;
-    keyPolicy.ignoredByGui = true;
-    if (!controller.ApplyBindingKeyEvent(105, true, keyPolicy))
+    if (!router.ProcessKeyEvent(0x53, true, keyPolicy))
         return 23;
     // Key-up is allowed through GUI focus to avoid stuck controls.
-    keyPolicy.ignoredByGui = false;
-    if (!controller.ApplyBindingKeyEvent(105, false, keyPolicy))
+    if (!router.ProcessKeyEvent(0x53, false, keyPolicy))
         return 25;
 
     keyPolicy = {};
-    if (controller.ApplyBindingKeyEvent(107, true, keyPolicy) ||
-        controller.ApplyBindingKeyEvent(107, false, keyPolicy))
+    if (router.ProcessKeyEvent(0x51, true, keyPolicy) ||
+        router.ProcessKeyEvent(0x51, false, keyPolicy))
         return 32;
 
+    // Mouse-wheel zoom is a transient bind press, but never reaches the pad.
     keyPolicy = {};
     keyPolicy.mouseWheel = true;
-    keyPolicy.zoomControl = true;
-    if (controller.ApplyBindingKeyEvent(106, true, keyPolicy))
+    if (!router.ProcessKeyEvent(0x78, true, keyPolicy))
         return 26;
 
     g_current = {};
@@ -169,13 +174,13 @@ int main()
         return 5;
 
     // Releasing one of two binds mapped to forward keeps the control active.
-    if (!controller.SetBindingPressed(101, true) ||
-        !controller.SetBindingPressed(100, false))
+    if (!router.ProcessKeyEvent(0x26, true, MtaSaModernKeyEventPolicy::Context{}) ||
+        !router.ProcessKeyEvent(0x57, false, MtaSaModernKeyEventPolicy::Context{}))
         return 14;
     Tick(1);
     if (g_current.left_stick_y != -128)
         return 15;
-    if (!controller.SetBindingPressed(101, false))
+    if (!router.ProcessKeyEvent(0x26, false, MtaSaModernKeyEventPolicy::Context{}))
         return 16;
     Tick(1);
     if (g_current.left_stick_y != 0)
@@ -193,8 +198,8 @@ int main()
     if (controller.HandleCursorVisibilityTransition(true, true, true) ||
         controller.HandleCursorVisibilityTransition(false, true, false))
         return 29;
-    if (!controller.SetBindingPressed(100, true) ||
-        !controller.SetBindingPressed(102, true))
+    if (!router.ProcessKeyEvent(0x57, true, MtaSaModernKeyEventPolicy::Context{}) ||
+        !router.ProcessKeyEvent(0x01, true, MtaSaModernKeyEventPolicy::Context{}))
         return 30;
     Tick(1);
     if (g_current.left_stick_y != -128 || g_current.button_circle != 255)
@@ -225,10 +230,10 @@ int main()
 
     g_playerFlags = MTA_SAMODERN_ENTITY_FLAG_IN_VEHICLE;
     controller.ResetControls();
-    if (!controller.BindControl(103, MtaSaModernControlComposer::CONTROL_ACCELERATE) ||
-        !controller.BindControl(104, MtaSaModernControlComposer::CONTROL_HORN) ||
-        !controller.SetBindingPressed(103, true) ||
-        !controller.SetBindingPressed(104, true))
+    if (!router.RegisterBinding(103, 0x41, MtaSaModernControlComposer::CONTROL_ACCELERATE) ||
+        !router.RegisterBinding(104, 0x42, MtaSaModernControlComposer::CONTROL_HORN) ||
+        !router.ProcessKeyEvent(0x41, true, MtaSaModernKeyEventPolicy::Context{}) ||
+        !router.ProcessKeyEvent(0x42, true, MtaSaModernKeyEventPolicy::Context{}))
         return 9;
     Tick(4);
     if (g_current.button_cross != 255 || g_current.shock_button_l != 255 || !g_horn)
@@ -251,6 +256,7 @@ int main()
     if (g_current.right_stick_y != -73)
         return 12;
 
+    router.Clear();
     if (controller.Unregister() != MTA_SAMODERN_OK || controller.IsRegistered())
         return 13;
     return 0;
