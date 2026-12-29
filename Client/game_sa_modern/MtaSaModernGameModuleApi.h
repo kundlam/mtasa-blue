@@ -4,10 +4,18 @@
 
 #if defined(_WIN32)
 #define MTA_SAMODERN_GAME_MODULE_CALL __cdecl
+#if defined(MTA_SAMODERN_GAME_MODULE_BUILD)
 #if defined(__cplusplus)
 #define MTA_SAMODERN_GAME_MODULE_EXPORT extern "C" __declspec(dllexport)
 #else
 #define MTA_SAMODERN_GAME_MODULE_EXPORT __declspec(dllexport)
+#endif
+#else
+#if defined(__cplusplus)
+#define MTA_SAMODERN_GAME_MODULE_EXPORT extern "C" __declspec(dllimport)
+#else
+#define MTA_SAMODERN_GAME_MODULE_EXPORT __declspec(dllimport)
+#endif
 #endif
 #else
 #define MTA_SAMODERN_GAME_MODULE_CALL
