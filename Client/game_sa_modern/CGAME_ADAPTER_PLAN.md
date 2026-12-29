@@ -264,3 +264,27 @@ The intended `CKeyBinds` adapter will use the router as follows:
 6. On `OnLoseFocus`, invoke `OnLoseFocus` on the router after the normal MTA key-up processing, as a fail-safe against stale held input.
 
 The router is now an executable and testable input producer, but step 4 is not yet installed in `CKeyBinds::ProcessKeyStroke`. The current Core target is still excluded from x64; enabling the call site requires a wider Core migration and a tested ownership/lifecycle point for the router.
+
+
+### Control-domain transitions
+
+A direct comparison with `CKeyBinds::DoPostFramePulse` confirmed that the legacy path releases all `CONTROL_FOOT` binds when the local player enters a vehicle, and all `CONTROL_VEHICLE` binds when the player exits. The modern input controller now mirrors that transition:
+
+- Foot controls are reset on vehicle entry.
+- Vehicle controls are reset on vehicle exit.
+- The two `CONTROL_BOTH` actions (enter/exit and change camera) are preserved across the transition.
+- The mode transition is evaluated only with gameplay active and a valid local-player snapshot. A frontend/menu frame or missing player does not consume the transition.
+- The composer keeps its existing opposite-direction history; only the affected logical binds are released.
+
+### Core bind identity adapter
+
+`MtaSaModernCoreKeyBindAdapter` now provides the remaining lifetime seam for the eventual `CKeyBinds` hook:
+
+- It accepts a live bind object's address as an in-process identity token and assigns a generated nonzero 32-bit binding ID.
+- The object address is never passed through the game-module ABI. Only the generated numeric ID is stored by the input tracker.
+- It stores each bind's stable key token, control index, GUI-ignore property and active state through the wrapped router.
+- It supports registration, unregistration, active-state changes, ID lookup, key-event fan-out, focus-loss reset, global deactivation, and clear.
+- Binding IDs are allocated with wraparound and collision checks; the adapter has the same fixed 256-entry capacity as the router.
+- The Core caller must unregister before deleting a `CGTAControlBind`. Bulk/resource cleanup must unregister each affected bind or clear the adapter before releasing the corresponding objects.
+
+This adapter means the Core no longer needs to invent or truncate object pointers into IDs. The actual calls in `CKeyBinds::AddGTAControl`, `RemoveGTAControl`, `RemoveAllGTAControls`, `Remove`, `ClearCommandsAndControls`, and `ProcessKeyStroke` have not yet been patched; those call sites remain pending until the Core x64 build and its lifetime ownership path are ready.
