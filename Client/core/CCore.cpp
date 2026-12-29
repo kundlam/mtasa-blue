@@ -1111,10 +1111,11 @@ bool CCore::AttachModernGameModule(const char* modulePath)
     }
     readinessProbe.Reset();
 
+    // Start with gameplay input disabled. The first Core pulse will
+    // evaluate both host state and MTA-owned overlays before enabling it.
     m_pModernInputRuntime = new MtaSaModernCoreInputRuntime();
     if (!m_pModernInputRuntime->Attach(
-            m_ModernGameModule.GetModuleHandle(), *m_pKeyBinds,
-            (gameStateFlags & MTA_SAMODERN_GAME_STATE_GAMEPLAY_ACTIVE) != 0))
+            m_ModernGameModule.GetModuleHandle(), *m_pKeyBinds, false))
     {
         WriteDebugEvent("Modern game module is not ready for Core input attachment");
         if (!m_pModernInputRuntime->Shutdown())
@@ -1170,8 +1171,24 @@ bool CCore::SetModernGamePaused(bool paused) const
 bool CCore::IsModernGameplayActive() const
 {
     uint32_t flags = 0;
-    return GetModernGameState(&flags) &&
-           (flags & MTA_SAMODERN_GAME_STATE_GAMEPLAY_ACTIVE) != 0;
+    if (!GetModernGameState(&flags) ||
+        (flags & MTA_SAMODERN_GAME_STATE_GAMEPLAY_ACTIVE) == 0)
+        return false;
+
+    // The host knows about GTA's own pause/menu state, but it does not know
+    // about MTA's CEGUI overlays. Suppress gameplay controls while an MTA
+    // menu, console or chat-entry field owns keyboard focus.
+    if (m_pLocalGUI)
+    {
+        if (m_pLocalGUI->GetMainMenu() && m_pLocalGUI->GetMainMenu()->IsVisible())
+            return false;
+        if (m_pLocalGUI->GetConsole() && m_pLocalGUI->GetConsole()->IsVisible())
+            return false;
+        if (m_pLocalGUI->IsChatBoxInputEnabled())
+            return false;
+    }
+
+    return true;
 }
 
 bool CCore::IsModernFrontendActive() const
