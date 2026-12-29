@@ -68,7 +68,10 @@ int32_t MTA_SAMODERN_GAME_MODULE_CALL FakeGetEntityState(
     if (entity != 0x1234u)
         return MTA_SAMODERN_INVALID_HANDLE;
     stateOut->flags = MTA_SAMODERN_ENTITY_FLAG_IN_VEHICLE |
-        MTA_SAMODERN_ENTITY_FLAG_AIMING_GUN;
+        MTA_SAMODERN_ENTITY_FLAG_AIMING_GUN |
+        MTA_SAMODERN_ENTITY_FLAG_DEAD |
+        MTA_SAMODERN_ENTITY_FLAG_DETONATOR_EQUIPPED |
+        MTA_SAMODERN_ENTITY_FLAG_ENTERING_VEHICLE;
     stateOut->health = 100.0f;
     return MTA_SAMODERN_OK;
 }
@@ -211,7 +214,10 @@ int main()
     entityState.struct_size = sizeof(entityState);
     if (client.GetEntityState(localPlayer, &entityState) != MTA_SAMODERN_OK ||
         (entityState.flags & MTA_SAMODERN_ENTITY_FLAG_IN_VEHICLE) == 0 ||
-        (entityState.flags & MTA_SAMODERN_ENTITY_FLAG_AIMING_GUN) == 0)
+        (entityState.flags & MTA_SAMODERN_ENTITY_FLAG_AIMING_GUN) == 0 ||
+        (entityState.flags & MTA_SAMODERN_ENTITY_FLAG_DEAD) == 0 ||
+        (entityState.flags & MTA_SAMODERN_ENTITY_FLAG_DETONATOR_EQUIPPED) == 0 ||
+        (entityState.flags & MTA_SAMODERN_ENTITY_FLAG_ENTERING_VEHICLE) == 0)
         return 30;
 
     api.capabilities |= MTA_SAMODERN_CAP_LOCAL_PAD_INPUT;
