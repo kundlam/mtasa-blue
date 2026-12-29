@@ -1,6 +1,6 @@
 # sa_modern ↔ MTA x64 bridge: source-level integration map
 
-Status: source audit, versioned host contract, MTA-side API resolver/validator, typed consumer wrapper and ABI tests, and an initial sa_modern host export with lifecycle, frame, pause, read-only local-player snapshots and basic local-player mutation. The MTA CGame adapter, multiplayer adapter and playable client are still not implemented.
+Status: source audit, versioned host contract, MTA-side API resolver/validator, typed consumer wrapper and ABI tests, and an initial sa_modern host export with lifecycle/frame, pause, local-player snapshots/mutation, non-blocking DFF streaming and leased model references. The MTA CGame adapter, multiplayer adapter and playable client are still not implemented.
 
 ## Executive decision
 
@@ -80,7 +80,7 @@ The old x86 DLL names and build rules remain untouched. The new module names pre
 
 Do not expose sa_modern C++ classes, C++ standard-library types, RenderWare structures, or raw engine pointers directly across a DLL boundary. The engine is statically built into sa_modern, and its internal C++ ABI is not the same thing as MTA's SDK ABI.
 
-A versioned C ABI is defined in Client/sdk/game_sa_modern/MtaSaModernApi.h. The MTA-side consumer helper now exists in MtaSaModernApiClient.h/.cpp: it resolves MTA_SaModern_GetApi from the current Windows x64 process (or an explicit module handle), then validates ABI version, table size, required capabilities, and the function slots claimed by those capabilities. Standalone C11/C++ tests are in Tests/game_sa_modern_abi and a Windows x64 GitHub Actions workflow runs them. The host export MTA_SaModern_GetApi is implemented in the companion sa_modern fork (branch dev/mta-x64-host-api). It currently provides lifecycle, frame, pause, read-only local-player snapshots local-player transform/velocity/health/armour/visibility/collision setters, and non-blocking DFF model request/status queries. The MTA-side typed consumer wrapper exists, but no concrete CGame/CPlayerPed adapter consumes it yet.
+A versioned C ABI is defined in Client/sdk/game_sa_modern/MtaSaModernApi.h. The MTA-side consumer helper now exists in MtaSaModernApiClient.h/.cpp: it resolves MTA_SaModern_GetApi from the current Windows x64 process (or an explicit module handle), then validates ABI version, table size, required capabilities, and the function slots claimed by those capabilities. Standalone C11/C++ tests are in Tests/game_sa_modern_abi and a Windows x64 GitHub Actions workflow runs them. The host export MTA_SaModern_GetApi is implemented in the companion sa_modern fork (branch dev/mta-x64-host-api). It provides lifecycle/frame, pause, local-player snapshots and setters, non-blocking DFF model request/status queries, and model-reference leases backed by native model/TXD refcounts. The MTA-side typed consumer wrapper exists, but no concrete CGame/CPlayerPed adapter consumes it yet.
 
 Initial API groups, in implementation order:
 
@@ -88,7 +88,7 @@ Initial API groups, in implementation order:
 2. **Local player and time** — partially implemented: generation-checked local-player handle, world snapshot, frame counter, delta/time-step and elapsed game time. Basic local-player transform (position/heading), velocity, health/armour, visibility and collision changes are exposed through a separate capability; model changes, tasks, weapons and vehicle occupancy are not exposed.
 3. **Entity handles** — local-player mutation is implemented; remote ped/vehicle/object create/remove and remote entity mutation remain unavailable.
 4. **Input and control** — not implemented: remote-player control state, weapon/aim/fire state, animation/task selection and local-player input routing.
-5. **Streaming** — partially implemented: non-blocking DFF model request and loaded-state query. Requests can be prioritized, but they do not pin references. No model reference acquisition/release, model assignment, memory-pressure management or custom-archive model support is exposed.
+5. **Streaming** — partially implemented: non-blocking DFF model request and loaded-state query, plus a separate model-reference lease capability that pins the native model and TXD refcounts. Model assignment, memory-pressure management and custom-archive model support are not exposed.
 6. **Presentation** — not implemented: HUD/radar/chat/nametag overlay and renderer-neutral texture/material integration.
 
 Handles should be opaque fixed-width IDs (for example uint64_t), not DWORD* and not dereferenceable pointers. The API must reject stale handles and calls from the wrong thread. Every function should be optional only when a corresponding capability flag is absent; the adapter must not silently return fake success.
@@ -147,7 +147,7 @@ Do not call a milestone complete unless these pass:
 ## Current milestone
 
 - Source audit: complete enough to define the runtime boundary.
-- sa_modern host ABI v1: implemented for lifecycle, frame callbacks, pause, read-only local-player snapshots and basic local-player mutation; Windows x64 build validation is pending.
+- sa_modern host ABI v1: implemented for lifecycle/frame, pause, local-player snapshots/mutation, DFF streaming and model-reference leases; Windows x64 build validation is pending.
 - MTA-side ABI resolver/validator and typed consumer wrapper: implemented in the x64-only SDK target; latest host-table and wrapper test runs are pending.
 - Retail x86 local-player ownership semantics: audited and documented; modern CPlayerPed/CPed wrapper is not yet implemented.
 - x64 Core and concrete 137-method `CGame` adapter: not implemented.
