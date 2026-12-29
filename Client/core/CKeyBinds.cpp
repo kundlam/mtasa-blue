@@ -470,6 +470,13 @@ void CKeyBinds::OnLoseFocus()
             ProcessKeyStroke(key, false);
         }
     }
+
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    // The ordinary key-up events above are still delivered to Lua/commands.
+    // This final reset is a safety net for stale physical-key state.
+    if (m_pModernInputAdapter)
+        m_pModernInputAdapter->OnLoseFocus();
+#endif
 }
 
 bool CKeyBinds::ProcessCharacter(WPARAM wChar)
@@ -502,7 +509,11 @@ bool CKeyBinds::ProcessKeyStroke(const SBindableKey* pKey, bool bState)
     else
         bInputGoesToGUI = false;
 
-    if (m_pCore->IsCursorForcedVisible())
+    const bool bWasCursorForced = bIsCursorForced;
+    const bool bCursorForcedVisible = m_pCore->IsCursorForcedVisible();
+    const bool bCursorControlsToggled = m_pCore->IsCursorControlsToggled();
+
+    if (bCursorForcedVisible)
     {
         if (!bIsCursorForced)
         {
@@ -515,6 +526,14 @@ bool CKeyBinds::ProcessKeyStroke(const SBindableKey* pKey, bool bState)
     }
     else
         bIsCursorForced = false;
+
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    if (m_pModernInputAdapter)
+    {
+        m_pModernInputAdapter->HandleCursorVisibilityTransition(
+            bWasCursorForced, bCursorForcedVisible, bCursorControlsToggled);
+    }
+#endif
 
     if (pKey->iGTARelative == GTA_KEY_MSCROLLUP || pKey->iGTARelative == GTA_KEY_MSCROLLDOWN)
         m_bMouseWheel = true;
@@ -633,6 +652,27 @@ bool CKeyBinds::ProcessKeyStroke(const SBindableKey* pKey, bool bState)
         if (bState && strcmp(pKey->szKey, "v") == 0 && (GetKeyState(VK_CONTROL) & 0x8000))
             OnPaste(SharedUtil::GetClipboardText());
     }
+
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    if (m_pModernInputAdapter)
+    {
+        uint32_t keyToken = 0;
+        if (GetModernKeyToken(pKey, keyToken))
+        {
+            MtaSaModernKeyEventPolicy::Context context{};
+            context.allowed = bAllowed;
+            context.keyDown = bState;
+            context.menuVisible = m_pCore->IsMenuVisible();
+            context.guiInputVisible = m_pCore->GetConsole()->IsVisible() ||
+                                      m_pCore->IsChatInputEnabled() ||
+                                      m_pCore->GetGUI()->GetGUIInputEnabled();
+            context.cursorForcedVisible = bCursorForcedVisible;
+            context.cursorControlsToggled = bCursorControlsToggled;
+            context.mouseWheel = m_bMouseWheel;
+            m_pModernInputAdapter->ProcessKeyEvent(keyToken, bState, context);
+        }
+    }
+#endif
 
     m_bProcessingKeyStroke = false;
     RemoveDeletedBinds();
@@ -1285,6 +1325,13 @@ void CKeyBinds::CallGTAControlBind(CGTAControlBind* pBind, bool bState)
     // Set this binds state
     pBind->state = bState;
 
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    // Keep programmatic transitions (focus loss, mode switch, bulk reset) in
+    // sync with the modern tracker as well as ordinary physical key events.
+    if (m_pModernInputAdapter)
+        m_pModernInputAdapter->SetBindPressed(pBind, bState);
+#endif
+
     // If its keydown, or there isnt another bind for this control down
     if (bState || !GetMultiGTAControlState(pBind))
     {
@@ -1393,6 +1440,14 @@ bool CKeyBinds::SetControlEnabled(const char* szControl, bool bEnabled)
             else
                 pControl->bState = false;
 
+#if defined(MTA_SAMODERN_CORE_INPUT)
+            if (m_pModernInputAdapter)
+            {
+                uint32_t controlIndex = 0;
+                if (GetModernControlIndex(pControl, controlIndex))
+                    m_pModernInputAdapter->SetGameplayControlEnabled(controlIndex, bEnabled);
+            }
+#endif
             return true;
         }
     }
@@ -1424,6 +1479,11 @@ void CKeyBinds::SetAllControlsEnabled(bool bGameControls, bool bMTAControls, boo
         {
             ResetAllGTAControlStates();
         }
+
+#if defined(MTA_SAMODERN_CORE_INPUT)
+        if (m_pModernInputAdapter)
+            m_pModernInputAdapter->SetAllGameplayControlsEnabled(bEnabled);
+#endif
     }
     if (bMTAControls)
     {
