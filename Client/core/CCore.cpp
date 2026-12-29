@@ -1064,6 +1064,31 @@ bool CCore::AttachModernGameModule(const char* modulePath, bool gameplayActive)
         return false;
     }
 
+    // The host may have loaded the DLL before its runtime is ready. Do
+    // not register a frame callback until the host reports READY or RUNNING;
+    // callers may retry this attachment after the next host state transition.
+    MtaSaModernGameModuleClient readinessProbe;
+    MtaSaModernGameModuleApiError apiError = MTA_SAMODERN_GAME_MODULE_API_ERROR_NONE;
+    constexpr uint64_t requiredCapabilities =
+        MTA_SAMODERN_CAP_LIFECYCLE |
+        MTA_SAMODERN_CAP_FRAME_CALLBACKS |
+        MTA_SAMODERN_CAP_LOCAL_PLAYER |
+        MTA_SAMODERN_CAP_LOCAL_PAD_INPUT |
+        MTA_SAMODERN_CAP_PAD_UPDATE_CALLBACK;
+    uint32_t runtimeState = MTA_SAMODERN_STATE_STOPPED;
+    if (!readinessProbe.BindFromModule(
+            m_ModernGameModule.GetModuleHandle(), requiredCapabilities, &apiError) ||
+        readinessProbe.GetRuntimeState(&runtimeState) != MTA_SAMODERN_OK ||
+        (runtimeState != MTA_SAMODERN_STATE_READY &&
+         runtimeState != MTA_SAMODERN_STATE_RUNNING))
+    {
+        WriteDebugEvent("Modern game host is not ready; deferring Core input attachment");
+        readinessProbe.Reset();
+        m_ModernGameModule.UnloadModule();
+        return false;
+    }
+    readinessProbe.Reset();
+
     m_pModernInputRuntime = new MtaSaModernCoreInputRuntime();
     if (!m_pModernInputRuntime->Attach(
             m_ModernGameModule.GetModuleHandle(), *m_pKeyBinds, gameplayActive))
