@@ -27,8 +27,6 @@ struct MtaSaModernKeyEventPolicy
     {
         if (!context.allowed)
             return false;
-        if (context.mouseWheel && context.zoomControl)
-            return false;
         if (!context.keyDown)
             return true;
         if (context.menuVisible || (context.guiInputVisible && !context.ignoredByGui))
