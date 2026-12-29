@@ -274,6 +274,24 @@ MtaSaModernResult MtaSaModernGameApi::ReleaseModelReference(
     return m_api->release_model_reference(m_api->context, reference);
 }
 
+MtaSaModernResult MtaSaModernGameApi::SetLocalPlayerModel(
+    MtaSaModernEntityHandle player,
+    uint32_t modelId,
+    MtaSaModernModelReferenceHandle modelReference) const
+{
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
+    if (!HasCapability(MTA_SAMODERN_CAP_LOCAL_PLAYER_MODEL_ASSIGNMENT) ||
+        !m_api->set_local_player_model)
+        return MTA_SAMODERN_UNSUPPORTED;
+    if (player == MTA_SAMODERN_INVALID_ENTITY ||
+        modelReference == MTA_SAMODERN_INVALID_MODEL_REFERENCE)
+        return MTA_SAMODERN_INVALID_HANDLE;
+
+    return m_api->set_local_player_model(
+        m_api->context, player, modelId, modelReference);
+}
+
 MtaSaModernResult MtaSaModernGameApi::GetLocalPlayerState(
     MtaSaModernEntityState* stateOut) const
 {
