@@ -371,3 +371,8 @@ The guarded modern path therefore:
 - still requests client-side restreaming when asked, but reports UnloadModel as unsuccessful because the host ABI does not expose a force-unload operation.
 
 This is an intentional partial integration, not a replacement model manager. Resource custom-model loading, restreaming, TXD ownership and metadata-aware eviction must be migrated together before the Core x64 architecture exclusion can be removed.
+## Modern disconnect/reset boundary (2026-12-29)
+
+The legacy CModManager::TryStop path called CGameSA::Reset, which is not a single pause toggle. It restores camera fade, fire state, HUD visibility, vehicle/model properties, TXD overrides, world/building pools and the dynamic IPL world. The modern host ABI does not currently provide that complete operation, and its general restart APIs are not equivalent to this MTA-specific disconnect reset.
+
+The modern Core therefore does not call the legacy CGameSA::Reset implementation. It only requests SetWorldPaused(false) through the host before resetting the multiplayer and network modules. This prevents a stale pause after disconnect, but it is not a complete world restore. A dedicated host reset-for-disconnect API must be implemented and tested before disconnect/reconnect can be considered feature-complete.
