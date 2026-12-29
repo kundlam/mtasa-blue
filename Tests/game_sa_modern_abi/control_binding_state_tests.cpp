@@ -41,6 +41,11 @@ int main()
     if (!bindings.SetControlEnabled(FORWARD, false) ||
         !bindings.GetControlState(FORWARD, pressed) || pressed)
         return 16;
+    bool directControls[MtaSaModernControlComposer::CONTROL_COUNT]{};
+    directControls[FORWARD] = true;
+    bindings.MergeInto(directControls);
+    if (directControls[FORWARD])
+        return 18;
     if (!bindings.SetControlEnabled(FORWARD, true) ||
         !bindings.GetControlState(FORWARD, pressed) || !pressed)
         return 17;
