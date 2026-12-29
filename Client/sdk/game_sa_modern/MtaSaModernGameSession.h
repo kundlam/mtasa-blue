@@ -51,6 +51,9 @@ public:
         MtaSaModernApiError* errorOut = nullptr);
 
     MtaSaModernResult Stop();
+    MtaSaModernResult SetObserverCallbacks(
+        const MtaSaModernCallbacks* callbacks,
+        void* observerUser);
 
     MtaSaModernGameSessionState GetState() const noexcept;
     bool IsAttached() const noexcept;
@@ -75,6 +78,9 @@ private:
         void* user,
         const MtaSaModernFrameInfo* frame);
     static void MTA_SAMODERN_CALL OnHostEngineShutdown(void* user);
+    static void MTA_SAMODERN_CALL OnHostPadUpdated(
+        void* user,
+        const MtaSaModernFrameInfo* frame);
 
     std::atomic<uint32_t> m_state{
         static_cast<uint32_t>(MtaSaModernGameSessionState::DETACHED)};
