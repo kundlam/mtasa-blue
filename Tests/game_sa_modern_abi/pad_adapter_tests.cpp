@@ -11,6 +11,7 @@
 namespace
 {
 MtaSaModernControllerState g_padState{};
+MtaSaModernControllerState g_previousPadState{};
 
 int32_t MTA_SAMODERN_GAME_MODULE_CALL GetPadState(
     MtaSaModernControllerState* stateOut)
@@ -29,6 +30,15 @@ int32_t MTA_SAMODERN_GAME_MODULE_CALL SetPadState(
     g_padState = *state;
     return MTA_SAMODERN_OK;
 }
+}
+
+int32_t MTA_SAMODERN_GAME_MODULE_CALL SetPreviousPadState(
+    const MtaSaModernControllerState* state)
+{
+    if (!state)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
+    g_previousPadState = *state;
+    return MTA_SAMODERN_OK;
 }
 
 int main()
@@ -50,6 +60,7 @@ int main()
     api.capabilities = MTA_SAMODERN_CAP_LOCAL_PAD_INPUT;
     api.get_local_pad_state = &GetPadState;
     api.set_local_pad_state = &SetPadState;
+    api.set_local_pad_previous_state = &SetPreviousPadState;
 
     MtaSaModernGameModuleApiError error = MTA_SAMODERN_GAME_MODULE_API_ERROR_NONE;
     if (!client.BindApi(&api, MTA_SAMODERN_CAP_LOCAL_PAD_INPUT, &error))
@@ -74,6 +85,12 @@ int main()
         output.RightShoulder1 != 255 || output.ButtonCross != 255 ||
         output.m_bPedWalk != 1)
         return 8;
+
+    if (adapter.SnapshotCurrentAsPrevious() != MTA_SAMODERN_OK)
+        return 11;
+    if (g_previousPadState.left_stick_x != -127 ||
+        g_previousPadState.button_cross != 255)
+        return 12;
 
     if (adapter.WriteCurrent(nullptr) != MTA_SAMODERN_INVALID_ARGUMENT)
         return 9;
