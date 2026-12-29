@@ -1526,9 +1526,15 @@ void CCore::DestroyWeb()
 void CCore::UpdateIsWindowMinimized()
 {
     m_bIsWindowMinimized = IsIconic(GetHookedWindow()) ? true : false;
-    // Update CPU saver for when minimized and not connected
+#if !defined(MTA_SAMODERN_CORE_INPUT)
+    // Update the legacy multiplayer CPU saver and mirror policy. The modern
+    // host currently owns presentation and does not expose these controls.
     g_pCore->GetMultiplayer()->SetIsMinimizedAndNotConnected(m_bIsWindowMinimized && !IsConnected());
     g_pCore->GetMultiplayer()->SetMirrorsEnabled(!m_bIsWindowMinimized);
+#else
+    // Do not dereference or invoke MultiplayerSA from the modern Core path.
+    // A host-side minimized/presentation capability can replace this later.
+#endif
 
     // Enable timer if not connected at least once
     bool bEnableTimer = !m_bGettingIdleCallsFromMultiplayer;
