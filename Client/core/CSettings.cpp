@@ -438,7 +438,9 @@ CSettings::CSettings()
     ResetGuiPointers();
 
     CClientVariables& clientVars = CClientVariables::GetSingleton();
-    CGameSettings*    gameSettings = CCore::GetSingleton().GetGame()->GetSettings();
+#if !defined(MTA_SAMODERN_CORE_INPUT)
+    CGameSettings* gameSettings = CCore::GetSingleton().GetGame()->GetSettings();
+#endif
 
     float fRadioVolume = 0.0f;
     float fSFXVolume = 0.0f;
@@ -451,7 +453,12 @@ CSettings::CSettings()
     }
     else
     {
+#if defined(MTA_SAMODERN_CORE_INPUT)
+        // No legacy GTA audio settings service is exposed by the modern host.
+        fRadioVolume = 1.0f;
+#else
         fRadioVolume = (float)gameSettings->GetRadioVolume() / 64.0f;
+#endif
         CVARS_SET("radiovolume", fRadioVolume);
     }
 
@@ -461,7 +468,11 @@ CSettings::CSettings()
     }
     else
     {
+#if defined(MTA_SAMODERN_CORE_INPUT)
+        fSFXVolume = 1.0f;
+#else
         fSFXVolume = (float)gameSettings->GetSFXVolume() / 64.0f;
+#endif
         CVARS_SET("sfxvolume", fSFXVolume);
     }
 
@@ -1456,11 +1467,17 @@ void CSettings::CreateGUI()
     m_pCheckBoxShowUnsafeResolutions->AutoSize(NULL, 20.0f);
 
 #ifndef SHOWALLSETTINGS
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    // Resolution safety metadata belongs to the host renderer, not game_sa.
+    m_pCheckBoxShowUnsafeResolutions->SetVisible(false);
+    fPosY -= 20.0f;
+#else
     if (!CCore::GetSingleton().GetGame()->GetSettings()->HasUnsafeResolutions())
     {
         m_pCheckBoxShowUnsafeResolutions->SetVisible(false);
         fPosY -= 20.0f;
     }
+#endif
 #endif
 
     m_pCheckBoxHighDetailVehicles = reinterpret_cast<CGUICheckBox*>(pManager->CreateCheckBox(pTabVideo, _("Render vehicles always in high detail"), true));
@@ -3862,6 +3879,16 @@ void CSettings::Initialize()
 
 void CSettings::SetVisible(bool bVisible)
 {
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    if (bVisible)
+    {
+        CCore::GetSingleton().ShowMessageBox(
+            _("Settings unavailable"),
+            _("The modern game backend does not expose the legacy GTA settings services yet."),
+            MB_BUTTON_OK | MB_ICON_INFO);
+        return;
+    }
+#endif
     // Hide / show the form
     m_pWindow->SetVisible(bVisible);
 
