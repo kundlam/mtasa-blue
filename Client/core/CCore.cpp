@@ -1075,7 +1075,8 @@ bool CCore::AttachModernGameModule(const char* modulePath, bool gameplayActive)
         MTA_SAMODERN_CAP_FRAME_CALLBACKS |
         MTA_SAMODERN_CAP_LOCAL_PLAYER |
         MTA_SAMODERN_CAP_LOCAL_PAD_INPUT |
-        MTA_SAMODERN_CAP_PAD_UPDATE_CALLBACK;
+        MTA_SAMODERN_CAP_PAD_UPDATE_CALLBACK |
+        MTA_SAMODERN_CAP_CONTROLLER_CONFIG;
     uint32_t runtimeState = MTA_SAMODERN_STATE_STOPPED;
     if (!readinessProbe.BindFromModule(
             m_ModernGameModule.GetModuleHandle(), requiredCapabilities, &apiError) ||
