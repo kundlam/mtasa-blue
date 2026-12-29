@@ -1530,6 +1530,35 @@ void CCore::DoPostFramePulse()
         m_pGUI->SelectInputHandlers(INPUT_CORE);
     }
 
+    // Attach before evaluating the frontend state. The first Core frame
+    // must not miss frontend startup bookkeeping while sa_modern is becoming
+    // ready; otherwise m_menuFrame never reaches the network initialization.
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    // The sa_modern bootstrap supplies the module path to this process.
+    // Retry while the host is starting; AttachModernGameModule verifies that
+    // the host has reached READY/RUNNING before registering any callbacks.
+    if (!m_pModernInputRuntime && !m_ModernGameModule.IsOk())
+    {
+        const ULONGLONG now = GetTickCount64_();
+        if (now >= m_uiNextModernAttachAttempt)
+        {
+            m_uiNextModernAttachAttempt = now + 1000;
+
+            char modulePath[MAX_PATH] = {};
+            const DWORD pathLength = GetEnvironmentVariableA(
+                "MTA_SAMODERN_MODULE", modulePath, static_cast<DWORD>(sizeof(modulePath)));
+            if (pathLength > 0 && pathLength < static_cast<DWORD>(sizeof(modulePath)))
+            {
+                AttachModernGameModule(modulePath);
+            }
+        }
+    }
+    else if (m_pModernInputRuntime && m_pModernInputRuntime->IsAttached())
+    {
+        SetModernGameplayActive(IsModernGameplayActive());
+    }
+#endif
+
     // This is the first frame in the menu?
 #if defined(MTA_SAMODERN_CORE_INPUT)
     const bool isFrontend = IsModernFrontendActive();
@@ -1622,31 +1651,6 @@ void CCore::DoPostFramePulse()
     GetJoystickManager()->DoPulse();  // Note: This may indirectly call CMessageLoopHook::ProcessMessage
     m_pKeyBinds->DoPostFramePulse();
 
-#if defined(MTA_SAMODERN_CORE_INPUT)
-    // The sa_modern bootstrap supplies the module path to this process.
-    // Retry while the host is starting; AttachModernGameModule verifies that
-    // the host has reached READY/RUNNING before registering any callbacks.
-    if (!m_pModernInputRuntime && !m_ModernGameModule.IsOk())
-    {
-        const ULONGLONG now = GetTickCount64_();
-        if (now >= m_uiNextModernAttachAttempt)
-        {
-            m_uiNextModernAttachAttempt = now + 1000;
-
-            char modulePath[MAX_PATH] = {};
-            const DWORD pathLength = GetEnvironmentVariableA(
-                "MTA_SAMODERN_MODULE", modulePath, static_cast<DWORD>(sizeof(modulePath)));
-            if (pathLength > 0 && pathLength < static_cast<DWORD>(sizeof(modulePath)))
-            {
-                AttachModernGameModule(modulePath);
-            }
-        }
-    }
-    else if (m_pModernInputRuntime && m_pModernInputRuntime->IsAttached())
-    {
-        SetModernGameplayActive(IsModernGameplayActive());
-    }
-#endif
 
     if (m_pWebCore)
         m_pWebCore->DoPulse();
