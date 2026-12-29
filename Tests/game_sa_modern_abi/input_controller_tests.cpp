@@ -351,6 +351,29 @@ int main()
     if (g_current.right_stick_y != -73)
         return 12;
 
+    // A wheel event outside gameplay is consumed by the next pad callback and
+    // must not suppress a normal zoom key after gameplay resumes.
+    controller.SetGameplayActive(false);
+    MtaSaModernKeyEventPolicy::Context wheelWhileInactive{};
+    wheelWhileInactive.mouseWheel = true;
+    if (router.ProcessKeyEvent(0x77, true, wheelWhileInactive))
+        return 56;
+    Tick(7);
+
+    g_playerExists = true;
+    g_playerFlags = MTA_SAMODERN_ENTITY_FLAG_AIMING_GUN;
+    controller.SetGameplayActive(true);
+    if (!router.ProcessKeyEvent(0x78, true, MtaSaModernKeyEventPolicy::Context{}))
+        return 57;
+    Tick(8);
+    if (g_current.left_shoulder2 != 255)
+        return 58;
+    if (!router.ProcessKeyEvent(0x78, false, MtaSaModernKeyEventPolicy::Context{}))
+        return 59;
+    Tick(9);
+    if (g_current.left_shoulder2 != 0)
+        return 60;
+
     router.Clear();
     if (controller.Unregister() != MTA_SAMODERN_OK || controller.IsRegistered())
         return 13;
