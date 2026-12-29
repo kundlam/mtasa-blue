@@ -1,4 +1,5 @@
 #include "MtaSaModernApi.h"
+#include "MtaSaModernApiClient.h"
 #include "MtaSaModernGameModuleApi.h"
 #include "MtaSaModernGameModuleClient.h"
 
