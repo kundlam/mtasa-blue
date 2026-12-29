@@ -1,4 +1,4 @@
-#include "MtaSaModernGameApi.h"
+#include "MtaSaModernGameSession.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -8,6 +8,9 @@
 namespace
 {
     int g_failures = 0;
+    MtaSaModernCallbacks g_fakeHostCallbacks{};
+    void* g_fakeHostCallbacksUser = nullptr;
+    uint32_t g_fakeSetCallbacksCalls = 0;
     bool g_lastPaused = false;
     MtaSaModernTransform g_lastTransform{};
     MtaSaModernVec3 g_lastVelocity{};
@@ -47,8 +50,23 @@ namespace
         return MTA_SAMODERN_OK;
     }
 
-    MtaSaModernResult MTA_SAMODERN_CALL SetCallbacks(void*, const MtaSaModernCallbacks*, void*)
+    MtaSaModernResult MTA_SAMODERN_CALL SetCallbacks(
+        void*,
+        const MtaSaModernCallbacks* callbacks,
+        void* user)
     {
+        ++g_fakeSetCallbacksCalls;
+        if (!callbacks)
+        {
+            g_fakeHostCallbacks = {};
+            g_fakeHostCallbacksUser = nullptr;
+            return MTA_SAMODERN_OK;
+        }
+        if (callbacks->struct_size < offsetof(MtaSaModernCallbacks, on_engine_ready))
+            return MTA_SAMODERN_INVALID_ARGUMENT;
+
+        g_fakeHostCallbacks = *callbacks;
+        g_fakeHostCallbacksUser = user;
         return MTA_SAMODERN_OK;
     }
 
@@ -565,6 +583,137 @@ MtaSaModernApi& HostApi()
         CHECK(gameApi.ReleaseModelReference(second) == MTA_SAMODERN_OK);
     }
 
+    struct SessionObserverStats
+    {
+        uint32_t readyCalls = 0;
+        uint32_t frameCalls = 0;
+        uint32_t beforeRenderCalls = 0;
+        uint32_t shutdownCalls = 0;
+        MtaSaModernFrameInfo lastFrame{};
+    };
+
+    void MTA_SAMODERN_CALL OnSessionReady(void* user)
+    {
+        auto* stats = static_cast<SessionObserverStats*>(user);
+        if (stats)
+            ++stats->readyCalls;
+    }
+
+    void MTA_SAMODERN_CALL OnSessionFrame(
+        void* user,
+        const MtaSaModernFrameInfo* frame)
+    {
+        auto* stats = static_cast<SessionObserverStats*>(user);
+        if (!stats || !frame)
+            return;
+        ++stats->frameCalls;
+        stats->lastFrame = *frame;
+    }
+
+    void MTA_SAMODERN_CALL OnSessionBeforeRender(
+        void* user,
+        const MtaSaModernFrameInfo* frame)
+    {
+        auto* stats = static_cast<SessionObserverStats*>(user);
+        if (!stats || !frame)
+            return;
+        ++stats->beforeRenderCalls;
+    }
+
+    void MTA_SAMODERN_CALL OnSessionShutdown(void* user)
+    {
+        auto* stats = static_cast<SessionObserverStats*>(user);
+        if (stats)
+            ++stats->shutdownCalls;
+    }
+
+    void TestMtaSaModernGameSessionLifecycle()
+    {
+        const MtaSaModernApi api = MakeLifecycleApi();
+        MtaSaModernGameSession session;
+        SessionObserverStats stats;
+        MtaSaModernCallbacks observer{};
+        observer.struct_size = static_cast<uint32_t>(sizeof(observer));
+        observer.on_engine_ready = &OnSessionReady;
+        observer.on_frame_begin = &OnSessionFrame;
+        observer.on_before_render = &OnSessionBeforeRender;
+        observer.on_engine_shutdown = &OnSessionShutdown;
+
+        g_fakeHostCallbacks = {};
+        g_fakeHostCallbacksUser = nullptr;
+        g_fakeSetCallbacksCalls = 0;
+
+        MtaSaModernApiError error = MTA_SAMODERN_API_ERROR_NONE;
+        CHECK(session.StartWithApi(
+            &api,
+            MTA_SAMODERN_CAP_LIFECYCLE |
+                MTA_SAMODERN_CAP_FRAME_CALLBACKS,
+            &observer,
+            &stats,
+            &error));
+        CHECK(error == MTA_SAMODERN_API_ERROR_NONE);
+        CHECK(session.IsAttached());
+        CHECK(session.GetState() == MtaSaModernGameSessionState::READY);
+        CHECK(stats.readyCalls == 1);
+        CHECK(g_fakeSetCallbacksCalls == 1);
+        CHECK(g_fakeHostCallbacks.on_frame_begin != nullptr);
+        CHECK(g_fakeHostCallbacksUser == &session);
+
+        MtaSaModernFrameInfo frame{};
+        frame.struct_size = static_cast<uint32_t>(sizeof(frame));
+        frame.frame_number = 77;
+        frame.delta_seconds = 0.02;
+        frame.elapsed_seconds = 9.5;
+
+        g_fakeHostCallbacks.on_frame_begin(g_fakeHostCallbacksUser, &frame);
+        CHECK(session.GetState() == MtaSaModernGameSessionState::RUNNING);
+        CHECK(stats.frameCalls == 1);
+        CHECK(stats.lastFrame.frame_number == 77);
+
+        g_fakeHostCallbacks.on_before_render(g_fakeHostCallbacksUser, &frame);
+        CHECK(stats.beforeRenderCalls == 1);
+
+        CHECK(session.Stop() == MTA_SAMODERN_OK);
+        CHECK(!session.IsAttached());
+        CHECK(session.GetState() == MtaSaModernGameSessionState::STOPPED);
+        CHECK(g_fakeSetCallbacksCalls == 2);
+        CHECK(g_fakeHostCallbacks.on_frame_begin == nullptr);
+        CHECK(g_fakeHostCallbacksUser == nullptr);
+        CHECK(stats.shutdownCalls == 0);
+    }
+
+    void TestMtaSaModernGameSessionShutdownCallback()
+    {
+        const MtaSaModernApi api = MakeLifecycleApi();
+        MtaSaModernGameSession session;
+        SessionObserverStats stats;
+        MtaSaModernCallbacks observer{};
+        observer.struct_size = static_cast<uint32_t>(sizeof(observer));
+        observer.on_engine_shutdown = &OnSessionShutdown;
+
+        g_fakeHostCallbacks = {};
+        g_fakeHostCallbacksUser = nullptr;
+
+        CHECK(session.StartWithApi(
+            &api,
+            MTA_SAMODERN_CAP_LIFECYCLE |
+                MTA_SAMODERN_CAP_FRAME_CALLBACKS,
+            &observer,
+            &stats,
+            nullptr));
+        CHECK(session.IsAttached());
+        CHECK(g_fakeHostCallbacks.on_engine_shutdown != nullptr);
+
+        const MtaSaModernEngineShutdownCallback shutdownCallback =
+            g_fakeHostCallbacks.on_engine_shutdown;
+        void* shutdownUser = g_fakeHostCallbacksUser;
+        shutdownCallback(shutdownUser);
+
+        CHECK(stats.shutdownCalls == 1);
+        CHECK(!session.IsAttached());
+        CHECK(session.GetState() == MtaSaModernGameSessionState::STOPPED);
+    }
+
     void TestHighLevelConsumerWrapper()
     {
         MtaSaModernApi api = MakeLocalPlayerMutationApi();
@@ -739,6 +888,8 @@ int main()
     TestAcceptsAppendedFutureFields();
     TestAcceptsOlderV1TableWithLifecycleAndFrameOnly();
     TestRejectsTruncatedLocalPlayerMutationTable();
+    TestMtaSaModernGameSessionLifecycle();
+    TestMtaSaModernGameSessionShutdownCallback();
     TestHighLevelConsumerWrapper();
     TestHighLevelWrapperReportsUnsupportedCapability();
 
