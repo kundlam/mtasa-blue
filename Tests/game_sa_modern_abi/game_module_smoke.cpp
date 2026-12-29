@@ -58,6 +58,10 @@ int main()
         return 11;
     if (api->get_runtime_state(nullptr) != MTA_SAMODERN_NOT_READY)
         return 22;
+    MtaSaModernCallbacks callbacks{};
+    callbacks.struct_size = sizeof(callbacks);
+    if (api->set_callbacks(&callbacks, nullptr) != MTA_SAMODERN_NOT_READY)
+        return 25;
     MtaSaModernControllerState padState{};
     if (api->get_local_pad_state(&padState) != MTA_SAMODERN_NOT_READY ||
         api->set_local_pad_state(&padState) != MTA_SAMODERN_NOT_READY)
