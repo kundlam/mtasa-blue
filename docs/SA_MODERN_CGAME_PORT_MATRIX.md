@@ -44,6 +44,8 @@ This is a source-derived implementation inventory for the MTA x64 game adapter. 
 
 ## Adapter staging
 
+The actual deathmatch constructor call sequence and its 57 Multiplayer / 14 GUI input dependencies are recorded in [the deathmatch bootstrap audit](SA_MODERN_DEATHMATCH_BOOTSTRAP.md). The Core platform/renderer teardown blockers are recorded in [the Core embedding audit](SA_MODERN_CORE_EMBEDDING.md).
+
 ### Stage A — loadable game module and Core session
 
 - Export the factory expected by `CCore::CreateGame`, construct a concrete x64 `CGame` adapter and connect it to `MtaSaModernGameSession`.
