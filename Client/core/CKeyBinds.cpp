@@ -356,6 +356,19 @@ bool CKeyBinds::AttachModernInputAdapter(MtaSaModernCoreKeyBindAdapter* adapter)
             return false;
         }
     }
+
+    // The global GTA-control table may already contain disabled controls when
+    // the modern producer attaches; mirror that policy before accepting input.
+    for (uint32_t control = 0;
+         control < MtaSaModernControlComposer::CONTROL_COUNT; ++control)
+    {
+        if (!adapter->SetGameplayControlEnabled(control, g_bcControls[control].bEnabled))
+        {
+            adapter->Clear();
+            m_pModernInputAdapter = nullptr;
+            return false;
+        }
+    }
     return true;
 }
 
@@ -509,9 +522,11 @@ bool CKeyBinds::ProcessKeyStroke(const SBindableKey* pKey, bool bState)
     else
         bInputGoesToGUI = false;
 
+#if defined(MTA_SAMODERN_CORE_INPUT)
     const bool bWasCursorForced = bIsCursorForced;
-    const bool bCursorForcedVisible = m_pCore->IsCursorForcedVisible();
     const bool bCursorControlsToggled = m_pCore->IsCursorControlsToggled();
+#endif
+    const bool bCursorForcedVisible = m_pCore->IsCursorForcedVisible();
 
     if (bCursorForcedVisible)
     {
