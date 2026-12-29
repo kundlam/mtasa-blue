@@ -651,6 +651,10 @@ void CKeyBinds::Remove(KeyBindContainer::iterator& iter)
 {
     KeyBindPtr& keyBind = *iter;
 
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    UnregisterModernControlBind(keyBind.get());
+#endif
+
     // If this is an active chatbox bind, delete it so it won't be called on next frame
     if (m_pChatBoxBind == keyBind.get())
         m_pChatBoxBind = nullptr;
@@ -663,12 +667,23 @@ void CKeyBinds::Remove(KeyBindContainer::iterator& iter)
 
 void CKeyBinds::RemoveDeletedBinds()
 {
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    for (const KeyBindPtr& bind : m_binds)
+    {
+        if (bind->isBeingDeleted)
+            UnregisterModernControlBind(bind.get());
+    }
+#endif
     const auto predicate = [](const KeyBindPtr& bind) { return bind->isBeingDeleted; };
     m_binds.erase(std::remove_if(m_binds.begin(), m_binds.end(), predicate), m_binds.end());
 }
 
 void CKeyBinds::ClearCommandsAndControls()
 {
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    if (m_pModernInputAdapter)
+        m_pModernInputAdapter->Clear();
+#endif
     const auto predicate = [](const KeyBindPtr& bind)
     {
         if (bind->isBeingDeleted)
