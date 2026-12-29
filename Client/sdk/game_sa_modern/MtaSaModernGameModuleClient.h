@@ -39,6 +39,7 @@ public:
     MtaSaModernResult Stop() const;
     uint32_t GetState() const;
     MtaSaModernResult GetRuntimeState(uint32_t* stateOut) const;
+    MtaSaModernResult GetControllerKey(uint32_t action, uint32_t controllerType, int32_t* keyOut) const;
     MtaSaModernResult GetLocalPadState(MtaSaModernControllerState* stateOut) const;
     MtaSaModernResult SetLocalPadState(const MtaSaModernControllerState* state) const;
     MtaSaModernResult SetLocalPadPreviousState(const MtaSaModernControllerState* state) const;
