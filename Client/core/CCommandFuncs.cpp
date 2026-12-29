@@ -228,7 +228,7 @@ void CCommandFuncs::Connect(const char* szParameters)
     }
 
     // Verify and convert the port number
-    int iPort = szPort ? atoi(szPort) : 22003;
+    int iPort = szPort ? atoi(szPort) : MtaFixedServer::kServerPort;
     if (iPort <= 0 || iPort > 0xFFFF)
     {
         CCore::GetSingleton().GetConsole()->Print(_("connect: Bad port number"));
