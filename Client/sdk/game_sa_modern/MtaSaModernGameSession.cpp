@@ -313,9 +313,13 @@ MtaSaModernResult MtaSaModernGameSession::SetObserverCallbacks(
 
     MtaSaModernApiError error = MTA_SAMODERN_API_ERROR_NONE;
     if (!CopyObserverCallbacks(callbacks, &error))
+    {
+        m_observerCallbacks = previousCallbacks;
+        m_observerUser = previousUser;
         return error == MTA_SAMODERN_API_ERROR_CAPABILITY_MISSING
             ? MTA_SAMODERN_UNSUPPORTED
             : MTA_SAMODERN_INVALID_ARGUMENT;
+    }
 
     m_observerUser = callbacks ? observerUser : nullptr;
 
