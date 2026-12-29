@@ -771,11 +771,14 @@ MtaSaModernApi& HostApi()
         CHECK(stats.lastFrame.frame_number == 77);
         g_fakeHostCallbacks.on_pad_updated(g_fakeHostCallbacksUser, &frame);
         CHECK(stats.padUpdatedCalls == 1);
+        CHECK(session.SetObserverCallbacks(&observer, &stats) ==
+              MTA_SAMODERN_OK);
+        CHECK(g_fakeSetCallbacksCalls == 2);
 
         CHECK(session.Stop() == MTA_SAMODERN_OK);
         CHECK(!session.IsAttached());
         CHECK(session.GetState() == MtaSaModernGameSessionState::STOPPED);
-        CHECK(g_fakeSetCallbacksCalls == 2);
+        CHECK(g_fakeSetCallbacksCalls == 3);
         CHECK(g_fakeHostCallbacks.on_frame_begin == nullptr);
         CHECK(g_fakeHostCallbacksUser == nullptr);
         CHECK(stats.shutdownCalls == 0);
