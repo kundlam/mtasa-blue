@@ -293,6 +293,17 @@ namespace
         return MTA_SAMODERN_OK;
     }
 
+    MtaSaModernResult MTA_SAMODERN_CALL GetGameState(
+        void*, uint32_t* flagsOut)
+    {
+        if (!flagsOut)
+            return MTA_SAMODERN_INVALID_ARGUMENT;
+        *flagsOut = MTA_SAMODERN_GAME_STATE_FRONTEND |
+                    MTA_SAMODERN_GAME_STATE_MENU_OPEN |
+                    MTA_SAMODERN_GAME_STATE_LOCAL_PLAYER;
+        return MTA_SAMODERN_OK;
+    }
+
 MtaSaModernApi MakeLifecycleApi()
     {
         MtaSaModernApi api{};
@@ -377,6 +388,14 @@ MtaSaModernApi MakeLocalPlayerMutationApi()
         MtaSaModernApi api = MakeLifecycleApi();
         api.capabilities |= MTA_SAMODERN_CAP_CONTROLLER_CONFIG;
         api.get_controller_key = &GetControllerKey;
+        return api;
+    }
+
+    MtaSaModernApi MakeGameStateApi()
+    {
+        MtaSaModernApi api = MakeLifecycleApi();
+        api.capabilities |= MTA_SAMODERN_CAP_GAME_STATE;
+        api.get_game_state = &GetGameState;
         return api;
     }
 
@@ -587,6 +606,31 @@ MtaSaModernApi& HostApi()
         CHECK(gameApi.ReleaseModelReference(
                   MTA_SAMODERN_INVALID_MODEL_REFERENCE) ==
               MTA_SAMODERN_INVALID_HANDLE);
+    }
+
+    void TestGameStateCapability()
+    {
+        const MtaSaModernApi api = MakeGameStateApi();
+        CHECK(MtaSaModernValidateApi(
+                  &api, MTA_SAMODERN_CAP_GAME_STATE) ==
+              MTA_SAMODERN_API_ERROR_NONE);
+
+        MtaSaModernApi incomplete = api;
+        incomplete.get_game_state = nullptr;
+        CHECK(MtaSaModernValidateApi(&incomplete, 0) ==
+              MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING);
+
+        MtaSaModernGameApi gameApi;
+        MtaSaModernApiError error = MTA_SAMODERN_API_ERROR_NONE;
+        CHECK(gameApi.BindApi(&api, MTA_SAMODERN_CAP_GAME_STATE, &error));
+        CHECK(error == MTA_SAMODERN_API_ERROR_NONE);
+
+        uint32_t flags = 0;
+        CHECK(gameApi.GetGameState(&flags) == MTA_SAMODERN_OK);
+        CHECK(flags == (MTA_SAMODERN_GAME_STATE_FRONTEND |
+                        MTA_SAMODERN_GAME_STATE_MENU_OPEN |
+                        MTA_SAMODERN_GAME_STATE_LOCAL_PLAYER));
+        CHECK(gameApi.GetGameState(nullptr) == MTA_SAMODERN_INVALID_ARGUMENT);
     }
 
     void TestControllerConfigCapability()
@@ -1228,6 +1272,7 @@ int main()
     TestHighLevelModelReferenceLeases();
     TestLocalPadInputCapability();
     TestControllerConfigCapability();
+    TestGameStateCapability();
     TestValidLocalPlayerModelAssignmentTable();
     TestRejectsModelAssignmentWithoutDependencies();
     TestRejectsModelAssignmentWithoutFunction();
