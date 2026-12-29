@@ -129,12 +129,18 @@ public:
 
     bool SetBindingEnabled(uint32_t bindingId, bool enabled) noexcept
     {
-        return m_bindings.SetEnabled(bindingId, enabled);
+        if (!m_bindings.SetEnabled(bindingId, enabled))
+            return false;
+        if (!enabled)
+            m_bindings.SetPressed(bindingId, false);
+        return true;
     }
 
     void SetAllBindingsEnabled(bool enabled) noexcept
     {
         m_bindings.SetAllEnabled(enabled);
+        if (!enabled)
+            m_bindings.ResetPressedStates();
     }
 
     bool SetGameplayControlEnabled(uint32_t control, bool enabled) noexcept
