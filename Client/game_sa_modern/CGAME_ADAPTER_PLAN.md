@@ -359,3 +359,14 @@ The modern CKeyBinds source hooks are now connected to the adapter: bind object 
 ## Host game-state capability
 
 The host API exposes MTA_SAMODERN_CAP_GAME_STATE and get_game_state(). On the game thread it reports main frontend, menu-open, local-player-present, gameplay-active, cutscene and paused flags using the host's actual menu manager, cutscene manager, timer and local-player snapshot. The module client validates and forwards this query; Core requires it before registering the modern pad callback. CCore uses it for the gameplay input gate, frontend initialization, and chat-input eligibility instead of reading the legacy CGame system state on the modern path. The current capability is part of host ABI v2 and the MTA client/module tests cover forwarding, null arguments and not-ready behavior.
+## Modern Core model-cache safety boundary (2026-12-29)
+
+The legacy CModelCacheManager is not a valid x64 implementation: its budget calculation reads the retail 32-bit address 0x08A5A80, its refcount decisions require CModelInfo, and its eviction policy reads streaming flags, loaded ped/vehicle group counts, model types and the current world area. A modern model-reference lease does not expose those facts.
+
+The guarded modern path therefore:
+- does not run the bulk GTA upgrade preload loop;
+- does not read the retail streaming-memory address or run the legacy ped/vehicle cache-eviction algorithm;
+- does not mutate legacy model refcounts;
+- still requests client-side restreaming when asked, but reports UnloadModel as unsuccessful because the host ABI does not expose a force-unload operation.
+
+This is an intentional safe degradation, not a replacement model manager. The next implementation must use host-owned model-reference handles with explicit lifetime tracking and add the metadata needed to make eviction decisions (or keep eviction disabled). Resource model loading, restreaming and TXD ownership must be migrated together before the Core x64 architecture exclusion can be removed.
