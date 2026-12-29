@@ -1049,7 +1049,7 @@ T* CreateModule(CModuleLoader& m_Loader, const SString& strName, const SString& 
 
 
 #if defined(MTA_SAMODERN_CORE_INPUT)
-bool CCore::AttachModernGameModule(const char* modulePath, bool gameplayActive)
+bool CCore::AttachModernGameModule(const char* modulePath)
 {
     if (!modulePath || !*modulePath || !m_pKeyBinds ||
         m_ModernGameModule.IsOk() || m_pModernInputRuntime)
@@ -1076,13 +1076,16 @@ bool CCore::AttachModernGameModule(const char* modulePath, bool gameplayActive)
         MTA_SAMODERN_CAP_LOCAL_PLAYER |
         MTA_SAMODERN_CAP_LOCAL_PAD_INPUT |
         MTA_SAMODERN_CAP_PAD_UPDATE_CALLBACK |
-        MTA_SAMODERN_CAP_CONTROLLER_CONFIG;
+        MTA_SAMODERN_CAP_CONTROLLER_CONFIG |
+        MTA_SAMODERN_CAP_GAME_STATE;
     uint32_t runtimeState = MTA_SAMODERN_STATE_STOPPED;
+    uint32_t gameStateFlags = 0;
     if (!readinessProbe.BindFromModule(
             m_ModernGameModule.GetModuleHandle(), requiredCapabilities, &apiError) ||
         readinessProbe.GetRuntimeState(&runtimeState) != MTA_SAMODERN_OK ||
         (runtimeState != MTA_SAMODERN_STATE_READY &&
-         runtimeState != MTA_SAMODERN_STATE_RUNNING))
+         runtimeState != MTA_SAMODERN_STATE_RUNNING) ||
+        readinessProbe.GetGameState(&gameStateFlags) != MTA_SAMODERN_OK)
     {
         WriteDebugEvent("Modern game host is not ready; deferring Core input attachment");
         readinessProbe.Reset();
@@ -1093,7 +1096,8 @@ bool CCore::AttachModernGameModule(const char* modulePath, bool gameplayActive)
 
     m_pModernInputRuntime = new MtaSaModernCoreInputRuntime();
     if (!m_pModernInputRuntime->Attach(
-            m_ModernGameModule.GetModuleHandle(), *m_pKeyBinds, gameplayActive))
+            m_ModernGameModule.GetModuleHandle(), *m_pKeyBinds,
+            (gameStateFlags & MTA_SAMODERN_GAME_STATE_GAMEPLAY_ACTIVE) != 0))
     {
         WriteDebugEvent("Modern game module is not ready for Core input attachment");
         if (!m_pModernInputRuntime->Shutdown())
@@ -1128,6 +1132,37 @@ void CCore::SetModernGameplayActive(bool active)
 {
     if (m_pModernInputRuntime)
         m_pModernInputRuntime->SetGameplayActive(active);
+}
+
+bool CCore::GetModernGameState(uint32_t* flagsOut) const
+{
+    if (!flagsOut)
+        return false;
+    *flagsOut = 0;
+    if (!m_pModernInputRuntime || !m_pModernInputRuntime->IsAttached())
+        return false;
+    return m_pModernInputRuntime->GetGameState(flagsOut) == MTA_SAMODERN_OK;
+}
+
+bool CCore::IsModernGameplayActive() const
+{
+    uint32_t flags = 0;
+    return GetModernGameState(&flags) &&
+           (flags & MTA_SAMODERN_GAME_STATE_GAMEPLAY_ACTIVE) != 0;
+}
+
+bool CCore::IsModernFrontendActive() const
+{
+    uint32_t flags = 0;
+    return GetModernGameState(&flags) &&
+           (flags & MTA_SAMODERN_GAME_STATE_FRONTEND) != 0;
+}
+
+bool CCore::IsModernGameMenuOpen() const
+{
+    uint32_t flags = 0;
+    return GetModernGameState(&flags) &&
+           (flags & MTA_SAMODERN_GAME_STATE_MENU_OPEN) != 0;
 }
 
 bool CCore::GetModernControllerKey(
