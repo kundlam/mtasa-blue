@@ -289,3 +289,16 @@ A direct comparison with `CKeyBinds::DoPostFramePulse` confirmed that the legacy
 - The Core caller must unregister before deleting a `CGTAControlBind`. Bulk/resource cleanup must unregister each affected bind or clear the adapter before releasing the corresponding objects.
 
 This adapter means the Core no longer needs to invent or truncate object pointers into IDs. The actual calls in `CKeyBinds::AddGTAControl`, `RemoveGTAControl`, `RemoveAllGTAControls`, `Remove`, `ClearCommandsAndControls`, and `ProcessKeyStroke` have not yet been patched; those call sites remain pending until the Core x64 build and its lifetime ownership path are ready.
+
+
+### Explicit Core input runtime owner
+
+`Client/core/MtaSaModernCoreInputRuntime.h` now provides the Core-side ownership object for the completed input chain:
+
+- It borrows an already-loaded module handle and binds the versioned module API with the required lifecycle/frame/local-player/local-pad capabilities.
+- It does not call `Start` or `Stop`: the host process owns the session lifecycle. The loader that supplied the handle must keep the DLL loaded until `Shutdown` succeeds.
+- It creates and registers `MtaSaModernInputController`, then attaches `MtaSaModernCoreKeyBindAdapter` to the supplied `CKeyBinds` instance.
+- It exposes an explicit gameplay-active update. This must come from the future modern Core state owner; host READY/RUNNING is not a replacement for frontend/gameplay state.
+- Shutdown detaches the key-bind adapter before unregistering the pad callback. If callback removal fails, it reports failure and keeps the controller/client state alive so the owner can retry; the object and module must not be destroyed/unloaded in that state.
+
+The runtime owner is an available Core helper but is not yet a `CCore` member and is not called by current startup/shutdown code. The remaining integration is to provide the exact loaded `game_sa_modern` module handle from the modern module loader, own this runtime for the full Core lifetime, and feed gameplay-active transitions. This must be done as part of the future modern `CCore` lifecycle migration, not by borrowing the legacy `m_GameModule` handle that currently loads retail `game_sa`.
