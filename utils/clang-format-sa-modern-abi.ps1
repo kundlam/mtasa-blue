@@ -44,7 +44,19 @@ $relativeFiles = @(
     "Client/sdk/game_sa_modern/MtaSaModernGameApi.cpp",
     "Client/sdk/game_sa_modern/MtaSaModernGameSession.h",
     "Client/sdk/game_sa_modern/MtaSaModernGameSession.cpp",
-    "Tests/game_sa_modern_abi/api_client_tests.cpp"
+    "Client/sdk/game_sa_modern/MtaSaModernGameModuleApi.h",
+    "Client/sdk/game_sa_modern/MtaSaModernGameModuleClient.h",
+    "Client/sdk/game_sa_modern/MtaSaModernGameModuleClient.cpp",
+    "Client/sdk/game_sa_modern/MtaSaModernPadAdapter.h",
+    "Client/sdk/game_sa_modern/MtaSaModernPadAdapter.cpp",
+    "Client/sdk/game_sa_modern/MtaSaModernInputBridge.h",
+    "Client/sdk/game_sa_modern/MtaSaModernInputBridge.cpp",
+    "Tests/game_sa_modern_abi/api_client_tests.cpp",
+    "Tests/game_sa_modern_abi/game_module_api_c_smoke.c",
+    "Tests/game_sa_modern_abi/game_module_client_tests.cpp",
+    "Tests/game_sa_modern_abi/game_module_smoke.cpp",
+    "Tests/game_sa_modern_abi/pad_adapter_tests.cpp",
+    "Tests/game_sa_modern_abi/input_bridge_tests.cpp"
 )
 
 $files = @($relativeFiles | ForEach-Object { Join-Path $repoRoot $_ })
