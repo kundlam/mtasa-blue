@@ -243,17 +243,14 @@ private:
             return;
         }
 
-        if (context.gameplayActive && context.hasLocalPlayer)
+        const bool inVehicle =
+            (context.entityFlags & MTA_SAMODERN_ENTITY_FLAG_IN_VEHICLE) != 0;
+        if (inVehicle != m_lastInVehicle)
         {
-            const bool inVehicle =
-                (context.entityFlags & MTA_SAMODERN_ENTITY_FLAG_IN_VEHICLE) != 0;
-            if (inVehicle != m_lastInVehicle)
-            {
-                // Legacy CKeyBinds releases foot binds on vehicle entry and
-                // vehicle binds on exit. CONTROL_BOTH (9/10) is intentionally kept.
-                ResetControlDomain(inVehicle);
-                m_lastInVehicle = inVehicle;
-            }
+            // Legacy CKeyBinds releases foot binds on vehicle entry and
+            // vehicle binds on exit. CONTROL_BOTH (9/10) is intentionally kept.
+            ResetControlDomain(inVehicle);
+            m_lastInVehicle = inVehicle;
         }
 
         bool controls[MtaSaModernControlComposer::CONTROL_COUNT]{};
