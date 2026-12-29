@@ -2166,13 +2166,78 @@ void CKeyBinds::DoPostFramePulse()
     if (CLocalGUI::IsFaultDialogOpen())
         return;
 
+    // Mouse-wheel input is a one-frame pulse. Release all corresponding
+    // bind state after the modern bridge has consumed the event as well.
+    auto clearMouseWheelState = [this]()
+    {
+        if (!m_bMouseWheel)
+            return;
+
+        for (const KeyBindPtr& bind : m_binds)
+        {
+            if (bind->isBeingDeleted || !bind->boundKey)
+                continue;
+
+            switch (bind->type)
+            {
+                case KeyBindType::COMMAND:
+                case KeyBindType::FUNCTION:
+                {
+                    auto stateBind = static_cast<CKeyBindWithState*>(bind.get());
+                    if (stateBind->boundKey->iGTARelative == GTA_KEY_MSCROLLUP ||
+                        stateBind->boundKey->iGTARelative == GTA_KEY_MSCROLLDOWN)
+                        stateBind->state = false;
+                    break;
+                }
+                case KeyBindType::GTA_CONTROL:
+                {
+                    auto controlBind = static_cast<CGTAControlBind*>(bind.get());
+                    if (controlBind->boundKey->iGTARelative == GTA_KEY_MSCROLLUP ||
+                        controlBind->boundKey->iGTARelative == GTA_KEY_MSCROLLDOWN)
+                    {
+                        if (controlBind->state)
+                            CallGTAControlBind(controlBind, false);
+                    }
+                    break;
+                }
+                default:
+                    break;
+            }
+        }
+
+        bindableKeyStates[BK_MOUSE_WHEEL_UP] = false;
+        bindableKeyStates[BK_MOUSE_WHEEL_DOWN] = false;
+        m_bMouseWheel = false;
+    };
+
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    // The host-side module owns gameplay context and pad composition. Keep the
+    // Core's control-function context and default bindings in sync with it.
+    if (m_bWaitingToLoadDefaults && m_pCore->IsModernGameModuleAttached())
+        LoadDefaultBinds();
+
+    if (m_pCore->IsModernGameModuleAttached())
+    {
+        bool bInVehicle = false;
+        if (m_pCore->GetModernPlayerInVehicle(bInVehicle) && bInVehicle != m_bInVehicle)
+        {
+            m_bInVehicle = bInVehicle;
+            if (bInVehicle)
+                CallAllGTAControlBinds(CONTROL_FOOT, false);
+            else
+                CallAllGTAControlBinds(CONTROL_VEHICLE, false);
+        }
+    }
+
+    clearMouseWheelState();
+    return;
+#else
     SystemState::Enum systemState = CCore::GetSingleton().GetGame()->GetSystemState();
 
     if (m_bWaitingToLoadDefaults &&
         (systemState == SystemState::GS_FRONTEND || systemState == SystemState::GS_PLAYING_GAME))  // Are GTA controls actually initialized?
     {
         LoadDefaultBinds();
-        m_bWaitingToLoadDefaults = false;
     }
 
     if (systemState != SystemState::GS_PLAYING_GAME)
@@ -2194,9 +2259,7 @@ void CKeyBinds::DoPostFramePulse()
     if (pTask)
     {
         if (pTask->GetTaskType() == TASK_COMPLEX_ENTER_CAR_AS_DRIVER || pTask->GetTaskType() == TASK_COMPLEX_ENTER_CAR_AS_PASSENGER)
-        {
             bEnteringVehicle = true;
-        }
     }
     pTask = pTaskManager->GetTask(TASK_PRIORITY_EVENT_RESPONSE_NONTEMP);
     if (pTask && pTask->GetTaskType() == TASK_SIMPLE_DEAD)
@@ -2221,134 +2284,73 @@ void CKeyBinds::DoPostFramePulse()
     {
         if (!bInVehicle)
         {
-            cs.ButtonCircle = (g_bcControls[0].bState && !bHasDetonator) ? 255 : 0;  // Fire
+            cs.ButtonCircle = (g_bcControls[0].bState && !bHasDetonator) ? 255 : 0;
             if (bAimingWeapon)
             {
-                cs.RightShoulder2 = g_bcControls[8].bState ? 255 : 0;  // Zoom Out
-                cs.LeftShoulder2 = g_bcControls[7].bState ? 255 : 0;   // Zoom In
+                cs.RightShoulder2 = g_bcControls[8].bState ? 255 : 0;
+                cs.LeftShoulder2 = g_bcControls[7].bState ? 255 : 0;
             }
             else
             {
                 bool bNextWeapon = g_bcControls[1].bState;
                 bool bPreviousWeapon = g_bcControls[2].bState;
-
                 if (bNextWeapon && bPreviousWeapon)
                     bNextWeapon = bPreviousWeapon = false;
-
-                cs.RightShoulder2 = bNextWeapon ? 255 : 0;     // Next Weapon
-                cs.LeftShoulder2 = bPreviousWeapon ? 255 : 0;  // Previous Weapon
+                cs.RightShoulder2 = bNextWeapon ? 255 : 0;
+                cs.LeftShoulder2 = bPreviousWeapon ? 255 : 0;
             }
 
             if (!ControlForwardsBackWards(cs))
-            {
                 cs.LeftStickY = (!g_bcControls[3].bState && !g_bcControls[4].bState) ? 0 : (g_bcControls[3].bState) ? -128 : 128;
-            }
-
             if (!ControlLeftAndRight(cs))
-            {
                 cs.LeftStickX = (!g_bcControls[5].bState && !g_bcControls[6].bState) ? 0 : (g_bcControls[5].bState) ? -128 : 128;
-            }
 
-            // * Enter Exit
-            // * Change View
-            cs.ButtonSquare = (!bEnteringVehicle && !bAimingWeapon && g_bcControls[11].bState) ? 255 : 0;  // Jump
-            cs.ButtonCross = (g_bcControls[12].bState) ? 255 : 0;                                          // Sprint
-            cs.ShockButtonR = (g_bcControls[13].bState) ? 255 : 0;                                         // Look Behind
-            cs.ShockButtonL = (g_bcControls[14].bState) ? 255 : 0;                                         // Crouch
-            cs.LeftShoulder1 = (g_bcControls[15].bState) ? 255 : 0;                                        // Action
-            cs.m_bPedWalk = (g_bcControls[16].bState) ? 255 : 0;                                           // Walk
-            // * Vehicle Keys
-            cs.RightShoulder1 = (g_bcControls[39].bState) ? 255 : 0;  // Aim Weapon
-            cs.DPadRight = (g_bcControls[40].bState) ? 255 : 0;       // Conversation Yes
-            cs.DPadLeft = (g_bcControls[41].bState) ? 255 : 0;        // Conversation No
-            cs.DPadUp = (g_bcControls[42].bState) ? 255 : 0;          // Group Control Forwards
-            cs.DPadDown = (g_bcControls[43].bState) ? 255 : 0;        // Group Control Backwards
+            cs.ButtonSquare = (!bEnteringVehicle && !bAimingWeapon && g_bcControls[11].bState) ? 255 : 0;
+            cs.ButtonCross = (g_bcControls[12].bState) ? 255 : 0;
+            cs.ShockButtonR = (g_bcControls[13].bState) ? 255 : 0;
+            cs.ShockButtonL = (g_bcControls[14].bState) ? 255 : 0;
+            cs.LeftShoulder1 = (g_bcControls[15].bState) ? 255 : 0;
+            cs.m_bPedWalk = (g_bcControls[16].bState) ? 255 : 0;
+            cs.RightShoulder1 = (g_bcControls[39].bState) ? 255 : 0;
+            cs.DPadRight = (g_bcControls[40].bState) ? 255 : 0;
+            cs.DPadLeft = (g_bcControls[41].bState) ? 255 : 0;
+            cs.DPadUp = (g_bcControls[42].bState) ? 255 : 0;
+            cs.DPadDown = (g_bcControls[43].bState) ? 255 : 0;
         }
         else
         {
-            cs.ButtonCircle = (g_bcControls[17].bState) ? 255 : 0;   // Fire
-            cs.LeftShoulder1 = (g_bcControls[18].bState) ? 255 : 0;  // Secondary Fire
+            cs.ButtonCircle = (g_bcControls[17].bState) ? 255 : 0;
+            cs.LeftShoulder1 = (g_bcControls[18].bState) ? 255 : 0;
             cs.LeftStickX = ((g_bcControls[19].bState && g_bcControls[20].bState) || (!g_bcControls[19].bState && !g_bcControls[20].bState)) ? 0
-                            : (g_bcControls[19].bState)                                                                                      ? -128
-                                                                                                                                             : 128;
+                            : (g_bcControls[19].bState) ? -128 : 128;
             cs.LeftStickY = ((g_bcControls[21].bState && g_bcControls[22].bState) || (!g_bcControls[21].bState && !g_bcControls[22].bState)) ? 0
-                            : (g_bcControls[21].bState)                                                                                      ? -128
-                                                                                                                                             : 128;
-            cs.ButtonCross = (g_bcControls[23].bState) ? 255 : 0;                                // Accelerate
-            cs.ButtonSquare = (g_bcControls[24].bState) ? 255 : 0;                               // Reverse
-            cs.DPadUp = (g_bcControls[25].bState) ? 255 : 0;                                     // Radio Next
-            cs.DPadDown = (g_bcControls[26].bState) ? 255 : 0;                                   // Radio Previous
-            cs.m_bRadioTrackSkip = (g_bcControls[27].bState) ? 255 : 0;                          // Radio Skip
-            cs.ShockButtonL = (g_bcControls[28].bState) ? 255 : 0;                               // Horn
-            cs.ShockButtonR = (g_bcControls[29].bState) ? 255 : 0;                               // Sub Mission
-            cs.RightShoulder1 = (g_bcControls[30].bState) ? 255 : 0;                             // Handbrake
-            cs.LeftShoulder2 = (g_bcControls[31].bState || g_bcControls[33].bState) ? 255 : 0;   // Look Left
-            cs.RightShoulder2 = (g_bcControls[32].bState || g_bcControls[33].bState) ? 255 : 0;  // Look Right
-            // * Look Behind - uses both keys above simultaneously
-            // Mouse Look
+                            : (g_bcControls[21].bState) ? -128 : 128;
+            cs.ButtonCross = (g_bcControls[23].bState) ? 255 : 0;
+            cs.ButtonSquare = (g_bcControls[24].bState) ? 255 : 0;
+            cs.DPadUp = (g_bcControls[25].bState) ? 255 : 0;
+            cs.DPadDown = (g_bcControls[26].bState) ? 255 : 0;
+            cs.m_bRadioTrackSkip = (g_bcControls[27].bState) ? 255 : 0;
+            cs.ShockButtonL = (g_bcControls[28].bState) ? 255 : 0;
+            cs.ShockButtonR = (g_bcControls[29].bState) ? 255 : 0;
+            cs.RightShoulder1 = (g_bcControls[30].bState) ? 255 : 0;
+            cs.LeftShoulder2 = (g_bcControls[31].bState || g_bcControls[33].bState) ? 255 : 0;
+            cs.RightShoulder2 = (g_bcControls[32].bState || g_bcControls[33].bState) ? 255 : 0;
             cs.RightStickX = ((g_bcControls[35].bState && g_bcControls[36].bState) || (!g_bcControls[35].bState && !g_bcControls[36].bState)) ? 0
-                             : (g_bcControls[35].bState)                                                                                      ? 128
-                                                                                                                                              : -128;
+                             : (g_bcControls[35].bState) ? 128 : -128;
             cs.RightStickY = ((g_bcControls[37].bState && g_bcControls[38].bState) || (!g_bcControls[37].bState && !g_bcControls[38].bState)) ? 0
-                             : (g_bcControls[37].bState)                                                                                      ? 128
-                                                                                                                                              : -128;
+                             : (g_bcControls[37].bState) ? 128 : -128;
         }
-        cs.ButtonTriangle = (g_bcControls[9].bState) ? 255 : 0;  // Enter Exit
-        cs.Select = (g_bcControls[10].bState) ? 255 : 0;         // Change View
-
+        cs.ButtonTriangle = (g_bcControls[9].bState) ? 255 : 0;
+        cs.Select = (g_bcControls[10].bState) ? 255 : 0;
         bool disableGameplayControls = m_pCore->IsCursorForcedVisible() && m_pCore->IsCursorControlsToggled();
-
         if (!disableGameplayControls)
-        {
             GetJoystickManager()->ApplyAxes(cs, bInVehicle);
-        }
-
-        // m_pCore->GetMouseControl()->ApplyAxes ( cs );
     }
 
     m_pCore->GetGame()->GetPad()->SetCurrentControllerState(&cs);
-
-    // Sirens
     m_pCore->GetGame()->GetPad()->SetHornHistoryValue((cs.ShockButtonL == 255));
-
-    // Unset the mousewheel states if we have any bound
-    if (m_bMouseWheel)
-    {
-        for (const KeyBindPtr& bind : m_binds)
-        {
-            if (bind->isBeingDeleted || !bind->boundKey)
-                continue;
-
-            switch (bind->type)
-            {
-                case KeyBindType::COMMAND:
-                case KeyBindType::FUNCTION:
-                {
-                    auto stateBind = static_cast<CKeyBindWithState*>(bind.get());
-                    if (stateBind->boundKey->iGTARelative == GTA_KEY_MSCROLLUP || stateBind->boundKey->iGTARelative == GTA_KEY_MSCROLLDOWN)
-                        stateBind->state = false;
-                    break;
-                }
-                case KeyBindType::GTA_CONTROL:
-                {
-                    auto controlBind = static_cast<CGTAControlBind*>(bind.get());
-                    if (controlBind->boundKey->iGTARelative == GTA_KEY_MSCROLLUP || controlBind->boundKey->iGTARelative == GTA_KEY_MSCROLLDOWN)
-                    {
-                        if (controlBind->state)
-                            CallGTAControlBind(controlBind, false);
-                    }
-                    break;
-                }
-                default:
-                    break;
-            }
-        }
-
-        bindableKeyStates[BK_MOUSE_WHEEL_UP] = false;
-        bindableKeyStates[BK_MOUSE_WHEEL_DOWN] = false;
-
-        m_bMouseWheel = false;
-    }
+    clearMouseWheelState();
+#endif
 }
 
 bool CKeyBinds::LoadFromXML(CXMLNode* pMainNode)
@@ -2457,13 +2459,20 @@ bool CKeyBinds::LoadFromXML(CXMLNode* pMainNode)
     else
         bLoadDefaults = true;
 
-    SystemState::Enum systemState = CCore::GetSingleton().GetGame()->GetSystemState();
     if (bLoadDefaults)
     {
-        if (systemState == SystemState::GS_FRONTEND || systemState == SystemState::GS_PLAYING_GAME)  // Are GTA controls actually initialized?
+#if defined(MTA_SAMODERN_CORE_INPUT)
+        if (m_pCore->IsModernGameModuleAttached())
             LoadDefaultBinds();
         else
             m_bWaitingToLoadDefaults = true;
+#else
+        SystemState::Enum systemState = CCore::GetSingleton().GetGame()->GetSystemState();
+        if (systemState == SystemState::GS_FRONTEND || systemState == SystemState::GS_PLAYING_GAME)
+            LoadDefaultBinds();
+        else
+            m_bWaitingToLoadDefaults = true;
+#endif
     }
 
     return bSuccess;
@@ -2540,7 +2549,7 @@ void CKeyBinds::LoadDefaultBinds()
 {
     ClearCommandsAndControls();
 
-    LoadControlsFromGTA();
+    m_bWaitingToLoadDefaults = !LoadControlsFromGTA();
     LoadDefaultCommands(true);
 }
 
@@ -2554,8 +2563,82 @@ void CKeyBinds::LoadDefaultCommands(bool bForce)
     }
 }
 
-void CKeyBinds::LoadControlsFromGTA()
+bool CKeyBinds::LoadControlsFromGTA()
 {
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    // The host and MTA action enums share their values except for the two
+    // aircraft/turret vertical controls, which are ordered oppositely.
+    constexpr int CONTROLLER_TYPE_COUNT = 4;
+    int controllerKeys[GROUP_CONTROL_BACK + 1][CONTROLLER_TYPE_COUNT] = {};
+
+    for (int i = FIRE; i <= GROUP_CONTROL_BACK; ++i)
+    {
+        if (!GetBindableFromAction(static_cast<eControllerAction>(i)))
+            continue;
+
+        unsigned int hostAction = static_cast<unsigned int>(i);
+        if (i == SPECIAL_CONTROL_DOWN)
+            hostAction = 41; // host VEHICLE_TURRETDOWN
+        else if (i == SPECIAL_CONTROL_UP)
+            hostAction = 40; // host VEHICLE_TURRETUP
+
+        for (unsigned int controllerType = 0; controllerType < CONTROLLER_TYPE_COUNT; ++controllerType)
+        {
+            int key = 0;
+            if (!m_pCore->GetModernControllerKey(hostAction, controllerType, key))
+            {
+                m_pCore->GetConsole()->Printf(
+                    "Modern host did not return the controller mapping for action %d, device %u",
+                    i, controllerType);
+                return false;
+            }
+            controllerKeys[i][controllerType] = key;
+        }
+    }
+
+    for (int i = FIRE; i <= GROUP_CONTROL_BACK; ++i)
+    {
+        SBindableGTAControl* pControl = GetBindableFromAction(static_cast<eControllerAction>(i));
+        if (!pControl)
+            continue;
+
+        // Keyboard
+        int iKey = controllerKeys[i][KEYBOARD];
+        if (iKey != NO_KEY_DEFINED)
+        {
+            const SBindableKey* pKey = GetBindableFromGTARelative(iKey);
+            if (pKey)
+                AddGTAControl(pKey, pControl);
+        }
+
+        // Optional Key
+        iKey = controllerKeys[i][OPTIONAL_EXTRA];
+        if (iKey != NO_KEY_DEFINED)
+        {
+            const SBindableKey* pKey = GetBindableFromGTARelative(iKey);
+            if (pKey)
+                AddGTAControl(pKey, pControl);
+        }
+
+        // Mouse
+        iKey = controllerKeys[i][MOUSE];
+        if (iKey != NO_KEY_DEFINED)
+        {
+            const SBindableKey* pKey = GetBindableFromGTARelative(iKey);
+            if (pKey)
+                AddGTAControl(pKey, pControl);
+        }
+
+        // Joystick
+        iKey = controllerKeys[i][JOYSTICK];
+        if (iKey)
+        {
+            const SBindableKey* pKey = GetBindableFromGTARelative(GTA_KEY_JOY(iKey));
+            if (pKey)
+                AddGTAControl(pKey, pControl);
+        }
+    }
+#else
     for (int i = FIRE; i <= GROUP_CONTROL_BACK; i++)
     {
         CGame* pGame = m_pCore->GetGame();
@@ -2564,7 +2647,6 @@ void CKeyBinds::LoadControlsFromGTA()
             SBindableGTAControl* pControl = GetBindableFromAction((eControllerAction)i);
             if (pControl)
             {
-                // Keyboard
                 int iKey = pGame->GetControllerConfigManager()->GetControllerKeyAssociatedWithAction((eControllerAction)i, KEYBOARD);
                 if (iKey != NO_KEY_DEFINED)
                 {
@@ -2573,7 +2655,6 @@ void CKeyBinds::LoadControlsFromGTA()
                         AddGTAControl(pKey, pControl);
                 }
 
-                // Optional Key
                 iKey = pGame->GetControllerConfigManager()->GetControllerKeyAssociatedWithAction((eControllerAction)i, OPTIONAL_EXTRA);
                 if (iKey != NO_KEY_DEFINED)
                 {
@@ -2582,7 +2663,6 @@ void CKeyBinds::LoadControlsFromGTA()
                         AddGTAControl(pKey, pControl);
                 }
 
-                // Mouse
                 iKey = pGame->GetControllerConfigManager()->GetControllerKeyAssociatedWithAction((eControllerAction)i, MOUSE);
                 if (iKey != NO_KEY_DEFINED)
                 {
@@ -2591,7 +2671,6 @@ void CKeyBinds::LoadControlsFromGTA()
                         AddGTAControl(pKey, pControl);
                 }
 
-                // Joystick
                 iKey = pGame->GetControllerConfigManager()->GetControllerKeyAssociatedWithAction((eControllerAction)i, JOYSTICK);
                 if (iKey)
                 {
@@ -2602,6 +2681,8 @@ void CKeyBinds::LoadControlsFromGTA()
             }
         }
     }
+#endif
+    return true;
 }
 
 void CKeyBinds::BindCommand(const char* szCmdLine)
