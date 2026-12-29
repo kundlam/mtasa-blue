@@ -1,9 +1,26 @@
+#include "MtaSaModernControlState.h"
 #include "MtaSaModernLocalPlayerContext.h"
 
 #include <cstring>
 
 int main()
 {
+    MtaSaModernControlState logicalControls;
+    bool snapshot[MtaSaModernControlComposer::CONTROL_COUNT]{};
+    bool pressed = false;
+    if (logicalControls.Set(MtaSaModernControlComposer::CONTROL_FORWARD, true) == false ||
+        logicalControls.Get(MtaSaModernControlComposer::CONTROL_FORWARD, pressed) == false || !pressed)
+        return 13;
+    if (logicalControls.Set(MtaSaModernControlComposer::CONTROL_COUNT, true))
+        return 14;
+    logicalControls.CopyTo(snapshot);
+    if (!snapshot[MtaSaModernControlComposer::CONTROL_FORWARD])
+        return 15;
+    logicalControls.Reset();
+    logicalControls.CopyTo(snapshot);
+    if (snapshot[MtaSaModernControlComposer::CONTROL_FORWARD])
+        return 16;
+
     MtaSaModernControlComposer composer;
     bool controls[MtaSaModernControlComposer::CONTROL_COUNT]{};
     MtaSaModernControlComposer::Context context{};
