@@ -137,7 +137,8 @@ int main()
         !router.RegisterBinding(107, 0x51, MtaSaModernControlComposer::CONTROL_RADIO_SKIP) ||
         !router.RegisterBinding(108, 0x61, MtaSaModernControlComposer::CONTROL_AIM) ||
         !router.RegisterBinding(110, 0x01, MtaSaModernControlComposer::CONTROL_ACTION) ||
-        router.GetBindingCount() != 8)
+        !router.RegisterBinding(112, 0x79, MtaSaModernControlComposer::CONTROL_ZOOM_OUT) ||
+        router.GetBindingCount() != 9)
         return 4;
 
     // A physical key's GUI-ignore policy belongs to the key, not individual binds.
@@ -172,7 +173,8 @@ int main()
     // Mouse-wheel zoom updates binding state, but contributes for no pad frame.
     keyPolicy = {};
     keyPolicy.mouseWheel = true;
-    if (!router.ProcessKeyEvent(0x78, true, keyPolicy))
+    if (!router.ProcessKeyEvent(0x78, true, keyPolicy) ||
+        !router.ProcessKeyEvent(0x79, true, MtaSaModernKeyEventPolicy::Context{}))
         return 26;
 
     g_current = {};
@@ -181,10 +183,10 @@ int main()
     Tick(1);
     if (g_previous.right_stick_x != 19 ||
         g_current.left_stick_y != -128 || g_current.button_circle != 255 ||
-        g_current.left_shoulder2 != 0)
+        g_current.left_shoulder2 != 0 || g_current.right_shoulder2 != 0)
         return 5;
     Tick(2);
-    if (g_current.left_shoulder2 != 0)
+    if (g_current.left_shoulder2 != 0 || g_current.right_shoulder2 != 0)
         return 36;
 
     // A normal key-bound zoom remains held until its key-up transition.
@@ -222,7 +224,7 @@ int main()
         return 42;
     router.OnLoseFocus();
     Tick(5);
-    if (g_current.left_stick_y != 0 || router.GetBindingCount() != 8)
+    if (g_current.left_stick_y != 0 || router.GetBindingCount() != 9)
         return 43;
 
     // One key may drive several GTA controls; deactivating a bind clears its
@@ -245,7 +247,7 @@ int main()
         return 48;
     Tick(8);
     if (g_current.dpad_right != 0 ||
-        !router.UnregisterBinding(111) || router.GetBindingCount() != 8)
+        !router.UnregisterBinding(111) || router.GetBindingCount() != 9)
         return 49;
 
     // Entering forced cursor mode with gameplay cursor controls enabled clears
