@@ -55,3 +55,11 @@ This grouping is an implementation inventory, not a claim that all groups are su
 - No unsupported mutator silently reports success.
 - Module unload is impossible while host callbacks remain registered.
 - The first vertical slice has automated ABI/lifecycle tests and a live Windows x64 smoke test against the actual host executable.
+
+## Newly verified Core build gate
+
+The current Premake project explicitly excludes `Client/core` for every architecture other than x86 (`filter "architecture:not x86" / ExcludeFromBuild`). The Core project therefore does not currently produce an x64 DLL, even though the workspace offers an x64 platform and the modern bridge SDK/module are x64-only.
+
+This is a prerequisite ahead of switching `CCore::CreateGame`: first make the Core project compile as x64 without pulling in the retail `game_sa` implementation, then link the modern module client SDK, then add a separate modern-runtime ownership path. Do not remove the x86-only filter blindly: the Core contains Direct3D 9, legacy module-loader, and widespread `m_pGame` call sites that must be audited for x64 behavior.
+
+The module client SDK now has a validated `MtaSaModernGameModuleClient` facade. It can bind a versioned API table or resolve `MtaSaModernGame_GetApi` from an already loaded Windows module handle. It does not own the module handle and does not start/stop the host session unless explicitly asked. This is the intended narrow seam for the future Core loader.
