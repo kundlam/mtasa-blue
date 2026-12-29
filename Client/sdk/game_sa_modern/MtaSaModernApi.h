@@ -68,7 +68,8 @@ extern "C"
         MTA_SAMODERN_CAP_MODEL_REFERENCES = (uint64_t)1 << 7,
         MTA_SAMODERN_CAP_LOCAL_PLAYER_MODEL_ASSIGNMENT = (uint64_t)1 << 8,
         MTA_SAMODERN_CAP_LOCAL_PAD_INPUT = (uint64_t)1 << 9,
-        MTA_SAMODERN_CAP_PAD_UPDATE_CALLBACK = (uint64_t)1 << 10
+        MTA_SAMODERN_CAP_PAD_UPDATE_CALLBACK = (uint64_t)1 << 10,
+        MTA_SAMODERN_CAP_CONTROLLER_CONFIG = (uint64_t)1 << 11
     };
 
     enum MtaSaModernModelRequestFlag {
@@ -213,6 +214,7 @@ enum MtaSaModernEntityFlag {
         MtaSaModernResult(MTA_SAMODERN_CALL* set_local_pad_state)(void* context, const MtaSaModernControllerState* state);
         MtaSaModernResult(MTA_SAMODERN_CALL* set_local_pad_previous_state)(void* context, const MtaSaModernControllerState* state);
         MtaSaModernResult(MTA_SAMODERN_CALL* set_local_pad_horn_state)(void* context, int32_t active);
+        MtaSaModernResult(MTA_SAMODERN_CALL* get_controller_key)(void* context, uint32_t action, uint32_t controller_type, int32_t* key_out);
     } MtaSaModernApi;
 
     /*
