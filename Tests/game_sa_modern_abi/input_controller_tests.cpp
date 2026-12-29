@@ -135,11 +135,12 @@ int main()
         !router.RegisterBinding(105, 0x53, MtaSaModernControlComposer::CONTROL_BACKWARD, true) ||
         !router.RegisterBinding(106, 0x78, MtaSaModernControlComposer::CONTROL_ZOOM_IN) ||
         !router.RegisterBinding(107, 0x51, MtaSaModernControlComposer::CONTROL_RADIO_SKIP) ||
-        router.GetBindingCount() != 6)
+        !router.RegisterBinding(108, 0x61, MtaSaModernControlComposer::CONTROL_AIM) ||
+        router.GetBindingCount() != 7)
         return 4;
 
     // A physical key's GUI-ignore policy belongs to the key, not individual binds.
-    if (router.RegisterBinding(108, 0x78, MtaSaModernControlComposer::CONTROL_FIRE, true))
+    if (router.RegisterBinding(109, 0x78, MtaSaModernControlComposer::CONTROL_FIRE, true))
         return 33;
     if (!router.ProcessKeyEvent(0x57, true, MtaSaModernKeyEventPolicy::Context{}) ||
         !router.ProcessKeyEvent(0x01, true, MtaSaModernKeyEventPolicy::Context{}))
@@ -160,7 +161,11 @@ int main()
         router.ProcessKeyEvent(0x51, false, keyPolicy))
         return 32;
 
-    // Mouse-wheel zoom is a transient bind press, but never reaches the pad.
+    // Hold aim to exercise zoom's actual pad mapping.
+    if (!router.ProcessKeyEvent(0x61, true, MtaSaModernKeyEventPolicy::Context{}))
+        return 35;
+
+    // Mouse-wheel zoom updates binding state, but contributes for no pad frame.
     keyPolicy = {};
     keyPolicy.mouseWheel = true;
     if (!router.ProcessKeyEvent(0x78, true, keyPolicy))
@@ -168,10 +173,30 @@ int main()
 
     g_current = {};
     g_current.right_stick_x = 19;
+    g_playerFlags = MTA_SAMODERN_ENTITY_FLAG_AIMING_GUN;
     Tick(1);
     if (g_previous.right_stick_x != 19 ||
-        g_current.left_stick_y != -128 || g_current.button_circle != 255)
+        g_current.left_stick_y != -128 || g_current.button_circle != 255 ||
+        g_current.left_shoulder2 != 0)
         return 5;
+    Tick(2);
+    if (g_current.left_shoulder2 != 0)
+        return 36;
+
+    // A normal key-bound zoom remains held until its key-up transition.
+    if (!router.ProcessKeyEvent(0x78, true, MtaSaModernKeyEventPolicy::Context{}))
+        return 37;
+    Tick(3);
+    if (g_current.left_shoulder2 != 255)
+        return 38;
+    if (!router.ProcessKeyEvent(0x78, false, MtaSaModernKeyEventPolicy::Context{}))
+        return 39;
+    Tick(4);
+    if (g_current.left_shoulder2 != 0)
+        return 40;
+    if (!router.ProcessKeyEvent(0x61, false, MtaSaModernKeyEventPolicy::Context{}))
+        return 41;
+    g_playerFlags = 0;
 
     // Releasing one of two binds mapped to forward keeps the control active.
     if (!router.ProcessKeyEvent(0x26, true, MtaSaModernKeyEventPolicy::Context{}) ||
@@ -187,6 +212,14 @@ int main()
         return 17;
     if (controller.GetLastContextResult() != MTA_SAMODERN_OK)
         return 6;
+
+    // Focus loss releases all tracked gameplay binds without deleting config.
+    if (!router.ProcessKeyEvent(0x57, true, MtaSaModernKeyEventPolicy::Context{}))
+        return 42;
+    router.OnLoseFocus();
+    Tick(5);
+    if (g_current.left_stick_y != 0 || router.GetBindingCount() != 7)
+        return 43;
 
     // Entering forced cursor mode with gameplay cursor controls enabled clears
     // held gameplay controls exactly once.
