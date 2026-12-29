@@ -2,25 +2,26 @@
 
 This is the first loadable Windows x64 game-module boundary for the sa_modern host bridge.
 
-The module exports `MtaSaModernGame_GetApi`, a versioned C ABI table for the future x64 Core loader. The table exposes only host-backed lifecycle, module-session and host-runtime state, frame, local-player, mutation, streaming, and model-reference operations; callers must check its ABI version, structure size, capabilities, and result codes. Module-session state and host-runtime state are separate state machines. The original `MtaSaModernGame_Start` / `Stop` exports remain available for the standalone host bootstrap.
+The module exports `MtaSaModernGame_GetApi`, a versioned C ABI table for the future x64 Core loader. The table exposes only host-backed lifecycle, module-session and host-runtime state, frame, local-player, mutation, streaming, model-reference, local-pad and controller-configuration operations; callers must check its ABI version, structure size, capabilities, and result codes. Module-session state and host-runtime state are separate state machines. The original `MtaSaModernGame_Start` / `Stop` exports remain available for the standalone host bootstrap.
 
-The public SDK includes `MtaSaModernGameModuleClient`, which validates the module table and can resolve it from an already loaded Windows DLL handle without taking ownership of that handle. Its CMake tests cover ABI rejection paths and the typed lifecycle/frame calls; a separate C translation unit checks that the public module header remains C-compatible.
+The public SDK includes `MtaSaModernGameModuleClient`, which validates the module table and can resolve it from an already loaded Windows DLL handle without taking ownership of that handle. Its CMake tests cover ABI rejection paths and the typed lifecycle/frame calls; the tests also cover pad callbacks and controller-configuration forwarding, and a separate C translation unit checks that the public module header remains C-compatible.
 
-The module is intentionally a bootstrap probe, not a concrete MTA `CGame` implementation and not a playable client. It exports a small C ABI for the future Core loader:
+The module is intentionally a narrow bootstrap/runtime bridge, not a concrete MTA `CGame` implementation or a complete playable client. It exports a small C ABI for the future Core loader:
 
 - `MtaSaModernGame_Start`: resolve `MTA_SaModern_GetApi` from the current process, validate lifecycle/frame capabilities and register the session callbacks.
 - `MtaSaModernGame_Stop`: unregister host callbacks. Must run on the game thread before unloading this module.
 - `MtaSaModernGame_GetState`: read the session state.
 - `MtaSaModernGame_SetPaused`: forward the pause request to the host on the game thread.
 - `MtaSaModernGame_GetFrameInfo`: read the current host frame snapshot.
+- `get_controller_key`: read the host's effective keyboard, optional-key, mouse and joystick mapping for a GTA action.
 
 The module is built only for Windows x64 and links the `game_sa_modern_bridge` SDK static library. The retail `Game SA` target remains x86-only.
 
 ## Current limitations
 
-- The x64 Core attachment path polls `MTA_SAMODERN_MODULE` from the process environment once per second, loads a second reference to that DLL, and attaches its input observer only after the host runtime reports `READY` or `RUNNING`. The companion `sa_modern` host remains responsible for loading and starting the module; see [the host bootstrap instructions](https://github.com/Almamu/sa_modern/blob/dev/mta-x64-host-api/docs/MTA_X64_MODULE_BOOTSTRAP.md). The Core updates the input controller's gameplay gate from the Core game state and releases its DLL reference only after callback unregistration succeeds.
+- The x64 Core attachment path polls `MTA_SAMODERN_MODULE` from the process environment once per second, loads a second reference to that DLL, and attaches its input observer only after the host runtime reports `READY` or `RUNNING`. The companion `sa_modern` host remains responsible for loading and starting the module; see [the host bootstrap instructions](https://github.com/Almamu/sa_modern/blob/dev/mta-x64-host-api/docs/MTA_X64_MODULE_BOOTSTRAP.md). The Core updates the input controller's gameplay gate from the Core game state and releases its DLL reference only after callback unregistration succeeds. Guarded CKeyBinds hooks now register live GTA-control binds, route key transitions and focus loss, and load default control mappings through the host's controller manager.
 - It does not implement the 137-method MTA `CGame` interface.
-- It does not create an MTA local-player wrapper or enable gameplay/networking.
+- It does not create the full MTA local-player wrapper or enable gameplay/networking. Remote entity lifecycle, synchronization and MTA multiplayer integration remain unfinished.
 - The owner must call Stop on the game thread before unloading. The session destructor intentionally fails fast if a live callback registration would otherwise outlive the module.
 
 This target proves the next integration seam: a separately built x64 MTA game module can own the versioned host session without pulling retail x86 game-adapter code into the x64 build.
