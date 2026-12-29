@@ -207,8 +207,11 @@ MTA_SAMODERN_GAME_MODULE_EXPORT const MtaSaModernGameModuleApi*
 MTA_SAMODERN_GAME_MODULE_CALL MtaSaModernGame_GetApi(
     uint32_t requestedAbiVersion, uint32_t callerStructSize)
 {
+    constexpr size_t minimumSize =
+        offsetof(MtaSaModernGameModuleApi, get_local_player);
+
     if (requestedAbiVersion != MTA_SAMODERN_GAME_MODULE_ABI_VERSION ||
-        callerStructSize < sizeof(MtaSaModernGameModuleApi))
+        callerStructSize < minimumSize)
         return nullptr;
 
     return &g_moduleApi;
