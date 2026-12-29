@@ -280,7 +280,9 @@ void CModManager::TryStop()
 #else
     CCore::GetSingleton().GetGame()->Reset();
 #endif
+#if !defined(MTA_SAMODERN_CORE_INPUT)
     CCore::GetSingleton().GetMultiplayer()->Reset();
+#endif
     CCore::GetSingleton().GetNetwork()->Reset();
     assert(CCore::GetSingleton().GetNetwork()->GetServerBitStreamVersion() == 0);
 
