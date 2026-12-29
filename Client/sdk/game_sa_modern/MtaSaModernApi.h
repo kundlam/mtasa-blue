@@ -169,6 +169,7 @@ enum MtaSaModernEntityKind
         MtaSaModernFrameCallback          on_frame_begin;
         MtaSaModernFrameCallback          on_before_render;
         MtaSaModernEngineShutdownCallback on_engine_shutdown;
+    MtaSaModernFrameCallback on_pad_updated;
     } MtaSaModernCallbacks;
 
     typedef struct MtaSaModernApi
