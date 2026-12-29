@@ -5,7 +5,7 @@
 - `Client/sdk/game/CGame.h` currently declares 137 pure virtual methods. The interface combines engine services, game lifecycle/time, player and world operations, rendering/audio, streaming, configuration, and MTA-specific hooks.
 - `Client/core/CCore.cpp::CreateGame` currently loads the `game_sa` module and resolves `GetGameInterface`. The current startup path assumes the retail game adapter.
 - `Client/game_sa/CGameSA.cpp` constructs wrappers around retail San Andreas globals and fixed addresses (for example the player info, camera, pad, weapon table, and game managers). That implementation is not a safe x64 backend and must not be reused by the modern adapter.
-- `Client/game_sa_modern` is currently only a bootstrap DLL. Its C ABI session attaches to the host lifecycle and frame callbacks; it is not a `CGame` implementation.
+- `Client/game_sa_modern` now exports a versioned `MtaSaModernGame_GetApi` table for lifecycle, frame, local-player, mutation, streaming, and model-reference calls. It remains a narrow runtime bridge, not a `CGame` implementation.
 - The current host ABI provides lifecycle/frame callbacks, pause, local-player snapshots/mutation, model streaming and leased model/TXD references. Remote entity creation/mutation and remote input are not yet available.
 
 ## Architectural decision
