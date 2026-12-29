@@ -236,3 +236,17 @@ The cursor-capture edge is also explicit: the legacy Core clears logical GTA con
 
 
 The per-bind key-event entry point also preserves the legacy exception for `RADIO_USER_TRACK_SKIP`: `CKeyBinds::CallGTAControlBind` ignores this action before updating bind/control state. The modern keyboard-event path now rejects it, while the pure pad composer still retains the field for any future non-keyboard producer that legitimately supplies it.
+
+
+### Physical key event router and wheel pulse handling
+
+The SDK now includes `MtaSaModernKeyEventRouter`, which owns the mapping from opaque stable key tokens to configured GTA control binding IDs:
+
+- One physical key event is fanned out to every registered, active GTA-control bind using that key token, preserving the legacy loop over all matching `m_binds`.
+- Key GUI-ignore metadata is stored with the key token and must agree across all binds using that token, matching `SBindableKey::bIgnoredByGUI` ownership.
+- The caller supplies the result of the key-stroke veto hook and the current menu/GUI/cursor state. The router does not attempt to dispatch command binds, function binds, Lua callbacks, or web input.
+- Focus loss resets held gameplay control binds without deleting their registered mappings.
+- Deactivating a bind clears its held state so reactivation cannot resurrect a key that was released while inactive.
+- The router is fixed-capacity and game-thread-only. The Core adapter must translate the `SBindableKey` identity to a stable, collision-free token; raw pointers must not cross the ABI.
+
+Mouse-wheel zoom follows the legacy one-frame behavior more closely now. The key-down is recorded as a transient binding state, omitted from the pad aggregate, and cleared immediately after the next successful pad composition. A normal zoom key remains held until key-up. The key-event policy permits this event; the input controller derives whether the target control is zoom-in/out, instead of trusting an external caller-provided zoom flag.
