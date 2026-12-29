@@ -97,8 +97,16 @@ public:
         if (m_controller.IsRegistered() &&
             m_controller.Unregister() != MTA_SAMODERN_OK)
         {
-            m_cleanupPending = true;
-            return false;
+            // The host may have shut down first. Its shutdown sequence
+            // removes the callback table and flushes every model lease before
+            // the module session reports STOPPED. Only then is local callback
+            // and lease bookkeeping safe to abandon.
+            if (!AbandonIfHostStopped())
+            {
+                m_cleanupPending = true;
+                return false;
+            }
+            return true;
         }
 
         // Release only model leases acquired through this Core-owned
@@ -215,6 +223,20 @@ public:
     bool IsCallbackRegistered() const noexcept { return m_controller.IsRegistered(); }
 
 private:
+    bool AbandonIfHostStopped() noexcept
+    {
+        if (m_client.GetState() != MTA_SAMODERN_GAME_MODULE_STATE_STOPPED)
+            return false;
+
+        m_controller.AbandonAfterHostShutdown();
+        // The host's STOPPED transition follows its own FlushModelReferences.
+        m_modelReferences.clear();
+        m_client.Reset();
+        m_attached = false;
+        m_cleanupPending = false;
+        return true;
+    }
+
     MtaSaModernGameModuleClient m_client;
     MtaSaModernInputController m_controller;
     MtaSaModernCoreKeyBindAdapter m_adapter;
