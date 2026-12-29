@@ -3,6 +3,7 @@
 #include "MtaSaModernControlBindingState.h"
 #include "MtaSaModernControlState.h"
 #include "MtaSaModernInputBridge.h"
+#include "MtaSaModernKeyEventPolicy.h"
 #include "MtaSaModernLocalPlayerContext.h"
 
 /*
@@ -82,6 +83,17 @@ public:
     bool SetBindingPressed(uint32_t bindingId, bool pressed) noexcept
     {
         return m_bindings.SetPressed(bindingId, pressed);
+    }
+
+    bool ApplyBindingKeyEvent(
+        uint32_t bindingId,
+        bool keyDown,
+        MtaSaModernKeyEventPolicy::Context context) noexcept
+    {
+        context.keyDown = keyDown;
+        if (!MtaSaModernKeyEventPolicy::ShouldApplyGtaControlEvent(context))
+            return false;
+        return m_bindings.SetPressed(bindingId, keyDown);
     }
 
     bool SetBindingEnabled(uint32_t bindingId, bool enabled) noexcept
