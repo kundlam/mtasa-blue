@@ -1126,96 +1126,32 @@ void CServerBrowser::Update()
 
 void CServerBrowser::SetVisible(bool bVisible)
 {
-    // Keep the legacy browser data object alive for connection metadata and
-    // password/history compatibility, but never expose its UI in fixed-server
-    // builds. A direct Connect path is separately pinned in CConnectManager.
+    // The fixed-server client keeps this legacy object for password/history
+    // metadata, but the public server browser UI is permanently disabled.
     if (bVisible)
         return;
 
     if (m_uiIsUsingTempTab)
     {
-        // Stop using temp tab now
         m_pPanel->SetSelectedTab(m_pTab[GetCurrentServerBrowserTypeForSave()]);
         m_uiIsUsingTempTab = 0;
     }
 
     m_pTopWindow->SetZOrderingEnabled(true);
-    m_pTopWindow->SetVisible(bVisible);
+    m_pTopWindow->SetVisible(false);
     m_pTopWindow->BringToFront();
     m_pTopWindow->SetZOrderingEnabled(false);
 
-    // Are we making this window visible?
-    if (bVisible)
-    {
-        bool bAutoRefresh = false;
-        CVARS_GET("auto_refresh_browser", bAutoRefresh);
-        ServerBrowserType currentType = GetCurrentServerBrowserType();
+    m_pGeneralHelpWindow->SetVisible(false);
+    m_pQuickConnectHelpWindow->SetVisible(false);
+    CServerInfo::GetSingletonPtr()->Hide();
 
-        for (std::size_t i = 0; i < std::size(m_pTab); ++i)
-        {
-            const auto type = static_cast<ServerBrowserType>(i);
-            const bool bForceInitialRefresh = m_bFirstTimeBrowseServer && type == currentType;
-            EnsureRefreshFor(type, bAutoRefresh, bForceInitialRefresh);
-        }
+    for (std::size_t i = 0; i < std::size(m_FlashSearchBox); ++i)
+        m_FlashSearchBox[i].uiCount = 0;
 
-        // Start refresh for current tab immediately to avoid first-display timing issues
-        if (m_bPendingRefresh[currentType])
-            StartRefresh(currentType);
-
-        // Populate GUI immediately from available data (cache or fresh)
-        if (CServerList* pCurrentList = GetServerList(currentType))
-        {
-            if (pCurrentList->GetServerCount() > 0 || pCurrentList->IsUpdated())
-            {
-                UpdateServerList(currentType, currentType == ServerBrowserTypes::RECENTLY_PLAYED);
-                m_ulLastUpdateTime = CClientTime::GetTime();
-            }
-        }
-
-        if (m_bHistoryListDirty)
-            CreateHistoryList();
-
-        if (m_bFirstTimeBrowseServer)
-            m_bFirstTimeBrowseServer = false;
-
-        // Set the first item as our starting address
-        if (m_pComboAddressHistory[ServerBrowserTypes::INTERNET]->GetItemCount() > 0)
-        {
-            std::string strHistoryText = (const char*)m_pComboAddressHistory[ServerBrowserTypes::INTERNET]->GetItemByIndex(0)->GetData();
-            SetAddressBarText("mtasa://" + strHistoryText);
-        }
-
-        // Focus the address bar for power users
-        ServerBrowserType Type = GetCurrentServerBrowserType();
-        m_pEditAddress[Type]->Activate();
-        m_pEditAddress[Type]->SetCaretAtEnd();
-
-        // Flash search box if it is not empty
-        for (std::size_t i = 0; i < std::size(m_FlashSearchBox); ++i)
-        {
-            m_FlashSearchBox[i].uiCount = m_pEditSearch[i]->GetText().empty() ? 0U : 15U;
-        }
-        m_FlashSearchBox[Type].uiNextTime = 0;
-
-        m_ulHiddenRefreshBoostEnableTime = CClientTime::GetTime() + SERVER_BROWSER_HIDDEN_REFRESH_DELAY;
-    }
-    else
-    {
-        // Hide information windows.
-        m_pGeneralHelpWindow->SetVisible(false);
-        m_pQuickConnectHelpWindow->SetVisible(false);
-        CServerInfo::GetSingletonPtr()->Hide();
-
-        for (std::size_t i = 0; i < std::size(m_FlashSearchBox); ++i)
-        {
-            m_FlashSearchBox[i].uiCount = 0;
-        }
-
-        m_ulHiddenRefreshBoostEnableTime = CClientTime::GetTime() + SERVER_BROWSER_HIDDEN_REFRESH_DELAY;
-
-        SuspendServerLists();
-        ProcessPendingConfigSave();
-    }
+    m_ulHiddenRefreshBoostEnableTime = CClientTime::GetTime() + SERVER_BROWSER_HIDDEN_REFRESH_DELAY;
+    SuspendServerLists();
+    ProcessPendingConfigSave();
 }
 
 bool CServerBrowser::IsVisible() const
