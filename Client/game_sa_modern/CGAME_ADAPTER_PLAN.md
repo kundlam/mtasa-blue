@@ -408,3 +408,27 @@ Do not create a broad host settings table from this inventory alone. Separate pe
 The follow-up preprocessor-aware scan of `Client/core/CSettings.cpp` found that only the radio/SFX volume reads and writes plus the legacy `CGameSettings::Save()` call in the audio-volume handler are currently under the `MTA_SAMODERN_CORE_INPUT` split. The remaining direct settings/controller calls are unconditional in the source, including video-mode enumeration/selection, graphics quality and distance, aspect ratio, shadows/grass, radio/usertrack options, mouse sensitivity, and controller preference setters/getters. Consequently, the current source must not be interpreted as having a modern settings implementation merely because settings visibility and some configuration paths were patched earlier. The x64 Core build exclusion still prevents these paths from becoming a supported x64 build.
 
 The immediate safe implementation boundary is to keep UI-owned values in CVARS/application settings where that is already the source of truth, and avoid constructing or dereferencing `CGameSettings*` / `CControllerConfigManager*` on the modern backend. Video-mode enumeration and renderer options require a renderer-owned display/configuration contract; GTA audio/radio/usertrack controls require host capabilities or explicit unsupported UI state; controller preferences should be split between already-supported effective key mappings and any not-yet-exposed mouse/aim settings. Do not blanket-wrap the unconditional calls with null checks: their surrounding handlers also mutate native game state and need a deliberate modern implementation or a disabled/unsupported state.
+
+
+## Core factory and startup blocker audit (2026-12-29)
+
+A direct inspection of the current Core source confirms that the modern input macro has not yet changed the game-module factory: `CCore::CreateGame()` still unconditionally calls `CreateModule<CGame>(..., "game_sa", "GetGameInterface", this)` and immediately queries `GetGameVersion()`. This is a hard x64 startup blocker, not a harmless unused fallback. The modern input runtime is attached separately in `DoPostFramePulse`, but it does not replace the legacy `m_pGame` module or its ownership.
+
+Do not change this factory to leave `m_pGame == nullptr` as an isolated patch. The Core constructor/destructor, `ApplyGameSettings`, GUI initialization, menu/settings flows, version updater, model cache, multiplayer and dependent modules still contain legacy game assumptions. A null pointer would convert a visible architecture blocker into a runtime crash. The factory migration must be a coordinated startup-path change with explicit backend state and capability checks, and it must be paired with guards/migrations for every consumer reachable before the first gameplay frame.
+
+### Required factory migration sequence
+
+1. Introduce a Core-owned backend discriminator and a modern runtime owner whose lifetime is independent of the legacy `CModuleLoader m_GameModule`.
+2. In modern builds, resolve the host module from the bootstrap-provided path, validate ABI version/table size/capabilities, and wait for host READY before exposing the modern backend as available. Never load `game_sa` on this path.
+3. Keep the x86 factory and version check byte-for-byte behaviorally unchanged.
+4. Move startup consumers off `GetGame()` in dependency order: settings application, version updater, menu/game state, GUI/render device initialization, model cache, multiplayer and teardown.
+5. Make unavailable capabilities explicit and fail startup with a diagnostic rather than returning a fabricated `CGame*` or continuing with a partial null object.
+6. Add a Windows x64 Core build job only after the remaining D3D9/RenderWare/legacy module dependencies are either isolated or replaced. The existing Premake `architecture:not x86` exclusion remains intentional until this gate is met.
+
+### Startup-path acceptance checks
+
+- Modern x64 startup never attempts to load `game_sa.dll` or resolve `GetGameInterface`.
+- x86 startup still loads the original `game_sa` module and preserves its version rejection behavior.
+- Missing host DLL, incompatible ABI, missing required capability, and host-not-ready are distinct logged outcomes.
+- Core shutdown unregisters all host callbacks before releasing the module reference.
+- A test exercises factory selection independently from the host engine and verifies that the modern branch cannot fall through to the legacy loader.
