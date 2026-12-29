@@ -21,7 +21,7 @@ project "Game SA Modern Bridge SDK"
 		"MtaSaModernGameSession.cpp",
 		"MtaSaModernGameModuleApi.h",
 		"MtaSaModernGameModuleClient.h",
-		"MtaSaModernGameModuleClient.cpp"
+		"MtaSaModernGameModuleClient.cpp",
 		"MtaSaModernPadAdapter.h",
 		"MtaSaModernPadAdapter.cpp"
 	}
