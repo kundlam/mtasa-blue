@@ -5,8 +5,8 @@
 - `Client/sdk/game/CGame.h` currently declares 137 pure virtual methods. The interface combines engine services, game lifecycle/time, player and world operations, rendering/audio, streaming, configuration, and MTA-specific hooks.
 - `Client/core/CCore.cpp::CreateGame` currently loads the `game_sa` module and resolves `GetGameInterface`. The current startup path assumes the retail game adapter.
 - `Client/game_sa/CGameSA.cpp` constructs wrappers around retail San Andreas globals and fixed addresses (for example the player info, camera, pad, weapon table, and game managers). That implementation is not a safe x64 backend and must not be reused by the modern adapter.
-- `Client/game_sa_modern` now exports a versioned `MtaSaModernGame_GetApi` table for lifecycle, frame, local-player, mutation, streaming, and model-reference calls. It remains a narrow runtime bridge, not a `CGame` implementation.
-- The current host ABI provides lifecycle/frame callbacks, pause, local-player snapshots/mutation, model streaming and leased model/TXD references. Remote entity creation/mutation and remote input are not yet available.
+- `Client/game_sa_modern` exports a versioned MtaSaModernGame_GetApi table for lifecycle, frame, local-player, mutation, streaming, model references, pad input callbacks, and controller configuration. It remains a narrow runtime bridge, not a CGame implementation.
+- The current host ABI provides lifecycle/frame callbacks, pause, local-player snapshots/mutation, model streaming and leased model/TXD references, native pad snapshots/writeback, and effective keyboard/optional-key/mouse/joystick mappings. Remote entity creation/mutation and remote input are not yet available.
 
 ## Architectural decision
 
@@ -61,7 +61,7 @@ This grouping is an implementation inventory, not a claim that all groups are su
 
 The Core attachment entry point must not call the modern module's `Start()` or `Stop()` exports. The module session is started and stopped by the `sa_modern` host process; `MtaSaModernCoreInputRuntime` explicitly borrows the loaded module handle and attaches only after the host has made the session ready. The Core therefore acquires its own DLL reference with `CModuleLoader`, binds the exported API table, registers its input observer, unregisters that observer during shutdown, and releases only its own DLL reference. This avoids double-starting or stopping a host-owned session. If callback removal fails, the Core retains both the callback owner and its DLL reference rather than unloading code still reachable by the host.
 
-The current Core method is named `AttachModernGameModule` to reflect this ownership boundary. `CCore::DoPostFramePulse` now polls the `MTA_SAMODERN_MODULE` environment variable at one-second intervals, attempts attachment only after the module reports host runtime state `READY` or `RUNNING`, and updates gameplay activation from the Core game state once attached. The companion host remains responsible for loading and starting the module. This code is behind `MTA_SAMODERN_CORE_INPUT`; the Core target is still excluded for x64 pending migration of its legacy `CGame` dependencies.
+The current Core method is named AttachModernGameModule to reflect this ownership boundary. CCore::DoPostFramePulse polls MTA_SAMODERN_MODULE at one-second intervals, attaches only after the module reports READY or RUNNING, and updates gameplay activation from the Core game state. CKeyBinds registers and unregisters actual CGTAControlBind instances with the modern adapter, routes physical key transitions, mirrors programmatic state changes and focus loss, and keeps legacy x86 processing under the non-modern branch. The Core target remains excluded for x64 pending migration of its remaining legacy CGame dependencies.
 
 ## Newly verified Core build gate
 
@@ -107,14 +107,14 @@ The second pass confirmed additional direct consumers. These are not theoretical
 | `CCommandFuncs.cpp` | `GetHud()->IsDisabled()`, `GetHud()->Disable()` | HUD visibility capability, or remove this GTA-specific command on the modern backend. |
 | `CGUI.cpp` | `GetSystemState()` | Runtime state query; should not require a `CGame*`. |
 | `CJoystickManager.cpp` | `GetSystemState()`, `GetPad()`, vibration duration/frequency | Input/rumble service. It also writes to a fixed retail address at `0xBA6748 + 0x20`; this code must remain excluded from the modern x64 path until replaced. |
-| `CKeyBinds.cpp` | `GetPad()`, `GetSystemState()`, `GetPools()->GetPedFromRef()`, `GetControllerConfigManager()` | Input state, local-player/ped state, and controller mapping are separate services. The current modern ABI does not implement these contracts. |
+| CKeyBinds.cpp | Legacy branch: GetPad(), GetSystemState(), GetPools()->GetPedFromRef(), GetControllerConfigManager() | The modern branch now uses the host pad callback, local-player entity flags and versioned controller mapping query. The legacy fallback is retained only for x86. |
 
-Combined with the first pass, the known direct Core dependencies now include lifecycle, runtime state, game settings, controller mappings, pad state, HUD, pools/ped/task access, world area, streaming, model metadata, and vibration. This confirms that a single broad `CGame` adapter would simply recreate the legacy surface and obscure which services are actually safe.
+After the input migration, the remaining direct Core dependencies are lifecycle/runtime state, game settings and presentation, HUD, world area, streaming/model metadata, vibration, and other multiplayer/gameplay services. Controller mappings, local-player context and pad composition now have narrow host APIs; they should not be reintroduced through a broad CGame adapter.
 
 ### x64-specific blockers discovered
 
 - `CJoystickManager::SyncGtaVibrationPref` writes to a fixed retail game address. The write is now compile-time guarded to x86 (`_M_IX86` / `__i386__`); the modern x64 host still needs an explicit vibration API.
-- `CKeyBinds` relies on retail `CPad`, `CPools`, `CPed`, task-manager, and controller-config objects. The current ABI exposes none of those C++ object types, intentionally.
+- The modern CKeyBinds path no longer dereferences retail CPad, CPools, CPed, task-manager or controller-config objects for pad composition/default control mapping. It uses host snapshots and flags. The x86 fallback still contains those calls.
 - `CCommandFuncs::HUD` assumes a retail HUD object. It needs a capability-aware implementation or a deliberate unsupported result.
 - `CSettings` and `CVersionUpdater` are broad consumers of `CGameSettings`; a method-level inventory is required before defining a stable settings ABI.
 - `CModelCacheManager` assumes direct `CModelInfo*` and `CStreaming*` access. The existing model-reference API handles lifetime, but it does not yet expose all metadata and world queries those callers require.
@@ -136,7 +136,7 @@ The first local-input transport is now implemented across the host ABI and the M
 - The callback is forwarded through `MtaSaModernGameSession` and can be registered after the module has started through the module API's `set_callbacks` entry point. Re-registration goes through the host callback API to enforce the host main-thread contract.
 - The new `LOCAL_PAD_INPUT` and `PAD_UPDATE_CALLBACK` capability bits are advertised separately. Module startup requires both; an older host that lacks them fails closed instead of silently claiming input support.
 
-This is an ABI and timing bridge, not yet a working MTA input integration. `CKeyBinds` still needs to be attached to the module client, and its GTA-specific player/ped/controller-config queries remain unimplemented. In particular, this bridge does not replace the required game-state query, local-player vehicle/task state, or controller mapping services. The x64 Core build remains excluded until those call sites are migrated.
+This is now connected to the guarded Core input integration. CKeyBinds attaches its adapter to the module client, obtains vehicle/dead/aiming/detonator/vehicle-entry flags from the local-player snapshot, and obtains all configured control keys through the host controller manager. The remaining gameplay-active gate still comes from CCore's legacy game state, and the x64 Core build remains excluded until the other Core call sites and startup lifecycle are migrated.
 
 The pad bridge also exposes `set_local_pad_previous_state`. The typed adapter's `SnapshotCurrentAsPrevious()` mirrors the important part of `CPadSA::GetCurrentControllerState` followed by `SetLastControllerState`: it snapshots the current native state and updates the previous-state slot before MTA control processing. This preserves the expected old/new controller-state relationship without exposing the host's `CPad` object.
 
@@ -150,7 +150,7 @@ The x64 SDK now has a callback bridge that connects the host's post-`CPad::Updat
 - The bridge does not own the module or its client. The owner must successfully unregister it before destroying the bridge or unloading the module. A failed unregister leaves the bridge registered and must be treated as a shutdown blocker.
 - The callback bridge and the raw pad adapter have independent tests. The pad adapter test now checks all 24 controller fields, and the callback test verifies callback registration, user/frame forwarding, previous-state preservation, state mutation, horn synchronization, and unregister behavior.
 
-This is the transport seam for the eventual `CKeyBinds` modern handler; it is not yet wired into `CCore::DoPreFramePulse` / `DoPostFramePulse`. The current `CKeyBinds::DoPostFramePulse` still depends on legacy game-state, ped, vehicle, task, and controller-configuration objects. Do not call it from the modern callback until those dependencies have been replaced with explicit modern services. MTA-only keyboard command/function binds can be migrated independently from GTA gameplay-control binds.
+This transport is now wired to the guarded CKeyBinds event path. Its modern DoPostFramePulse branch handles default-bind readiness, vehicle-domain transitions and mouse-wheel release without composing a retail pad or querying ped/task objects; the host pad callback owns composition. The legacy implementation remains unchanged under #else for x86.
 
 ### Build-system correction
 
@@ -168,7 +168,7 @@ The existing `MtaSaModernEntityState::flags` field now has a shared, fixed-width
 
 The host derives these from the native player's ped flags, current weapon slot, ped state, and health while producing the local-player snapshot. This is additive use of the existing `flags` field; it does not change the entity-state structure size or ABI version. The module-client test now verifies that the flags survive the typed client boundary.
 
-This provides part of the context needed by `CKeyBinds::DoPostFramePulse`, but it is not enough to migrate that method yet. The legacy code also distinguishes detonator weapon slot, vehicle-entry tasks, dead-event tasks, secondary attack tasks, and controller mappings. Those semantics must be represented explicitly before the modern handler can safely replace the legacy one.
+The host snapshot now includes the legacy decision inputs used by the modern composer: in-vehicle, aiming-gun, dead, detonator-equipped and entering-vehicle flags. The actual configured controller mappings are available through the new capability. The modern CKeyBinds::DoPostFramePulse branch consumes those services and leaves pad composition to the host callback; the old ped/task implementation remains in the x86 fallback.
 
 ## Modern control composition prototype
 
@@ -180,10 +180,10 @@ The x64 SDK now contains an engine-independent `MtaSaModernControlComposer`, a b
 - Composition is deliberately pure: it does not read keyboard state, invoke Lua handlers, access `CCore`, apply joystick axes, or mutate the live pad.
 - `MtaSaModernInputBridge` now exchanges the fixed-width `MtaSaModernControllerState` directly instead of exposing the legacy `CControllerState` type. It snapshots host input as previous state, invokes the modern handler, writes the composed state, and updates horn history.
 - `MtaSaModernInputController` owns the complete callback pipeline: final logical control states, gameplay-active gating, local-player context, composition, and pad writeback. It is game-thread-only and must be successfully unregistered before destruction. Copy and move are disabled to protect the callback's user pointer.
-- `gameplayActive` is supplied by the MTA-side caller. The current host API runtime state is not a substitute for GTA frontend/gameplay state.
+- gameplayActive is supplied by the MTA-side caller. Host READY/RUNNING is not treated as a substitute for frontend/gameplay state; currently this gate is still derived from the legacy CGame::GetSystemState() call in CCore, which remains an x64 Core blocker.
 - The control indices are aligned to the current `g_bcControls[]` ordering in `CKeyBinds.cpp`; any future change to that table must update the composer and its tests together.
 
-This is an end-to-end modern input pipeline, but not yet a live `CKeyBinds` integration. `SetControlState` expects the final aggregated state of each GTA control, after multiple key binds have been combined and enable/GUI/cursor rules have been applied. The remaining producer must connect the modern input/event path to those final states; it must not simply mirror individual key-down events. Joystick/mouse axes and cursor capture also remain separate policies. Do not call legacy `DoPostFramePulse()` from the modern callback. The x64 Core build exclusion remains in place until those boundaries and the wider Core dependencies are migrated.
+The input controller now has a guarded CKeyBinds producer: actual per-bind IDs are registered with MtaSaModernCoreKeyBindAdapter, physical key events pass through the key-event router, and existing control bind state changes/focus loss are mirrored into the binding tracker. GUI, key-stroke veto, cursor and mouse-wheel policy are evaluated in the Core before state is applied. Joystick/mouse analog axes still require their own migration. The x64 Core build exclusion remains in place.
 
 
 ## Per-binding state and multi-bind aggregation
@@ -199,7 +199,7 @@ The modern SDK now has an allocation-free `MtaSaModernControlBindingState` track
 
 `MtaSaModernInputController` now accepts individual bind updates through `BindControl`, `SetBindingPressed`, `SetBindingEnabled`, and `UnbindControl`. It merges those states with any already-aggregated logical states immediately before composition. Leaving gameplay resets held states to prevent stuck controls. The controller tests now exercise two separate bindings mapped to forward, including the case where one is released while the other remains held.
 
-This is still not a live Core event hook: no `CKeyBinds` code is compiled into the x64 path, and the Core remains excluded. A future adapter must assign stable IDs to actual `CGTAControlBind` objects and feed key-down/key-up, enable/disable, and focus-loss transitions on the game thread. Existing GUI/cursor policy and mouse-wheel special handling must be applied before marking a binding pressed. The standalone binding tracker does not claim to implement those policies.
+The tracker is now connected to the guarded CKeyBinds hook: each live GTA control bind receives a stable generated ID and its key/control association is registered on the game thread. Key-down/up, bind enablement, focus loss and global control enablement are forwarded into the adapter; GUI/cursor/key-stroke and mouse-wheel policy remains in CKeyBinds before events reach the tracker. The Core is still excluded for x64, so this source-level integration has not yet been compiled as part of a full x64 Core target.
 
 
 ### Alignment with legacy `CKeyBinds` semantics
@@ -270,7 +270,7 @@ The guarded `CKeyBinds` integration now uses the adapter as follows:
 6. `OnLoseFocus` still sends ordinary key-up events first, then performs a final modern held-state reset.
 7. The x64 Core Premake configuration defines `MTA_SAMODERN_CORE_INPUT`, so these hooks are selected when the x64 Core target is eventually enabled.
 
-These source hooks are now present, but they are guarded and not compiled today: `Client/core/premake5.lua` still excludes the Core for every architecture other than x86. The remaining ownership step is to have the modern Core runtime create and retain `MtaSaModernInputController` and `MtaSaModernCoreKeyBindAdapter`, call `AttachModernInputAdapter` only after the module client is bound and gameplay callback is ready, and call `DetachModernInputAdapter` plus unregister the controller before shutdown. Until that owner exists and the Core exclusion is removed after the other legacy call sites are migrated, no live keyboard integration or x64 Core build is claimed.
+The source hooks and ownership path are now present: the modern Core runtime binds the already-started module, registers the controller callback, and attaches the adapter to CKeyBinds; shutdown detaches binds and unregisters the callback before releasing the Core-owned DLL reference. These are guarded source changes and the Core project still excludes non-x86 architectures, so they have not yet been validated in a complete x64 Core build.
 
 
 ### Control-domain transitions
@@ -294,7 +294,7 @@ A direct comparison with `CKeyBinds::DoPostFramePulse` confirmed that the legacy
 - Binding IDs are allocated with wraparound and collision checks; the adapter has the same fixed 256-entry capacity as the router.
 - The Core caller must unregister before deleting a `CGTAControlBind`. Bulk/resource cleanup must unregister each affected bind or clear the adapter before releasing the corresponding objects.
 
-This adapter means the Core no longer needs to invent or truncate object pointers into IDs. The actual calls in `CKeyBinds::AddGTAControl`, `RemoveGTAControl`, `RemoveAllGTAControls`, `Remove`, `ClearCommandsAndControls`, and `ProcessKeyStroke` have not yet been patched; those call sites remain pending until the Core x64 build and its lifetime ownership path are ready.
+The adapter means the Core no longer needs to invent or truncate object pointers into IDs. CKeyBinds::AddGTAControl, RemoveGTAControl, RemoveAllGTAControls, Remove, ClearCommandsAndControls, ProcessKeyStroke, CallGTAControlBind, control enablement and OnLoseFocus now register, release or update those IDs. This guarded path is owned by MtaSaModernCoreInputRuntime; it is source-integrated but awaits a full x64 Core build.
 
 
 ### Modern pad previous-state ownership
@@ -308,7 +308,7 @@ Under `MTA_SAMODERN_CORE_INPUT`, `CKeyBinds::DoPreFramePulse` no longer reads an
 - It borrows an already-loaded module handle and binds the versioned module API with the required lifecycle/frame/local-player/local-pad capabilities.
 - It does not call `Start` or `Stop`: the host process owns the session lifecycle. The loader that supplied the handle must keep the DLL loaded until `Shutdown` succeeds.
 - It creates and registers `MtaSaModernInputController`, then attaches `MtaSaModernCoreKeyBindAdapter` to the supplied `CKeyBinds` instance.
-- It exposes an explicit gameplay-active update. This must come from the future modern Core state owner; host READY/RUNNING is not a replacement for frontend/gameplay state.
+- It exposes an explicit gameplay-active update. Host READY/RUNNING is not a replacement for frontend/gameplay state; CCore currently derives this from its existing CGame state, which must be replaced as part of the remaining x64 Core migration.
 - Shutdown detaches the key-bind adapter before unregistering the pad callback. If callback removal fails, it reports failure and keeps the controller/client state alive so the owner can retry; the object and module must not be destroyed/unloaded in that state.
 
 The runtime is now owned by a guarded `CCore::m_pModernInputRuntime` pointer, with `AttachModernInputRuntime`, `SetModernGameplayActive`, and `ShutdownModernInputRuntime` entry points. `CCore::~CCore` attempts shutdown before destroying game subsystems. If callback removal fails, it deliberately retains the runtime object until process exit rather than freeing memory still referenced by the host callback; the runtime has already detached CKeyBinds and disabled gameplay composition.
@@ -345,3 +345,12 @@ The fixed endpoint policy header and its unit test were compiled and executed in
 ### Frame-scoped wheel pulse cleanup outside gameplay
 
 The modern input controller now consumes the transient mouse-wheel marker on every host pad callback, even when the Core is in the frontend or the local-player query reports no player. It also clears the marker on an API/context failure or a failed composition attempt. This prevents a scroll event in the menu/loading state from carrying into gameplay and suppressing a later ordinary zoom-key event. The end-to-end controller test covers an unbound wheel event while gameplay is inactive, followed by a normal zoom press after gameplay resumes.
+
+
+## Controller configuration and live Core input update
+
+The host ABI now advertises MTA_SAMODERN_CAP_CONTROLLER_CONFIG and provides a game-thread-only get_controller_key(action, controller_type, key_out) query backed by ControlsManager. The module and Core runtime both require this capability, so older hosts fail closed. MTA stages all supported action mappings for keyboard, optional key, mouse and joystick before adding default GTA-control binds. The MTA action enum aligns with the host's enum except SPECIAL_CONTROL_DOWN and SPECIAL_CONTROL_UP; those two are explicitly swapped (host action 40 is turret up and 41 is turret down).
+
+The module ABI appends the getter after the callback slot, and the host/MTA API tables now agree on the ordering of local-pad previous-state and horn-history slots. Tests cover capability validation, missing entry-point rejection, module/client forwarding, argument errors, C header compatibility and the legacy module table prefix.
+
+The modern CKeyBinds source hooks are now connected to the adapter: bind object lifetimes, key-down/up fan-out, GUI-ignore metadata, key-stroke veto, programmatic pressed-state updates, control enablement, focus loss and mouse-wheel transient handling are forwarded through the Core-owned runtime. The modern DoPostFramePulse path no longer touches retail ped/task/pad objects. This remains source-level integration behind MTA_SAMODERN_CORE_INPUT; the wider Core still has legacy game-state, game-settings, menu, rendering and multiplayer call sites, so the x64 Core build exclusion is intentionally retained.
