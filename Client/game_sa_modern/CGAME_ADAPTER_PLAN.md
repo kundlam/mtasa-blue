@@ -220,3 +220,13 @@ A pure `MtaSaModernKeyEventPolicy` now models the GTA-control decision gate from
 - The helper also reproduces the legacy classification of F1-F12 and mouse buttons for the console-input argument passed to the key-stroke handler.
 
 The controller exposes `ApplyBindingKeyEvent`, which accepts an individual binding ID, the key transition, and a context already evaluated by the Core. It applies the pure policy and then updates the binding tracker. This is an integration seam, not a direct `CKeyBinds` hook: the x64 Core remains excluded, and the caller must still derive menu/console/chat/GUI/cursor state and call the existing key-stroke handler in the correct order. The helper does not invoke Lua or command/function binds.
+
+
+### Control-index audit correction
+
+A direct comparison of all 44 `g_bcControls[]` entries against the legacy `DoPostFramePulse` assignments confirms:
+
+- Index 34 is `vehicle_mouse_look`; the legacy post-frame pad composer does not read it into a controller field.
+- Indices 35-38 are `special_control_left`, `special_control_right`, `special_control_down`, and `special_control_up`. The legacy pad path maps them to right-stick X/Y axes.
+- The modern composer now names these entries by their actual GTA control actions and retains compatibility aliases for the earlier mouse-look names. The pad output remains the legacy right-stick mapping.
+- The 44-entry index layout has been checked against the actual Core table; no index shift is introduced.
