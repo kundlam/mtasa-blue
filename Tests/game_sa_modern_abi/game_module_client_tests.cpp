@@ -166,7 +166,8 @@ int main()
     api.get_local_pad_state = &FakeGetLocalPadState;
     api.set_callbacks = &FakeSetCallbacks;
     api.set_local_pad_state = &FakeSetLocalPadState;
-    if (!client.BindApi(&api, required | MTA_SAMODERN_CAP_LOCAL_PAD_INPUT, &error))
+    if (!client.BindApi(&api, required | MTA_SAMODERN_CAP_LOCAL_PAD_INPUT |
+        MTA_SAMODERN_CAP_PAD_UPDATE_CALLBACK, &error))
         return 18;
     MtaSaModernControllerState padIn{};
     padIn.left_stick_y = -100;
