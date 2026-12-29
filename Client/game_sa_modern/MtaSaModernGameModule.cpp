@@ -24,7 +24,8 @@ namespace
         constexpr uint64_t required =
             MTA_SAMODERN_CAP_LIFECYCLE |
             MTA_SAMODERN_CAP_FRAME_CALLBACKS |
-            MTA_SAMODERN_CAP_LOCAL_PAD_INPUT;
+            MTA_SAMODERN_CAP_LOCAL_PAD_INPUT |
+            MTA_SAMODERN_CAP_PAD_UPDATE_CALLBACK;
 
         const bool started = g_session.StartFromCurrentProcess(
             required, nullptr, nullptr, &error);
@@ -214,7 +215,8 @@ namespace
             MTA_SAMODERN_CAP_STREAMING |
             MTA_SAMODERN_CAP_MODEL_REFERENCES |
             MTA_SAMODERN_CAP_LOCAL_PLAYER_MODEL_ASSIGNMENT,
-            MTA_SAMODERN_CAP_LOCAL_PAD_INPUT,
+            MTA_SAMODERN_CAP_LOCAL_PAD_INPUT |
+            MTA_SAMODERN_CAP_PAD_UPDATE_CALLBACK,
         &Start,
         &Stop,
         &GetState,
