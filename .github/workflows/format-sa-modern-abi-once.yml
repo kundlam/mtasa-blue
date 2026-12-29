@@ -42,7 +42,19 @@ jobs:
           git add Client/sdk/game_sa_modern/MtaSaModernGameApi.cpp
           git add Client/sdk/game_sa_modern/MtaSaModernGameSession.h
           git add Client/sdk/game_sa_modern/MtaSaModernGameSession.cpp
+          git add Client/sdk/game_sa_modern/MtaSaModernGameModuleApi.h
+          git add Client/sdk/game_sa_modern/MtaSaModernGameModuleClient.h
+          git add Client/sdk/game_sa_modern/MtaSaModernGameModuleClient.cpp
+          git add Client/sdk/game_sa_modern/MtaSaModernPadAdapter.h
+          git add Client/sdk/game_sa_modern/MtaSaModernPadAdapter.cpp
+          git add Client/sdk/game_sa_modern/MtaSaModernInputBridge.h
+          git add Client/sdk/game_sa_modern/MtaSaModernInputBridge.cpp
           git add Tests/game_sa_modern_abi/api_client_tests.cpp
+          git add Tests/game_sa_modern_abi/game_module_api_c_smoke.c
+          git add Tests/game_sa_modern_abi/game_module_client_tests.cpp
+          git add Tests/game_sa_modern_abi/game_module_smoke.cpp
+          git add Tests/game_sa_modern_abi/pad_adapter_tests.cpp
+          git add Tests/game_sa_modern_abi/input_bridge_tests.cpp
 
           if git diff --cached --quiet; then
             echo "No bridge formatting changes."
