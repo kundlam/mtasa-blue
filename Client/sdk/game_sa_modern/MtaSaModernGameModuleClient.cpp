@@ -75,6 +75,9 @@ bool MtaSaModernGameModuleClient::BindApi(
         if (requiredCapabilities & MTA_SAMODERN_CAP_LOCAL_PLAYER_MODEL_ASSIGNMENT)
             entriesPresent = entriesPresent &&
                 MTA_SAMODERN_MODULE_HAS_FIELD(*api, set_local_player_model) && api->set_local_player_model;
+        if (requiredCapabilities & MTA_SAMODERN_CAP_PAD_UPDATE_CALLBACK)
+            entriesPresent = entriesPresent &&
+                MTA_SAMODERN_MODULE_HAS_FIELD(*api, set_callbacks) && api->set_callbacks;
         if (requiredCapabilities & MTA_SAMODERN_CAP_LOCAL_PAD_INPUT)
             entriesPresent = entriesPresent &&
                 MTA_SAMODERN_MODULE_HAS_FIELD(*api, get_local_pad_state) && api->get_local_pad_state &&
@@ -226,7 +229,7 @@ MtaSaModernResult MtaSaModernGameModuleClient::SetCallbacks(
 {
     if (!m_api)
         return MTA_SAMODERN_NOT_READY;
-    if (!m_api->set_callbacks)
+    if (!HasCapability(MTA_SAMODERN_CAP_PAD_UPDATE_CALLBACK) || !m_api->set_callbacks)
         return MTA_SAMODERN_UNSUPPORTED;
     return m_api->set_callbacks(callbacks, user);
 }
