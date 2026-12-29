@@ -45,7 +45,8 @@ extern "C"
         MTA_SAMODERN_INVALID_HANDLE = 4,
         MTA_SAMODERN_WRONG_THREAD = 5,
         MTA_SAMODERN_OUT_OF_MEMORY = 6,
-        MTA_SAMODERN_FAILED = 7
+        MTA_SAMODERN_FAILED = 7,
+        MTA_SAMODERN_IN_USE = 8
     };
 
     typedef uint64_t MtaSaModernEntityHandle;
@@ -63,7 +64,8 @@ extern "C"
         MTA_SAMODERN_CAP_STREAMING = (uint64_t)1 << 4,
         MTA_SAMODERN_CAP_REMOTE_INPUT = (uint64_t)1 << 5,
         MTA_SAMODERN_CAP_LOCAL_PLAYER_MUTATION = (uint64_t)1 << 6,
-        MTA_SAMODERN_CAP_MODEL_REFERENCES = (uint64_t)1 << 7
+        MTA_SAMODERN_CAP_MODEL_REFERENCES = (uint64_t)1 << 7,
+        MTA_SAMODERN_CAP_LOCAL_PLAYER_MODEL_ASSIGNMENT = (uint64_t)1 << 8
     };
 
     enum MtaSaModernModelRequestFlag {
@@ -184,6 +186,7 @@ enum MtaSaModernEntityKind
         MtaSaModernResult(MTA_SAMODERN_CALL* set_entity_uses_collision)(void* context, MtaSaModernEntityHandle entity, int32_t enabled);
         MtaSaModernResult(MTA_SAMODERN_CALL* acquire_model_reference)(void* context, uint32_t model_id, uint32_t flags, MtaSaModernModelReferenceHandle* reference_out);
         MtaSaModernResult(MTA_SAMODERN_CALL* release_model_reference)(void* context, MtaSaModernModelReferenceHandle reference);
+        MtaSaModernResult(MTA_SAMODERN_CALL* set_local_player_model)(void* context, MtaSaModernEntityHandle player, uint32_t model_id, MtaSaModernModelReferenceHandle model_reference);
     } MtaSaModernApi;
 
     /*
