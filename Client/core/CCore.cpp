@@ -945,8 +945,15 @@ void CCore::ApplyHooks2()
         {
             CCore::GetSingleton().SetModulesLoaded(true);
             CCore::GetSingleton().CreateNetwork();
+#if !defined(MTA_SAMODERN_CORE_INPUT)
             CCore::GetSingleton().CreateGame();
             CCore::GetSingleton().CreateMultiplayer();
+#else
+            // The modern backend is bootstrapped by sa_modern and attached
+            // independently by the Core pulse. Never load retail game_sa or
+            // MultiplayerSA from this delayed legacy D3D startup route.
+            WriteDebugEvent("Modern backend: skipping legacy game/multiplayer startup modules");
+#endif
             CCore::GetSingleton().CreateXML();
             CCore::GetSingleton().CreateGUI();
         }
