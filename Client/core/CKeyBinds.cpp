@@ -1205,6 +1205,13 @@ bool CKeyBinds::RemoveGTAControl(const char* szKey, const char* szControl)
         return !stricmp(szKey, controlBind->boundKey->szKey) && !strcmp(szControl, controlBind->control->szControl);
     };
 
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    for (const KeyBindPtr& bind : m_binds)
+    {
+        if (predicate(bind))
+            UnregisterModernControlBind(bind.get());
+    }
+#endif
     return RemoveBinds(m_binds, !m_bProcessingKeyStroke, predicate);
 }
 
@@ -1222,11 +1229,22 @@ bool CKeyBinds::RemoveAllGTAControls(const char* szKey)
         return !stricmp(szKey, controlBind->boundKey->szKey);
     };
 
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    for (const KeyBindPtr& bind : m_binds)
+    {
+        if (predicate(bind))
+            UnregisterModernControlBind(bind.get());
+    }
+#endif
     return RemoveBinds(m_binds, !m_bProcessingKeyStroke, predicate);
 }
 
 bool CKeyBinds::RemoveAllGTAControls()
 {
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    if (m_pModernInputAdapter)
+        m_pModernInputAdapter->Clear();
+#endif
     return RemoveBindTypeBinds(m_binds, !m_bProcessingKeyStroke, KeyBindType::GTA_CONTROL);
 }
 
