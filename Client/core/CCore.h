@@ -183,6 +183,9 @@ public:
     bool AttachModernGameModule(const char* modulePath, bool gameplayActive);
     bool ShutdownModernGameModule();
     void SetModernGameplayActive(bool active);
+    bool GetModernControllerKey(unsigned int action, unsigned int controllerType, int& keyOut) const;
+    bool GetModernPlayerInVehicle(bool& inVehicle) const;
+    bool IsModernGameModuleAttached() const;
     bool ShutdownModernInputRuntime();
 #endif
 
