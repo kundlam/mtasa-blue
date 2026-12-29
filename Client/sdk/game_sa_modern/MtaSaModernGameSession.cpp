@@ -1,6 +1,7 @@
 #include "MtaSaModernGameSession.h"
 
 #include <cstddef>
+#include <cstdlib>
 
 namespace
 {
@@ -11,6 +12,18 @@ namespace
     {
         if (errorOut)
             *errorOut = error;
+    }
+}
+
+MtaSaModernGameSession::~MtaSaModernGameSession()
+{
+    if (m_api.IsAttached())
+    {
+        // Host callbacks carry this as their user pointer. Destruction from a
+        // non-game thread cannot safely unregister them, so fail fast instead
+        // of leaving a dangling callback target in the running engine.
+        if (Stop() != MTA_SAMODERN_OK)
+            std::abort();
     }
 }
 
