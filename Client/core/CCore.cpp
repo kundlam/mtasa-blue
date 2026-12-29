@@ -1049,7 +1049,7 @@ T* CreateModule(CModuleLoader& m_Loader, const SString& strName, const SString& 
 
 
 #if defined(MTA_SAMODERN_CORE_INPUT)
-bool CCore::StartModernGameModule(const char* modulePath, bool gameplayActive)
+bool CCore::AttachModernGameModule(const char* modulePath, bool gameplayActive)
 {
     if (!modulePath || !*modulePath || !m_pKeyBinds ||
         m_ModernGameModule.IsOk() || m_pModernInputRuntime)
