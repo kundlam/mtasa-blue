@@ -319,3 +319,14 @@ The client now has one centralized endpoint policy in `Client/core/MtaFixedServe
 - `CMainMenu::OnBrowseServersButtonClick` is disabled, and `CServerBrowser::SetVisible(true)` is rejected. The legacy data object remains alive only for password/history compatibility used by other connection code; its UI and list refresh path are not exposed.
 
 To activate the endpoint, replace `0.0.0.0` with the actual server IPv4 address in `MtaFixedServerConfig.h`. Update `kServerPort` if the server does not use 22003. Until that is done, all connection attempts intentionally fail with a clear configuration message. No server IP was supplied in the task, so the repository does not contain an invented address.
+
+
+The final fixed-server pass also blocks bad targets before destructive reconnect side effects:
+
+- Console `connect` validates the endpoint before `CModManager::Unload`, so a rejected address does not unload the current mod/session.
+- `reconnect` no longer reads a stale saved host/port as its target; it asks the connection manager to reconnect with no explicit address, and the manager pins that request to the configured endpoint.
+- URI parsing and the console command's omitted-port default both use `MtaFixedServer::kServerPort`, so changing the configured port does not leave a second hard-coded 22003 default behind.
+- The server-browser `Update` callback now only flushes deferred local configuration writes. It does not pulse lists, start pending refreshes, poll masters, rebuild filters or update list rows.
+- The legacy browser's address-history quick-connect helper is now inert as well.
+
+The fixed endpoint policy header and its unit test were compiled and executed in isolation with GCC in C++17 mode, both with the default unconfigured sentinel and with a sample configured IPv4. This verifies the endpoint parser/policy helper only; it is not a full MTA Core build or Windows CI run.
