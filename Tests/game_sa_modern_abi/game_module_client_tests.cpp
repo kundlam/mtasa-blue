@@ -53,6 +53,12 @@ int32_t MTA_SAMODERN_GAME_MODULE_CALL FakeGetFrameInfo(MtaSaModernFrameInfo* fra
 
 MtaSaModernControllerState g_padState{};
 
+int32_t MTA_SAMODERN_GAME_MODULE_CALL FakeSetCallbacks(
+    const MtaSaModernCallbacks*, void*)
+{
+    return MTA_SAMODERN_OK;
+}
+
 int32_t MTA_SAMODERN_GAME_MODULE_CALL FakeGetLocalPadState(
     MtaSaModernControllerState* stateOut)
 {
@@ -156,7 +162,9 @@ int main()
         return 15;
 
     api.capabilities |= MTA_SAMODERN_CAP_LOCAL_PAD_INPUT;
+    api.capabilities |= MTA_SAMODERN_CAP_PAD_UPDATE_CALLBACK;
     api.get_local_pad_state = &FakeGetLocalPadState;
+    api.set_callbacks = &FakeSetCallbacks;
     api.set_local_pad_state = &FakeSetLocalPadState;
     if (!client.BindApi(&api, required | MTA_SAMODERN_CAP_LOCAL_PAD_INPUT, &error))
         return 18;
@@ -172,6 +180,11 @@ int main()
     if (client.GetLocalPadState(nullptr) != MTA_SAMODERN_INVALID_ARGUMENT ||
         client.SetLocalPadState(nullptr) != MTA_SAMODERN_INVALID_ARGUMENT)
         return 21;
+
+    MtaSaModernCallbacks callbacks{};
+    callbacks.struct_size = sizeof(callbacks);
+    if (client.SetCallbacks(&callbacks, nullptr) != MTA_SAMODERN_OK)
+        return 23;
 
     client.Reset();
     if (client.IsBound() || client.Start() != MTA_SAMODERN_NOT_READY)
