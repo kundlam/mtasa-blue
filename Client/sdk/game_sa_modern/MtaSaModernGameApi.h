@@ -33,6 +33,7 @@ public:
     MtaSaModernResult GetLocalPadState(MtaSaModernControllerState* stateOut) const;
     MtaSaModernResult SetLocalPadState(const MtaSaModernControllerState* state) const;
     MtaSaModernResult SetLocalPadPreviousState(const MtaSaModernControllerState* state) const;
+    MtaSaModernResult SetLocalPadHornState(bool active) const;
 
     MtaSaModernResult GetLocalPlayerHandle(
         MtaSaModernEntityHandle* entityOut) const;
