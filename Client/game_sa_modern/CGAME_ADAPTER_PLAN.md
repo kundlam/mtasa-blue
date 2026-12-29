@@ -57,6 +57,12 @@ This grouping is an implementation inventory, not a claim that all groups are su
 - Module unload is impossible while host callbacks remain registered.
 - The first vertical slice has automated ABI/lifecycle tests and a live Windows x64 smoke test against the actual host executable.
 
+## Core module-session ownership correction (2026-12-29)
+
+The Core attachment entry point must not call the modern module's `Start()` or `Stop()` exports. The module session is started and stopped by the `sa_modern` host process; `MtaSaModernCoreInputRuntime` explicitly borrows the loaded module handle and attaches only after the host has made the session ready. The Core therefore acquires its own DLL reference with `CModuleLoader`, binds the exported API table, registers its input observer, unregisters that observer during shutdown, and releases only its own DLL reference. This avoids double-starting or stopping a host-owned session. If callback removal fails, the Core retains both the callback owner and its DLL reference rather than unloading code still reachable by the host.
+
+The current Core method is named `AttachModernGameModule` to reflect this ownership boundary. It remains an explicit entry point and is not yet wired into the x64 Core startup path; doing so requires the host-ready signal and a verified module path from the bootstrap contract.
+
 ## Newly verified Core build gate
 
 The current Premake project explicitly excludes `Client/core` for every architecture other than x86 (`filter "architecture:not x86" / ExcludeFromBuild`). The Core project therefore does not currently produce an x64 DLL, even though the workspace offers an x64 platform and the modern bridge SDK/module are x64-only.
