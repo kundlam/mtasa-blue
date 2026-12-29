@@ -2029,9 +2029,14 @@ unsigned int CKeyBinds::Count(KeyBindType bindType)
 
 void CKeyBinds::DoPreFramePulse()
 {
+#if !defined(MTA_SAMODERN_CORE_INPUT)
     CControllerState cs;
     m_pCore->GetGame()->GetPad()->GetCurrentControllerState(&cs);
     m_pCore->GetGame()->GetPad()->SetLastControllerState(&cs);
+#endif
+
+    // The modern pad bridge snapshots the host's freshly sampled controller
+    // state immediately before composition; it owns previous-state timing.
 
     // A fatal fault dialog is pumping messages; bind handlers reach CEGUI, so
     // leave queued binds alone until the dialog ends the process.
