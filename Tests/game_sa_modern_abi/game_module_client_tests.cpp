@@ -186,6 +186,11 @@ int main()
         return 2;
 
     api.struct_size = sizeof(api);
+    api.abi_version = 1u;
+    if (client.BindApi(&api, required, &error) ||
+        error != MTA_SAMODERN_GAME_MODULE_API_ERROR_ABI_MISMATCH)
+        return 35;
+
     api.abi_version = 99u;
     if (client.BindApi(&api, required, &error) ||
         error != MTA_SAMODERN_GAME_MODULE_API_ERROR_ABI_MISMATCH)
