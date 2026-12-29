@@ -14,7 +14,7 @@ The module is built only for Windows x64 and links the `game_sa_modern_bridge` S
 
 ## Current limitations
 
-- The MTA launcher/Core does not load this module yet.
+- The MTA launcher/Core does not load this module yet. The companion `sa_modern` host can load it when `MTA_SAMODERN_MODULE` points to the built DLL; see [the host bootstrap instructions](https://github.com/kundlam/sa_modern/blob/dev/mta-x64-host-api/docs/MTA_X64_MODULE_BOOTSTRAP.md).
 - It does not implement the 137-method MTA `CGame` interface.
 - It does not create an MTA local-player wrapper or enable gameplay/networking.
 - The owner must call Stop on the game thread before unloading. The session destructor intentionally fails fast if a live callback registration would otherwise outlive the module.
