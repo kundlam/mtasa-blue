@@ -330,3 +330,8 @@ The final fixed-server pass also blocks bad targets before destructive reconnect
 - The legacy browser's address-history quick-connect helper is now inert as well.
 
 The fixed endpoint policy header and its unit test were compiled and executed in isolation with GCC in C++17 mode, both with the default unconfigured sentinel and with a sample configured IPv4. This verifies the endpoint parser/policy helper only; it is not a full MTA Core build or Windows CI run.
+
+
+### Frame-scoped wheel pulse cleanup outside gameplay
+
+The modern input controller now consumes the transient mouse-wheel marker on every host pad callback, even when the Core is in the frontend or the local-player query reports no player. It also clears the marker on an API/context failure or a failed composition attempt. This prevents a scroll event in the menu/loading state from carrying into gameplay and suppressing a later ordinary zoom-key event. The end-to-end controller test covers an unbound wheel event while gameplay is inactive, followed by a normal zoom press after gameplay resumes.
