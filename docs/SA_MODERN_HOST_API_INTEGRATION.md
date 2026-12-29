@@ -33,11 +33,11 @@ The current MTA SDK contract in `Client/sdk/game/CGame.h` contains 137 pure virt
 
 The current Premake layout is also explicit: the root workspace offers an x64 platform, but `Client/core`, `Client/game_sa`, `Client/multiplayer_sa`, `Client/loader` and `Client/mods/deathmatch` mark non-x86 builds as `ExcludeFromBuild`. `Client/sdk` itself is excluded from build as a header-only project. Enabling the platform selector alone therefore does not produce an x64 MTA client. The bridge work needs a new x64 game adapter target and a separate, carefully scoped Core port; the retail game adapter must remain x86-only.
 
-The adapter should be introduced in stages: (1) prove that the x64 game module loads and resolves the host ABI; (2) implement lifecycle, timing and pause/state calls; (3) build a native-player wrapper that preserves the existing GTA player object and the x86 MTA ownership semantics; (4) implement model streaming/assignment and the task, weapon, clothes and animation operations required by CClientPed; (5) add remote ped/vehicle/object operations; (6) enable MTA subsystems only as their dependencies are genuinely supported. Multiplayer hooks that assume retail absolute addresses must be replaced with host callbacks, not re-enabled on x64.
+The adapter should be introduced in stages: (1) prove that the x64 game module loads and resolves the host ABI; (2) implement lifecycle, timing and pause/state calls; (3) build a native-player wrapper that preserves the existing GTA player object and the x86 MTA ownership semantics; (4) wire the implemented model streaming, model-reference lease and local-player assignment APIs into CClientPed, then implement the task, weapon, clothes and animation operations that are still missing; (5) add remote ped/vehicle/object operations; (6) enable MTA subsystems only as their dependencies are genuinely supported. Multiplayer hooks that assume retail absolute addresses must be replaced with host callbacks, not re-enabled on x64.
 
 ## First supported capability set
 
-The host currently advertises only capabilities with real implementations. The MTA-side `MtaSaModernGameApi` wrapper binds the table and exposes typed methods for runtime state, callbacks, frame info, pause and local-player snapshots/mutations:
+The host currently advertises only capabilities with real implementations. The MTA-side `MtaSaModernGameApi` wrapper binds the table and exposes typed methods for runtime state, callbacks, frame info, pause, local-player snapshots/mutations, streaming and model leases:
 
 - `LIFECYCLE`: runtime state, callback registration and world pause contract.
 - `FRAME_CALLBACKS`: frame information and frame callbacks.
