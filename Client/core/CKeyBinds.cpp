@@ -290,7 +290,7 @@ static bool GetModernKeyToken(const SBindableKey* key, uint32_t& token)
     if (offset % sizeof(SBindableKey) != 0)
         return false;
     const uintptr_t index = offset / sizeof(SBindableKey);
-    if (index >= std::size(g_bkKeys) - 1 || index >= MtaSaModernCoreKeyBindAdapter::MAX_BINDINGS)
+    if (index >= std::size(g_bkKeys) - 1)
         return false;
     token = static_cast<uint32_t>(index);
     return true;
@@ -1144,7 +1144,15 @@ bool CKeyBinds::AddGTAControl(const char* szKey, const char* szControl)
     auto bind = std::make_unique<CGTAControlBind>();
     bind->boundKey = bindableKey;
     bind->control = bindableControl;
+    auto* rawBind = bind.get();
     m_binds.emplace_back(bind.release());
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    if (m_pModernInputAdapter && !RegisterModernControlBind(rawBind))
+    {
+        m_binds.pop_back();
+        return false;
+    }
+#endif
     return true;
 }
 
@@ -1156,7 +1164,15 @@ bool CKeyBinds::AddGTAControl(const SBindableKey* pKey, SBindableGTAControl* pCo
     auto bind = std::make_unique<CGTAControlBind>();
     bind->boundKey = pKey;
     bind->control = pControl;
+    auto* rawBind = bind.get();
     m_binds.emplace_back(bind.release());
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    if (m_pModernInputAdapter && !RegisterModernControlBind(rawBind))
+    {
+        m_binds.pop_back();
+        return false;
+    }
+#endif
     return true;
 }
 
