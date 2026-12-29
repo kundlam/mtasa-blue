@@ -16,7 +16,9 @@ project "Game SA Modern Bridge SDK"
 		"MtaSaModernApiClient.h",
 		"MtaSaModernApiClient.cpp",
 		"MtaSaModernGameApi.h",
-		"MtaSaModernGameApi.cpp"
+		"MtaSaModernGameApi.cpp",
+		"MtaSaModernGameSession.h",
+		"MtaSaModernGameSession.cpp"
 	}
 
 	includedirs {
