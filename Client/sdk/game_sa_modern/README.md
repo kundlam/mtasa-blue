@@ -5,9 +5,10 @@ This folder contains the versioned C ABI shared between the sa_modern game execu
 - MtaSaModernApi.h defines ABI version 1 and the initial lifecycle, frame, local-player, entity, streaming and input function table.
 - MtaSaModernApiClient.h/.cpp implements the MTA-side export resolver and defensive API-table validator. It can resolve MTA_SaModern_GetApi from the current process executable or an explicitly supplied Windows module handle.
 - MtaSaModernGameApi.h/.cpp is the typed consumer wrapper used by the future game adapter. It exposes runtime state, callback registration, frame info, pause, local-player handles/snapshots and setters, non-blocking model requests/status queries, balanced model-reference leases, and the leased SetLocalPlayerModel operation without exposing raw engine pointers.
+- MtaSaModernGameSession.h/.cpp owns a process-level host session: it resolves/binds the current-process export, registers lifecycle/frame observers, tracks session state, and detaches callbacks on the game thread. It is not a CGame implementation and does not embed MTA Core by itself.
 - premake5.lua defines an x64-Windows-only static library target, included in the main MTA workspace, so the resolver is compiled by the real Windows x64 Premake build. It is not linked into Client Core yet.
 - The host implementation is committed in the companion fork at `kundlam/sa_modern`, branch `dev/mta-x64-host-api`: it exports MTA_SaModern_GetApi and implements lifecycle/frame callbacks, main-thread pause, local-player snapshots and mutation, non-blocking DFF streaming, and model-reference leases backed by native model/TXD refcounts. Remote entity creation/mutation and remote input remain unavailable. Native local-player ped-model assignment is implemented by the host but is not yet called from MTA CClientPed.
-- No MTA CGame implementation consumes the wrapper yet. This is not a game adapter and not a playable client.
+- No MTA CGame/CClientPed implementation consumes the session yet. This is the host connection/bootstrap layer, not a game adapter and not a playable client.
 
 ## ABI rules
 
@@ -28,7 +29,7 @@ The validator rejects a null or header-truncated table, ABI mismatch, missing re
 
 ## Tests
 
-A standalone CMake test project is in Tests/game_sa_modern_abi. It verifies C11 header compatibility, ABI layout assumptions, version/size checks, required capabilities, capability/function-slot consistency, and the typed consumer wrapper's lifecycle/frame/pause/local-player snapshot/mutation, streaming model-reference lease calls, and lease-backed local-player model assignment. The Windows x64 workflow runs these tests when the bridge SDK or tests change.
+A standalone CMake test project is in Tests/game_sa_modern_abi. It verifies C11 header compatibility, ABI layout assumptions, version/size checks, required capabilities, capability/function-slot consistency, and the typed consumer wrapper's lifecycle/frame/pause/local-player snapshot/mutation, streaming model-reference lease calls, lease-backed local-player model assignment, and session lifecycle/frame callback forwarding. The Windows x64 workflow runs these tests when the bridge SDK or tests change.
 
 ## Next implementation steps
 
