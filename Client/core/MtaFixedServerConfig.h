@@ -28,7 +28,7 @@ namespace MtaFixedServer
             const char ch = *p;
             if (ch >= '0' && ch <= '9')
             {
-                if (++digits > 3)
+                if ((digits == 1 && octet == 0) || ++digits > 3)
                     return false;
                 octet = octet * 10 + static_cast<unsigned int>(ch - '0');
                 if (octet > 255)
@@ -55,12 +55,12 @@ namespace MtaFixedServer
 
     inline bool IsConfigured() noexcept
     {
-        return IsIPv4Literal(kServerIp) &&
-               !(kServerIp[0] == '0' && kServerIp[1] == '.' &&
-                 kServerIp[2] == '0' && kServerIp[3] == '.' &&
-                 kServerIp[4] == '0' && kServerIp[5] == '.' &&
-                 kServerIp[6] == '0' && kServerIp[7] == '\0') &&
-               kServerPort != 0;
+        const bool isUnconfiguredSentinel =
+            kServerIp[0] == '0' && kServerIp[1] == '.' &&
+            kServerIp[2] == '0' && kServerIp[3] == '.' &&
+            kServerIp[4] == '0' && kServerIp[5] == '.' &&
+            kServerIp[6] == '0' && kServerIp[7] == '\0';
+        return IsIPv4Literal(kServerIp) && !isUnconfiguredSentinel && kServerPort != 0;
     }
 
     inline bool IsAllowed(const char* host, uint16_t port) noexcept
