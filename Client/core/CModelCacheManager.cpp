@@ -9,6 +9,11 @@
 
 #include "StdInc.h"
 #include <optional>
+#include <vector>
+
+#if defined(MTA_SAMODERN_CORE_INPUT)
+#include <game_sa_modern/MtaSaModernGameModuleApi.h>
+#endif
 #include <game/CStreaming.h>
 #include <game/CModelInfo.h>
 #include <game/CSettings.h>
@@ -65,7 +70,7 @@ public:
     void RemoveCacheRefs(std::map<ushort, SModelCacheInfo>& currentCacheInfoMap);
     void UpdateModelCaching(const std::map<ushort, float>& newNeededList, std::map<ushort, SModelCacheInfo>& currentCacheInfoMap, uint uiMaxCachedAllowed);
     int  GetModelRefCount(ushort usModelId);
-    void AddModelRefCount(ushort usModelId);
+    bool AddModelRefCount(ushort usModelId);
     void SubModelRefCount(ushort usModelId);
     bool TryReleaseCachedModel(ushort usModelId, SModelCacheInfo& info, const char* contextTag, uint& uiNumModelsCachedHereOnly);
 
@@ -80,6 +85,11 @@ protected:
     bool       m_IsUsingCustomVehicleCacheLimit{};  //< If `true` the value is set by the scripter, otherwise is calculated in `DoPulse()`
     std::map<ushort, SModelCacheInfo> m_PedModelCacheInfoMap{};
     std::map<ushort, SModelCacheInfo> m_VehicleModelCacheInfoMap{};
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    // Keep an exact mapping from Core model IDs to host-owned lease handles.
+    // The runtime also tracks all handles so shutdown can release leftovers.
+    std::map<ushort, std::vector<MtaSaModernModelReferenceHandle>> m_ModernModelReferences{};
+#endif
 };
 
 ///////////////////////////////////////////////////////////////
@@ -148,15 +158,26 @@ void CModelCacheManagerImpl::PreLoad()
     if (m_bDonePreLoad)
         return;
 
-    m_bDonePreLoad = true;
-
 #if defined(MTA_SAMODERN_CORE_INPUT)
-    // The host streams models through its own lease service. The old bulk
-    // preload loop depends on CStreaming/CModelInfo internals and is not safe
-    // to run through the modern Core.
-    return;
-#endif
+    // Do not mark preload complete until the Core has an attached host runtime.
+    // A Core can be constructed before the separately launched host is ready.
+    if (!CCore::GetSingleton().IsModernGameModuleAttached())
+        return;
 
+    int iLowestUnsafeUpgrade = GetApplicationSettingInt(DIAG_PRELOAD_UPGRADES_LOWEST_UNSAFE);
+    if (iLowestUnsafeUpgrade < 1000 || iLowestUnsafeUpgrade > 1194)
+        iLowestUnsafeUpgrade = 1194;
+
+    for (int i = 1000; i < iLowestUnsafeUpgrade; ++i)
+    {
+        if (!AddModelRefCount(static_cast<ushort>(i)))
+            return;  // Retry later; already-acquired leases are deduplicated.
+    }
+
+    m_bDonePreLoad = true;
+    return;
+#else
+    m_bDonePreLoad = true;
     CTickCount startTicks = CTickCount::Now();
 #if 0
     for ( uint i = 321 ; i <= 372 ; i++ )
@@ -213,6 +234,7 @@ void CModelCacheManagerImpl::PreLoad()
 
     CTickCount deltaTicks = CTickCount::Now() - startTicks;
     OutputDebugLine(SString("CModelCacheManagerImpl::PreLoad completed in %d ms", deltaTicks.ToInt()));
+#endif
 }
 
 ///////////////////////////////////////////////////////////////
@@ -267,8 +289,9 @@ void CModelCacheManagerImpl::DoPulse()
     m_TickCountNow = CTickCount::Now();
 
 #if defined(MTA_SAMODERN_CORE_INPUT)
-    // The streaming-memory budget below is read from a fixed 32-bit GTA
-    // address. Keep the modern path away from retail process memory.
+    // Modern model preload uses host-owned reference leases. Legacy cache
+    // eviction remains disabled until streaming metadata is exposed.
+    PreLoad();
     return;
 #else
     PreLoad();
@@ -305,6 +328,7 @@ void CModelCacheManagerImpl::UpdatePedModelCaching(const std::map<ushort, float>
 {
 #if defined(MTA_SAMODERN_CORE_INPUT)
     (void)newNeedCacheList;
+    DoPulse();
 #else
     DoPulse();
     UpdateModelCaching(newNeedCacheList, m_PedModelCacheInfoMap, m_uiMaxCachedPedModels);
@@ -322,6 +346,7 @@ void CModelCacheManagerImpl::UpdateVehicleModelCaching(const std::map<ushort, fl
 {
 #if defined(MTA_SAMODERN_CORE_INPUT)
     (void)newNeedCacheList;
+    DoPulse();
 #else
     DoPulse();
     UpdateModelCaching(newNeedCacheList, m_VehicleModelCacheInfoMap, m_uiMaxCachedVehicleModels);
