@@ -38,6 +38,16 @@ struct MtaSaModernKeyEventPolicy
         return true;
     }
 
+    // ProcessKeyStroke clears all logical GTA control states only on the
+    // transition into forced-cursor mode, and only when cursor controls are on.
+    static bool ShouldClearControlsOnCursorTransition(
+        bool wasForcedVisible,
+        bool isForcedVisible,
+        bool cursorControlsToggled) noexcept
+    {
+        return !wasForcedVisible && isForcedVisible && cursorControlsToggled;
+    }
+
     // Legacy TriggerKeyStrokeHandler classifies F1-F12 and mouse buttons as
     // non-console-input keys. Values are Win32 virtual-key codes.
     static bool IsConsoleInputKey(uint32_t virtualKey) noexcept
