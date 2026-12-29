@@ -10,6 +10,7 @@
  *****************************************************************************/
 
 #include "StdInc.h"
+#include "MtaFixedServerConfig.h"
 #include <game/CGame.h>
 #include <game/CHud.h>
 
@@ -279,54 +280,40 @@ void CCommandFuncs::ReloadNews(const char* szParameters)
 
 void CCommandFuncs::Reconnect(const char* szParameters)
 {
+    (void)szParameters;
     if (!CCore::GetSingleton().IsNetworkReady())
     {
         CCore::GetSingleton().GetConsole()->Print(_("reconnect: Network is not ready, please wait a moment"));
         return;
     }
 
-    CModManager::GetSingleton().Unload();
+    if (!MtaFixedServer::IsConfigured())
+    {
+        CCore::GetSingleton().GetConsole()->Print(
+            "reconnect: Set the IPv4 address in Client/core/MtaFixedServerConfig.h first");
+        return;
+    }
 
-    std::string  strHost, strNick, strPassword;
-    unsigned int uiPort;
-
-    CVARS_GET("host", strHost);
-    CVARS_GET("password", strPassword);
-    CVARS_GET("port", uiPort);
-
-    // Restart the connection.
     CModManager::GetSingleton().Unload();
 
     // Any mod loaded?
     if (!CModManager::GetSingleton().IsLoaded())
     {
-        // Verify and convert the port number
-        if (uiPort <= 0 || uiPort > 0xFFFF)
-        {
-            CCore::GetSingleton().GetConsole()->Print(_("reconnect: Bad port number"));
-            return;
-        }
-
-        unsigned short usPort = static_cast<unsigned short>(uiPort);
-
-        // Got a password?
-        if (!strPassword.c_str())
-        {
-            strPassword = '\0';
-        }
-
-        // Start the connect
-        if (CCore::GetSingleton().GetConnectManager()->Reconnect(strHost.c_str(), usPort, strPassword.c_str(), false))
+        // Reconnect deliberately ignores previously saved host/port values.
+        if (CCore::GetSingleton().GetConnectManager()->Reconnect(nullptr, 0, nullptr, false))
         {
             if (CCore::GetSingleton().GetConnectManager()->WasQuickConnect())
-            {
                 CCore::GetSingleton().GetConnectManager()->SetQuickConnect(false);
-            }
-            CCore::GetSingleton().GetConsole()->Printf(_("reconnect: Reconnecting to %s:%u..."), strHost.c_str(), usPort);
+
+            CCore::GetSingleton().GetConsole()->Printf(
+                _("reconnect: Reconnecting to %s:%u..."),
+                MtaFixedServer::kServerIp, MtaFixedServer::kServerPort);
         }
         else
         {
-            CCore::GetSingleton().GetConsole()->Printf(_("reconnect: could not connect to %s:%u!"), strHost.c_str(), usPort);
+            CCore::GetSingleton().GetConsole()->Printf(
+                _("reconnect: could not connect to %s:%u!"),
+                MtaFixedServer::kServerIp, MtaFixedServer::kServerPort);
         }
     }
     else
