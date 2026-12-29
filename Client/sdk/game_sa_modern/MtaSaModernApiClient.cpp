@@ -77,7 +77,9 @@ namespace
             return MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING;
 
         if (HasCapability(api, MTA_SAMODERN_CAP_MODEL_REFERENCES) &&
-            (!MTA_SAMODERN_HAS_FIELD(api, acquire_model_reference) || !api.acquire_model_reference ||
+            (!MTA_SAMODERN_HAS_FIELD(api, request_model) || !api.request_model ||
+             !MTA_SAMODERN_HAS_FIELD(api, is_model_loaded) || !api.is_model_loaded ||
+             !MTA_SAMODERN_HAS_FIELD(api, acquire_model_reference) || !api.acquire_model_reference ||
              !MTA_SAMODERN_HAS_FIELD(api, release_model_reference) || !api.release_model_reference))
             return MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING;
 
