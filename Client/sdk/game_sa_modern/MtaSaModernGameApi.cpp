@@ -136,6 +136,19 @@ MtaSaModernResult MtaSaModernGameApi::SetLocalPadHornState(bool active) const
     return m_api->set_local_pad_horn_state(m_api->context, active ? 1 : 0);
 }
 
+MtaSaModernResult MtaSaModernGameApi::GetControllerKey(
+    uint32_t action, uint32_t controllerType, int32_t* keyOut) const
+{
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
+    if (!HasCapability(MTA_SAMODERN_CAP_CONTROLLER_CONFIG) || !m_api->get_controller_key)
+        return MTA_SAMODERN_UNSUPPORTED;
+    if (!keyOut)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
+    *keyOut = 0;
+    return m_api->get_controller_key(m_api->context, action, controllerType, keyOut);
+}
+
 MtaSaModernResult MtaSaModernGameApi::SetWorldPaused(bool paused) const
 {
     if (!m_api)
