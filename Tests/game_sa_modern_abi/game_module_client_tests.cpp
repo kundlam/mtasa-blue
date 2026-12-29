@@ -122,6 +122,17 @@ int32_t MTA_SAMODERN_GAME_MODULE_CALL FakeSetLocalPadHornState(int32_t active)
     return MTA_SAMODERN_OK;
 }
 
+int32_t MTA_SAMODERN_GAME_MODULE_CALL FakeGetControllerKey(
+    uint32_t action, uint32_t controllerType, int32_t* keyOut)
+{
+    if (!keyOut)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
+    if (action >= 60 || controllerType >= 4)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
+    *keyOut = static_cast<int32_t>(action * 100 + controllerType);
+    return MTA_SAMODERN_OK;
+}
+
 int main()
 {
     constexpr uint64_t required =
@@ -143,6 +154,7 @@ int main()
     api.set_paused = &FakeSetPaused;
     api.get_runtime_state = &FakeGetRuntimeState;
     api.get_frame_info = &FakeGetFrameInfo;\n    api.get_local_player = &FakeGetLocalPlayer;\n    api.get_entity_state = &FakeGetEntityState;
+    api.get_controller_key = &FakeGetControllerKey;
 
     MtaSaModernGameModuleApi legacyApi = api;
     legacyApi.struct_size = static_cast<uint32_t>(
@@ -180,6 +192,12 @@ int main()
         return 6;
     if (!client.IsBound() || !client.HasCapability(required))
         return 7;
+    int32_t controllerKey = 0;
+    if (client.GetControllerKey(42u, 3u, &controllerKey) != MTA_SAMODERN_OK ||
+        controllerKey != 4203)
+        return 31;
+    if (client.GetControllerKey(42u, 3u, nullptr) != MTA_SAMODERN_INVALID_ARGUMENT)
+        return 32;
 
     uint32_t startError = 0;
     if (client.Start(&startError) != MTA_SAMODERN_OK || startError != 42u)
