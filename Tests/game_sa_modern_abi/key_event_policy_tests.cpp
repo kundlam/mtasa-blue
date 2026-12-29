@@ -52,7 +52,9 @@ int main()
     context.cursorForcedVisible = false;
     context.mouseWheel = true;
     context.zoomControl = true;
-    if (Policy::ShouldApplyGtaControlEvent(context))
+    // The policy permits the key event; the input controller marks wheel zoom
+    // transient so it does not contribute to the sampled pad snapshot.
+    if (!Policy::ShouldApplyGtaControlEvent(context))
         return 10;
     context.zoomControl = false;
     if (!Policy::ShouldApplyGtaControlEvent(context))
