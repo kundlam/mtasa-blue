@@ -13,11 +13,12 @@
 
 #if defined(MTA_SAMODERN_CORE_INPUT)
 #include <game_sa_modern/MtaSaModernGameModuleApi.h>
-#endif
+#else
 #include <game/CStreaming.h>
 #include <game/CModelInfo.h>
 #include <game/CSettings.h>
 #include <game/CWorld.h>
+#endif
 #include "CModelCacheManager.h"
 
 namespace
@@ -75,7 +76,9 @@ public:
     bool TryReleaseCachedModel(ushort usModelId, SModelCacheInfo& info, const char* contextTag, uint& uiNumModelsCachedHereOnly);
 
 protected:
+#if !defined(MTA_SAMODERN_CORE_INPUT)
     CGame*     m_pGame{};
+#endif
     int        m_iFrameCounter{};
     CTickCount m_TickCountNow{};
     bool       m_bDonePreLoad{};
@@ -110,7 +113,9 @@ CModelCacheManager* NewModelCacheManager()
 ///////////////////////////////////////////////////////////////
 CModelCacheManagerImpl::CModelCacheManagerImpl()
 {
+#if !defined(MTA_SAMODERN_CORE_INPUT)
     m_pGame = CCore::GetSingleton().GetGame();
+#endif
 }
 
 ///////////////////////////////////////////////////////////////
