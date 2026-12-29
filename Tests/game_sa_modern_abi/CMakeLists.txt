@@ -36,5 +36,8 @@ target_include_directories(mta_sa_modern_game_module PRIVATE "${SA_MODERN_SDK_DI
 target_link_libraries(mta_sa_modern_game_module PRIVATE mta_sa_modern_api_client)
 
 add_executable(mta_sa_modern_game_module_smoke game_module_smoke.cpp)
+target_include_directories(mta_sa_modern_game_module_smoke PRIVATE
+    "${SA_MODERN_SDK_DIR}"
+    "${CMAKE_CURRENT_LIST_DIR}/../../Client/game_sa_modern")
 target_link_libraries(mta_sa_modern_game_module_smoke PRIVATE mta_sa_modern_game_module)
 add_test(NAME mta_sa_modern_game_module_smoke COMMAND mta_sa_modern_game_module_smoke)
