@@ -31,6 +31,12 @@ bool MtaSaModernGameModuleClient::BindApi(
 
     if (!api)
         error = MTA_SAMODERN_GAME_MODULE_API_ERROR_NULL_TABLE;
+    else if ((requiredCapabilities & MTA_SAMODERN_CAP_PAD_UPDATE_CALLBACK) &&
+             (requiredCapabilities & (MTA_SAMODERN_CAP_LIFECYCLE |
+                                      MTA_SAMODERN_CAP_FRAME_CALLBACKS)) !=
+                 (MTA_SAMODERN_CAP_LIFECYCLE |
+                  MTA_SAMODERN_CAP_FRAME_CALLBACKS))
+        error = MTA_SAMODERN_GAME_MODULE_API_ERROR_CAPABILITY_MISSING;
     else if (api->struct_size <
              offsetof(MtaSaModernGameModuleApi, get_runtime_state) +
                  sizeof(api->get_runtime_state))
