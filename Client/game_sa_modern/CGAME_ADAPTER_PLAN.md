@@ -323,7 +323,7 @@ To activate the endpoint, replace `0.0.0.0` with the actual server IPv4 address 
 
 The final fixed-server pass also blocks bad targets before destructive reconnect side effects:
 
-- Console `connect` validates the endpoint before `CModManager::Unload`, so a rejected address does not unload the current mod/session.
+- Console `connect` validates the endpoint before `CModManager::Unload`, so a rejected address does not unload the current mod/session. Hostnames and DNS aliases are rejected; the configured target must be a literal IPv4 address.
 - `reconnect` no longer reads a stale saved host/port as its target; it asks the connection manager to reconnect with no explicit address, and the manager pins that request to the configured endpoint.
 - URI parsing and the console command's omitted-port default both use `MtaFixedServer::kServerPort`, so changing the configured port does not leave a second hard-coded 22003 default behind.
 - The server-browser `Update` callback now only flushes deferred local configuration writes. It does not pulse lists, start pending refreshes, poll masters, rebuild filters or update list rows.
