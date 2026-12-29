@@ -1161,6 +1161,12 @@ bool CCore::GetModernGameState(uint32_t* flagsOut) const
     return m_pModernInputRuntime->GetGameState(flagsOut) == MTA_SAMODERN_OK;
 }
 
+bool CCore::SetModernGamePaused(bool paused) const
+{
+    return m_pModernInputRuntime &&
+           m_pModernInputRuntime->SetPaused(paused) == MTA_SAMODERN_OK;
+}
+
 bool CCore::IsModernGameplayActive() const
 {
     uint32_t flags = 0;
