@@ -17,6 +17,16 @@
 #include <game/CTaskManager.h>
 #include <game/Task.h>
 
+#if defined(MTA_SAMODERN_CORE_INPUT)
+// MTA and sa_modern share the retail GTA action ordinals. Keep the two turret
+// directions explicit: their public enum names are in the reverse order.
+static_assert(FIRE == 0 && NEXT_WEAPON == 2 && HANDBRAKE == 31);
+static_assert(VEHICLE_LOOK_LEFT == 34 && SPECIAL_CONTROL_LEFT == 38);
+static_assert(SPECIAL_CONTROL_DOWN == 40 && SPECIAL_CONTROL_UP == 41);
+static_assert(AIM_WEAPON == 45 && CONVERSATION_YES == 47 && GROUP_CONTROL_BACK == 50);
+static_assert(KEYBOARD == 0 && OPTIONAL_EXTRA == 1 && MOUSE == 2 && JOYSTICK == 3);
+#endif
+
 const SBindableKey g_bkKeys[] = {{"mouse1", VK_LBUTTON, GTA_KEY_LMOUSE, DATA_NONE, 0},
                                  {"mouse2", VK_RBUTTON, GTA_KEY_RMOUSE, DATA_NONE, 0},
                                  {"mouse3", VK_MBUTTON, GTA_KEY_MMOUSE, DATA_NONE, 0},
