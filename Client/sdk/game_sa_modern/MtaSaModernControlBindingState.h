@@ -63,6 +63,19 @@ public:
         return true;
     }
 
+    bool GetControl(uint32_t bindingId, uint32_t& controlOut) const noexcept
+    {
+        for (const Binding& binding : m_bindings)
+        {
+            if (binding.occupied && binding.bindingId == bindingId)
+            {
+                controlOut = binding.control;
+                return true;
+            }
+        }
+        return false;
+    }
+
     bool SetPressed(uint32_t bindingId, bool pressed) noexcept
     {
         Binding* binding = Find(bindingId);
