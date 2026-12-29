@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 /*
  * Pure policy for the GTA_CONTROL branch of CKeyBinds::ProcessKeyStroke.
  * The caller supplies already-evaluated GUI, cursor and key-hook flags.
@@ -10,7 +12,8 @@ struct MtaSaModernKeyEventPolicy
     {
         bool allowed = true;
         bool keyDown = false;
-        bool inputGoesToGui = false;
+        bool menuVisible = false;
+        bool guiInputVisible = false;
         bool ignoredByGui = false;
         bool cursorForcedVisible = false;
         bool cursorControlsToggled = false;
@@ -28,7 +31,7 @@ struct MtaSaModernKeyEventPolicy
             return false;
         if (!context.keyDown)
             return true;
-        if (context.inputGoesToGui && !context.ignoredByGui)
+        if (context.menuVisible || (context.guiInputVisible && !context.ignoredByGui))
             return false;
         if (context.cursorForcedVisible && context.cursorControlsToggled)
             return false;
