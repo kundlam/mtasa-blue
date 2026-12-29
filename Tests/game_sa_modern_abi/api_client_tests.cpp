@@ -607,13 +607,19 @@ MtaSaModernApi& HostApi()
         uint32_t beforeRenderCalls = 0;
         uint32_t shutdownCalls = 0;
         MtaSaModernFrameInfo lastFrame{};
+        MtaSaModernGameSession* stopSessionOnReady = nullptr;
+        MtaSaModernResult readyStopResult = MTA_SAMODERN_FAILED;
     };
 
     void MTA_SAMODERN_CALL OnSessionReady(void* user)
     {
         auto* stats = static_cast<SessionObserverStats*>(user);
         if (stats)
+        {
             ++stats->readyCalls;
+            if (stats->stopSessionOnReady)
+                stats->readyStopResult = stats->stopSessionOnReady->Stop();
+        }
     }
 
     void MTA_SAMODERN_CALL OnSessionFrame(
@@ -656,6 +662,8 @@ MtaSaModernApi& HostApi()
         observer.on_before_render = &OnSessionBeforeRender;
         observer.on_engine_shutdown = &OnSessionShutdown;
 
+        g_fakeRuntimeState = MTA_SAMODERN_STATE_READY;
+        g_fakeRejectCallbackRemoval = false;
         g_fakeHostCallbacks = {};
         g_fakeHostCallbacksUser = nullptr;
         g_fakeSetCallbacksCalls = 0;
@@ -708,6 +716,8 @@ MtaSaModernApi& HostApi()
         observer.struct_size = static_cast<uint32_t>(sizeof(observer));
         observer.on_engine_shutdown = &OnSessionShutdown;
 
+        g_fakeRuntimeState = MTA_SAMODERN_STATE_READY;
+        g_fakeRejectCallbackRemoval = false;
         g_fakeHostCallbacks = {};
         g_fakeHostCallbacksUser = nullptr;
 
@@ -827,8 +837,42 @@ MtaSaModernApi& HostApi()
         CHECK(!session.IsAttached());
     }
 
+    void TestMtaSaModernGameSessionCanStopDuringReadyCallback()
+    {
+        const MtaSaModernApi api = MakeLifecycleApi();
+        MtaSaModernGameSession session;
+        SessionObserverStats stats;
+        stats.stopSessionOnReady = &session;
+
+        MtaSaModernCallbacks observer{};
+        observer.struct_size = static_cast<uint32_t>(sizeof(observer));
+        observer.on_engine_ready = &OnSessionReady;
+
+        g_fakeRuntimeState = MTA_SAMODERN_STATE_READY;
+        g_fakeRejectCallbackRemoval = false;
+        g_fakeHostCallbacks = {};
+        g_fakeHostCallbacksUser = nullptr;
+
+        MtaSaModernApiError error = MTA_SAMODERN_API_ERROR_NONE;
+        CHECK(!session.StartWithApi(
+            &api,
+            MTA_SAMODERN_CAP_LIFECYCLE |
+                MTA_SAMODERN_CAP_FRAME_CALLBACKS,
+            &observer,
+            &stats,
+            &error));
+        CHECK(error == MTA_SAMODERN_API_ERROR_HOST_REJECTED);
+        CHECK(stats.readyCalls == 1);
+        CHECK(stats.readyStopResult == MTA_SAMODERN_OK);
+        CHECK(!session.IsAttached());
+        CHECK(session.GetState() == MtaSaModernGameSessionState::STOPPED);
+        CHECK(g_fakeHostCallbacks.on_frame_begin == nullptr);
+        CHECK(g_fakeHostCallbacksUser == nullptr);
+    }
+
     void TestHighLevelConsumerWrapper()
     {
+        g_fakeRuntimeState = MTA_SAMODERN_STATE_READY;
         MtaSaModernApi api = MakeLocalPlayerMutationApi();
 
         MtaSaModernGameApi gameApi;
@@ -1006,6 +1050,7 @@ int main()
     TestMtaSaModernGameSessionDetachFailureKeepsSessionAttached();
     TestMtaSaModernGameSessionStopAfterHostIsStopped();
     TestMtaSaModernGameSessionRejectsStoppedHostAndCanRestart();
+    TestMtaSaModernGameSessionCanStopDuringReadyCallback();
     TestHighLevelConsumerWrapper();
     TestHighLevelWrapperReportsUnsupportedCapability();
 
