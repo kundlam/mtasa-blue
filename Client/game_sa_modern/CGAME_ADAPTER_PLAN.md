@@ -249,7 +249,7 @@ The SDK now includes `MtaSaModernKeyEventRouter`, which owns the mapping from op
 - Deactivating a bind clears its held state so reactivation cannot resurrect a key that was released while inactive.
 - The router is fixed-capacity and game-thread-only. The Core adapter must translate the `SBindableKey` identity to a stable, collision-free token; raw pointers must not cross the ABI.
 
-Mouse-wheel zoom follows the legacy one-frame behavior more closely now. The key-down is recorded as a transient binding state, omitted from the pad aggregate, and cleared immediately after the next successful pad composition. A normal zoom key remains held until key-up. The key-event policy permits this event; the input controller derives whether the target control is zoom-in/out, instead of trusting an external caller-provided zoom flag.
+Mouse-wheel zoom follows the legacy frame-scoped behavior more closely now. The router marks the global wheel pulse even when the wheel key has no GTA_CONTROL binding, matching the Core-level `m_bMouseWheel` flag. Every zoom-in/out key event before the next successful pad composition is recorded as transient, omitted from the pad aggregate, and cleared immediately after that composition. A normal zoom key remains held until key-up. The key-event policy permits this event; the input controller derives whether the target control is zoom-in/out, instead of trusting an external caller-provided zoom flag.
 
 
 ### Input event router integration contract
