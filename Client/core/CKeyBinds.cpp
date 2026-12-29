@@ -10,9 +10,9 @@
  *****************************************************************************/
 
 #include "StdInc.h"
+#include <game/CControllerConfigManager.h>
 
 #if !defined(MTA_SAMODERN_CORE_INPUT)
-#include <game/CControllerConfigManager.h>
 #include <game/CGame.h>
 #include <game/CPed.h>
 #include <game/CPedIntelligence.h>
