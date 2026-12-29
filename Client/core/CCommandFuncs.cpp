@@ -368,9 +368,16 @@ void CCommandFuncs::CopyGTAControls(const char* szParameters)
 
 void CCommandFuncs::HUD(const char* szParameters)
 {
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    // The host bridge does not expose the retail HUD service. Keep the
+    // command explicit rather than dereferencing a missing legacy CGame.
+    g_pCore->GetConsole()->Print("hud: not available with the modern game backend");
+    (void)szParameters;
+#else
     int  iCmd = (szParameters && szParameters[0]) ? atoi(szParameters) : -1;
     bool bShow = (iCmd == 1) ? true : (iCmd == 0) ? false : g_pCore->GetGame()->GetHud()->IsDisabled();
     g_pCore->GetGame()->GetHud()->Disable(!bShow);
+#endif
 }
 
 void CCommandFuncs::SaveConfig(const char* szParameters)
