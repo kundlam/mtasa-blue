@@ -36,5 +36,15 @@ jobs:
         run: cmake -S Tests/game_sa_modern_abi -B build/sa-modern-abi -A x64
       - name: Build tests
         run: cmake --build build/sa-modern-abi --config Release
+      - name: List configured tests
+        run: ctest --test-dir build/sa-modern-abi -C Release -N
       - name: Run tests
         run: ctest --test-dir build/sa-modern-abi -C Release --output-on-failure
+      - name: Upload CTest diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sa-modern-abi-ctest-logs
+          path: build/sa-modern-abi/Testing/Temporary/LastTest.log
+          if-no-files-found: warn
+          retention-days: 7
