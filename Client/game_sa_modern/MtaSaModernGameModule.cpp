@@ -173,6 +173,20 @@ namespace
         return g_session.GetApi().SetLocalPlayerModel(player, modelId, modelReference);
     }
 
+    int32_t MTA_SAMODERN_GAME_MODULE_CALL GetLocalPadState(MtaSaModernControllerState* stateOut)
+    {
+        if (!g_session.IsAttached())
+            return MTA_SAMODERN_NOT_READY;
+        return g_session.GetApi().GetLocalPadState(stateOut);
+    }
+
+    int32_t MTA_SAMODERN_GAME_MODULE_CALL SetLocalPadState(const MtaSaModernControllerState* state)
+    {
+        if (!g_session.IsAttached())
+            return MTA_SAMODERN_NOT_READY;
+        return g_session.GetApi().SetLocalPadState(state);
+    }
+
     int32_t MTA_SAMODERN_GAME_MODULE_CALL GetRuntimeState(uint32_t* stateOut)
     {
         if (!g_session.IsAttached())
@@ -208,7 +222,9 @@ namespace
         &AcquireModelReference,
         &ReleaseModelReference,
         &SetLocalPlayerModel,
-        &GetRuntimeState
+        &GetRuntimeState,
+        &GetLocalPadState,
+        &SetLocalPadState
     };
 }
 
