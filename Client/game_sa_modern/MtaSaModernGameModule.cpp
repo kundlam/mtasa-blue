@@ -176,6 +176,13 @@ namespace
     const MtaSaModernGameModuleApi g_moduleApi = {
         sizeof(MtaSaModernGameModuleApi),
         MTA_SAMODERN_GAME_MODULE_ABI_VERSION,
+        MTA_SAMODERN_CAP_LIFECYCLE |
+            MTA_SAMODERN_CAP_FRAME_CALLBACKS |
+            MTA_SAMODERN_CAP_LOCAL_PLAYER |
+            MTA_SAMODERN_CAP_LOCAL_PLAYER_MUTATION |
+            MTA_SAMODERN_CAP_STREAMING |
+            MTA_SAMODERN_CAP_MODEL_REFERENCES |
+            MTA_SAMODERN_CAP_LOCAL_PLAYER_MODEL_ASSIGNMENT,
         &Start,
         &Stop,
         &GetState,
