@@ -26,7 +26,7 @@
 #endif
 #endif
 
-#define MTA_SAMODERN_GAME_MODULE_ABI_VERSION 1u
+#define MTA_SAMODERN_GAME_MODULE_ABI_VERSION 2u
 #define MTA_SAMODERN_GAME_MODULE_GET_API_SYMBOL "MtaSaModernGame_GetApi"
 
 #ifdef __cplusplus
