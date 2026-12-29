@@ -61,7 +61,7 @@ This grouping is an implementation inventory, not a claim that all groups are su
 
 The Core attachment entry point must not call the modern module's `Start()` or `Stop()` exports. The module session is started and stopped by the `sa_modern` host process; `MtaSaModernCoreInputRuntime` explicitly borrows the loaded module handle and attaches only after the host has made the session ready. The Core therefore acquires its own DLL reference with `CModuleLoader`, binds the exported API table, registers its input observer, unregisters that observer during shutdown, and releases only its own DLL reference. This avoids double-starting or stopping a host-owned session. If callback removal fails, the Core retains both the callback owner and its DLL reference rather than unloading code still reachable by the host.
 
-The current Core method is named `AttachModernGameModule` to reflect this ownership boundary. It remains an explicit entry point and is not yet wired into the x64 Core startup path; doing so requires the host-ready signal and a verified module path from the bootstrap contract.
+The current Core method is named `AttachModernGameModule` to reflect this ownership boundary. `CCore::DoPostFramePulse` now polls the `MTA_SAMODERN_MODULE` environment variable at one-second intervals, attempts attachment only after the module reports host runtime state `READY` or `RUNNING`, and updates gameplay activation from the Core game state once attached. The companion host remains responsible for loading and starting the module. This code is behind `MTA_SAMODERN_CORE_INPUT`; the Core target is still excluded for x64 pending migration of its legacy `CGame` dependencies.
 
 ## Newly verified Core build gate
 
@@ -309,7 +309,7 @@ This adapter means the Core no longer needs to invent or truncate object pointer
 
 The runtime is now owned by a guarded `CCore::m_pModernInputRuntime` pointer, with `AttachModernInputRuntime`, `SetModernGameplayActive`, and `ShutdownModernInputRuntime` entry points. `CCore::~CCore` attempts shutdown before destroying game subsystems. If callback removal fails, it deliberately retains the runtime object until process exit rather than freeing memory still referenced by the host callback; the runtime has already detached CKeyBinds and disabled gameplay composition.
 
-The remaining integration is to provide the exact loaded `game_sa_modern` module handle from the future modern module loader and call `CCore::AttachModernInputRuntime` only after the host has started the module. The gameplay-active updates must be connected to the future modern Core state owner. This must be done as part of the modern `CCore` lifecycle migration, not by borrowing the legacy `m_GameModule` handle that currently loads retail `game_sa`.
+The modern Core now acquires its own reference to the `game_sa_modern` DLL using the bootstrap-provided `MTA_SAMODERN_MODULE` path, verifies host readiness, and owns the input runtime/callback attachment lifetime. It deliberately does not borrow the legacy `m_GameModule` handle, which still loads retail `game_sa`. Remaining work is the larger x64 Core migration: replace legacy `CGame`-dependent frame, player, vehicle, task, controller-configuration, rendering, and multiplayer call sites with modern services before removing the architecture exclusion. The current attachment code is therefore an implemented integration seam, not a claim that the full Core is x64-buildable or playable.
 
 
 ### Fixed-server client mode
