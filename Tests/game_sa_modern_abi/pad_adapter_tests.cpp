@@ -2,6 +2,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
 #endif
+#include <string.h>
 #include "../../Client/sdk/game/CPad.h"
 #include "MtaSaModernPadAdapter.h"
 
