@@ -230,3 +230,6 @@ A direct comparison of all 44 `g_bcControls[]` entries against the legacy `DoPos
 - Indices 35-38 are `special_control_left`, `special_control_right`, `special_control_down`, and `special_control_up`. The legacy pad path maps them to right-stick X/Y axes.
 - The modern composer now names these entries by their actual GTA control actions and retains compatibility aliases for the earlier mouse-look names. The pad output remains the legacy right-stick mapping.
 - The 44-entry index layout has been checked against the actual Core table; no index shift is introduced.
+
+
+The cursor-capture edge is also explicit: the legacy Core clears logical GTA control states only when the cursor transitions from not-forced to forced while cursor controls are toggled. `MtaSaModernInputController::HandleCursorVisibilityTransition` reproduces that edge and resets both direct logical states and pressed bind contributions. It does not continuously disable controls while the cursor remains visible.
