@@ -141,6 +141,21 @@ public:
         }
     }
 
+    bool ResetControlState(uint32_t control) noexcept
+    {
+        if (control >= MtaSaModernControlComposer::CONTROL_COUNT)
+            return false;
+        for (Binding& binding : m_bindings)
+        {
+            if (binding.occupied && binding.control == control)
+            {
+                binding.pressed = false;
+                binding.suppressedUntilFrameEnd = false;
+            }
+        }
+        return true;
+    }
+
     void ResetPressedStates() noexcept
     {
         for (Binding& binding : m_bindings)
