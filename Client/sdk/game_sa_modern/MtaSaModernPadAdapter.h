@@ -22,6 +22,8 @@ public:
 
     MtaSaModernResult ReadCurrent(CControllerState* stateOut) const;
     MtaSaModernResult WriteCurrent(const CControllerState* state) const;
+    MtaSaModernResult WritePrevious(const CControllerState* state) const;
+    MtaSaModernResult SnapshotCurrentAsPrevious() const;
 
 private:
     MtaSaModernGameModuleClient* m_client = nullptr;
