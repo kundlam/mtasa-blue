@@ -10,9 +10,9 @@
  *****************************************************************************/
 
 #include "StdInc.h"
-#include <game/CControllerConfigManager.h>
 
 #if !defined(MTA_SAMODERN_CORE_INPUT)
+#include <game/CControllerConfigManager.h>
 #include <game/CGame.h>
 #include <game/CPed.h>
 #include <game/CPedIntelligence.h>
@@ -2106,6 +2106,7 @@ void CKeyBinds::DoPreFramePulse()
     }
 }
 
+#if !defined(MTA_SAMODERN_CORE_INPUT)
 bool CKeyBinds::ControlForwardsBackWards(CControllerState& cs)
 {
     bool bCurrentStateForwards = g_bcControls[3].bState;
@@ -2177,6 +2178,7 @@ bool CKeyBinds::ControlLeftAndRight(CControllerState& cs)
 
     return bBothKeysPressed;
 }
+#endif // !MTA_SAMODERN_CORE_INPUT
 
 void CKeyBinds::DoPostFramePulse()
 {
