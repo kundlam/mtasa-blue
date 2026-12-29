@@ -51,9 +51,9 @@ typedef struct MtaSaModernGameModuleApi
     int32_t (MTA_SAMODERN_GAME_MODULE_CALL* set_local_player_model)(MtaSaModernEntityHandle player, uint32_t model_id, MtaSaModernModelReferenceHandle model_reference);
 } MtaSaModernGameModuleApi;
 
-MTA_SAMODERN_GAME_MODULE_EXPORT const MtaSaModernGameModuleApi* MTA_SAMODERN_GAME_MODULE_CALL
-MtaSaModernGame_GetApi(uint32_t requested_abi_version, uint32_t caller_struct_size);
-
 #ifdef __cplusplus
 }
 #endif
+
+MTA_SAMODERN_GAME_MODULE_EXPORT const MtaSaModernGameModuleApi* MTA_SAMODERN_GAME_MODULE_CALL
+MtaSaModernGame_GetApi(uint32_t requested_abi_version, uint32_t caller_struct_size);
