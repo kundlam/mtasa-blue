@@ -220,6 +220,17 @@ MtaSaModernResult MtaSaModernGameModuleClient::SetLocalPadState(
     return m_api->set_local_pad_state(state);
 }
 
+MtaSaModernResult MtaSaModernGameModuleClient::SetCallbacks(
+    const MtaSaModernCallbacks* callbacks,
+    void* user) const
+{
+    if (!m_api)
+        return MTA_SAMODERN_NOT_READY;
+    if (!m_api->set_callbacks)
+        return MTA_SAMODERN_UNSUPPORTED;
+    return m_api->set_callbacks(callbacks, user);
+}
+
 MtaSaModernResult MtaSaModernGameModuleClient::SetPaused(bool paused) const
 {
     if (!m_api)
