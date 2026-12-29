@@ -1,0 +1,81 @@
+#include "MtaSaModernPadAdapter.h"
+
+#include <cstdint>
+
+namespace
+{
+MtaSaModernControllerState g_padState{};
+
+int32_t MTA_SAMODERN_GAME_MODULE_CALL GetPadState(
+    MtaSaModernControllerState* stateOut)
+{
+    if (!stateOut)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
+    *stateOut = g_padState;
+    return MTA_SAMODERN_OK;
+}
+
+int32_t MTA_SAMODERN_GAME_MODULE_CALL SetPadState(
+    const MtaSaModernControllerState* state)
+{
+    if (!state)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
+    g_padState = *state;
+    return MTA_SAMODERN_OK;
+}
+}
+
+int main()
+{
+    MtaSaModernGameModuleClient client;
+    MtaSaModernPadAdapter adapter(&client);
+    if (adapter.IsAvailable())
+        return 1;
+    if (adapter.ReadCurrent(nullptr) != MTA_SAMODERN_INVALID_ARGUMENT)
+        return 2;
+
+    CControllerState before{};
+    if (adapter.ReadCurrent(&before) != MTA_SAMODERN_NOT_READY)
+        return 3;
+
+    MtaSaModernGameModuleApi api{};
+    api.struct_size = sizeof(api);
+    api.abi_version = MTA_SAMODERN_GAME_MODULE_ABI_VERSION;
+    api.capabilities = MTA_SAMODERN_CAP_LOCAL_PAD_INPUT;
+    api.get_local_pad_state = &GetPadState;
+    api.set_local_pad_state = &SetPadState;
+
+    MtaSaModernGameModuleApiError error = MTA_SAMODERN_GAME_MODULE_API_ERROR_NONE;
+    if (!client.BindApi(&api, MTA_SAMODERN_CAP_LOCAL_PAD_INPUT, &error))
+        return 4;
+    if (!adapter.IsAvailable())
+        return 5;
+
+    CControllerState input{};
+    input.LeftStickX = -127;
+    input.LeftStickY = 64;
+    input.RightShoulder1 = 255;
+    input.ButtonCross = 255;
+    input.m_bPedWalk = 1;
+
+    if (adapter.WriteCurrent(&input) != MTA_SAMODERN_OK)
+        return 6;
+
+    CControllerState output{};
+    if (adapter.ReadCurrent(&output) != MTA_SAMODERN_OK)
+        return 7;
+    if (output.LeftStickX != -127 || output.LeftStickY != 64 ||
+        output.RightShoulder1 != 255 || output.ButtonCross != 255 ||
+        output.m_bPedWalk != 1)
+        return 8;
+
+    if (adapter.WriteCurrent(nullptr) != MTA_SAMODERN_INVALID_ARGUMENT)
+        return 9;
+
+    adapter.Detach();
+    if (adapter.IsAvailable() ||
+        adapter.ReadCurrent(&output) != MTA_SAMODERN_NOT_READY)
+        return 10;
+
+    return 0;
+}
