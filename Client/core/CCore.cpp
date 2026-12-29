@@ -193,8 +193,9 @@ CCore::~CCore()
     if (!ShutdownModernGameModule())
     {
         // Keep the module loaded if callback removal or module shutdown failed.
-        // Unloading code that may still own a host callback would be unsafe.
-        WriteDebugEvent("Modern game module shutdown incomplete; retaining module until process exit");
+        // CModuleLoader's destructor would otherwise unload it automatically.
+        WriteDebugEvent("Modern game module shutdown incomplete; abandoning loader ownership");
+        m_ModernGameModule.AbandonModule();
     }
 #endif
 
