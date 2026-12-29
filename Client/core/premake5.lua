@@ -43,6 +43,7 @@ project "Client Core"
 	filter "platforms:x64"
 		includedirs { "../sdk/game_sa_modern" }
 		links { "game_sa_modern_bridge" }
+		defines { "MTA_SAMODERN_CORE_INPUT" }
 	filter {}
 
 	vpaths {
