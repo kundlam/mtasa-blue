@@ -136,14 +136,18 @@ int main()
         !router.RegisterBinding(106, 0x78, MtaSaModernControlComposer::CONTROL_ZOOM_IN) ||
         !router.RegisterBinding(107, 0x51, MtaSaModernControlComposer::CONTROL_RADIO_SKIP) ||
         !router.RegisterBinding(108, 0x61, MtaSaModernControlComposer::CONTROL_AIM) ||
-        router.GetBindingCount() != 7)
+        !router.RegisterBinding(110, 0x01, MtaSaModernControlComposer::CONTROL_ACTION) ||
+        router.GetBindingCount() != 8)
         return 4;
 
     // A physical key's GUI-ignore policy belongs to the key, not individual binds.
     if (router.RegisterBinding(109, 0x78, MtaSaModernControlComposer::CONTROL_FIRE, true))
         return 33;
+    std::size_t processedForMouse1 = 0;
     if (!router.ProcessKeyEvent(0x57, true, MtaSaModernKeyEventPolicy::Context{}) ||
-        !router.ProcessKeyEvent(0x01, true, MtaSaModernKeyEventPolicy::Context{}))
+        !router.ProcessKeyEvent(0x01, true, MtaSaModernKeyEventPolicy::Context{},
+                                &processedForMouse1) ||
+        processedForMouse1 != 2)
         return 34;
 
     MtaSaModernKeyEventPolicy::Context keyPolicy{};
@@ -218,8 +222,31 @@ int main()
         return 42;
     router.OnLoseFocus();
     Tick(5);
-    if (g_current.left_stick_y != 0 || router.GetBindingCount() != 7)
+    if (g_current.left_stick_y != 0 || router.GetBindingCount() != 8)
         return 43;
+
+    // One key may drive several GTA controls; deactivating a bind clears its
+    // held state so reactivation cannot resurrect an old key-down.
+    if (!router.RegisterBinding(111, 0x44,
+                                MtaSaModernControlComposer::CONTROL_CONVERSATION_YES) ||
+        !router.SetBindingActive(111, false) ||
+        router.ProcessKeyEvent(0x44, true, MtaSaModernKeyEventPolicy::Context{}) ||
+        !router.SetBindingActive(111, true))
+        return 44;
+    Tick(6);
+    if (g_current.dpad_right != 0)
+        return 45;
+    if (!router.ProcessKeyEvent(0x44, true, MtaSaModernKeyEventPolicy::Context{}))
+        return 46;
+    Tick(7);
+    if (g_current.dpad_right != 255)
+        return 47;
+    if (!router.SetBindingActive(111, false))
+        return 48;
+    Tick(8);
+    if (g_current.dpad_right != 0 ||
+        !router.UnregisterBinding(111) || router.GetBindingCount() != 8)
+        return 49;
 
     // Entering forced cursor mode with gameplay cursor controls enabled clears
     // held gameplay controls exactly once.
