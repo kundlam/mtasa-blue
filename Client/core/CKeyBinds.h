@@ -165,7 +165,7 @@ public:
     bool SaveToXML(CXMLNode* pMainNode);
     void LoadDefaultBinds();
     void LoadDefaultCommands(bool bForce);
-    void LoadControlsFromGTA();
+    bool LoadControlsFromGTA();
 
     void BindCommand(const char* szCmdLine);
     void UnbindCommand(const char* szCmdLine);
