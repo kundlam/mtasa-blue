@@ -1558,7 +1558,7 @@ void CCore::DoPostFramePulse()
             char modulePath[MAX_PATH] = {};
             const DWORD pathLength = GetEnvironmentVariableA(
                 "MTA_SAMODERN_MODULE", modulePath, static_cast<DWORD>(sizeof(modulePath)));
-            if (pathLength > 0 && pathLength < sizeof(modulePath))
+            if (pathLength > 0 && pathLength < static_cast<DWORD>(sizeof(modulePath)))
             {
                 const bool gameplayActive =
                     m_pGame && m_pGame->GetSystemState() == SystemState::GS_PLAYING_GAME;
@@ -1566,7 +1566,7 @@ void CCore::DoPostFramePulse()
             }
         }
     }
-    else
+    else if (m_pModernInputRuntime && m_pModernInputRuntime->IsAttached())
     {
         const bool gameplayActive =
             m_pGame && m_pGame->GetSystemState() == SystemState::GS_PLAYING_GAME;
