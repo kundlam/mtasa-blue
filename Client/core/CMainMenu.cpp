@@ -10,6 +10,7 @@
  *****************************************************************************/
 
 #include "StdInc.h"
+#include "MtaFixedServerConfig.h"
 #include <game/CGame.h>
 #include "CNewsBrowser.h"
 #include "CLanguageSelector.h"
@@ -181,7 +182,6 @@ CMainMenu::CMainMenu(CGUI* pManager)
     // And the font for the graphics is ?
     int iMenuItemIndex = 0;
     m_menuItems.push_back(CreateItem(MENU_ITEM_QUICK_CONNECT, "menu_quick_connect.png", CVector2D(0.168f, fBase + fGap * iMenuItemIndex++)));
-    m_menuItems.push_back(CreateItem(MENU_ITEM_BROWSE_SERVERS, "menu_browse_servers.png", CVector2D(0.168f, fBase + fGap * iMenuItemIndex++)));
 
     // Only add Host Game and Map Editor if server folder exists
     if (DirectoryExists(CalcMTASAPath("server")))
@@ -927,27 +927,29 @@ bool CMainMenu::OnMenuClick(CGUIMouseEventArgs Args)
 
 bool CMainMenu::OnQuickConnectButtonClick(CGUIElement* pElement, bool left)
 {
-    // Return if we haven't faded in yet
+    (void)pElement;
+    (void)left; // Both mouse buttons now use the same fixed-server action.
+
     if (m_ucFade != FADE_VISIBLE)
         return false;
 
-    if (left)
+    if (!MtaFixedServer::IsConfigured())
     {
-        if (!g_pCore->IsNetworkReady())
-        {
-            ShowNetworkNotReadyWindow();
-            return true;
-        }
-
-        g_pCore->GetConnectManager()->SetQuickConnect(true);
-        g_pCore->GetCommands()->Execute("reconnect", "");
-    }
-    else
-    {
-        m_ServerBrowser.SetVisible(true);
-        m_ServerBrowser.OnQuickConnectButtonClick();
+        CCore::GetSingleton().ShowMessageBox(
+            "Fixed server is not configured",
+            "Set the IPv4 address in Client/core/MtaFixedServerConfig.h before connecting.",
+            MB_BUTTON_OK | MB_ICON_ERROR);
+        return true;
     }
 
+    if (!g_pCore->IsNetworkReady())
+    {
+        ShowNetworkNotReadyWindow();
+        return true;
+    }
+
+    g_pCore->GetConnectManager()->SetQuickConnect(true);
+    g_pCore->GetCommands()->Execute("reconnect", "");
     return true;
 }
 
@@ -963,17 +965,9 @@ bool CMainMenu::OnResumeButtonClick(CGUIElement* pElement)
 
 bool CMainMenu::OnBrowseServersButtonClick(CGUIElement* pElement)
 {
-    // Return if we haven't faded in yet
-    if (m_ucFade != FADE_VISIBLE)
-        return false;
-
-    //    if ( !m_bIsInSubWindow )
-    {
-        m_ServerBrowser.SetVisible(true);
-        //        m_bIsInSubWindow = true;
-    }
-
-    return true;
+    (void)pElement;
+    // The fixed-server client intentionally has no server browser.
+    return false;
 }
 
 void CMainMenu::HideServerInfo()
