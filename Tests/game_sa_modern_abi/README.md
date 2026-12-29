@@ -19,7 +19,8 @@ The tests cover:
 - lease-backed local-player model assignment, wrong-model token and unloaded-model rejection;
 - in-use lease protection while a model is bound to the local player;
 - process session attach and late-ready handling;
-- frame/before-render observer forwarding;
+- frame observer forwarding;
+- explicit rejection of a before-render observer until a renderer-neutral host seam exists;
 - orderly callback unregister, terminal host shutdown and re-entrant READY callback detach;
 - model-reference release from the engine-shutdown observer before the host flushes remaining leases;
 - forward-compatible appended table size.
