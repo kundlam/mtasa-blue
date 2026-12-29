@@ -54,6 +54,28 @@ MtaSaModernResult MtaSaModernPadAdapter::ReadCurrent(
     return result;
 }
 
+MtaSaModernResult MtaSaModernPadAdapter::WritePrevious(
+    const CControllerState* state) const
+{
+    if (!state)
+        return MTA_SAMODERN_INVALID_ARGUMENT;
+    if (!m_client)
+        return MTA_SAMODERN_NOT_READY;
+
+    MtaSaModernControllerState snapshot{};
+    std::memcpy(&snapshot, state, sizeof(snapshot));
+    return m_client->SetLocalPadPreviousState(&snapshot);
+}
+
+MtaSaModernResult MtaSaModernPadAdapter::SnapshotCurrentAsPrevious() const
+{
+    CControllerState current{};
+    const MtaSaModernResult result = ReadCurrent(&current);
+    if (result != MTA_SAMODERN_OK)
+        return result;
+    return WritePrevious(&current);
+}
+
 MtaSaModernResult MtaSaModernPadAdapter::WriteCurrent(
     const CControllerState* state) const
 {
