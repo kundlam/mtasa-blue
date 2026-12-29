@@ -185,6 +185,32 @@ public:
     }
 
 private:
+    void ResetControlDomain(bool enteringVehicle) noexcept
+    {
+        for (uint32_t control = 0;
+             control < MtaSaModernControlComposer::CONTROL_COUNT; ++control)
+        {
+            const bool isBoth =
+                control == MtaSaModernControlComposer::CONTROL_ENTER_EXIT ||
+                control == MtaSaModernControlComposer::CONTROL_CHANGE_VIEW;
+            if (isBoth)
+                continue;
+
+            const bool isVehicleControl = control >= 17 && control <= 38;
+            const bool isFootControl =
+                control <= 8 || (control >= 11 && control <= 16) ||
+                (control >= 39 && control <= 43);
+            const bool shouldReset = enteringVehicle
+                ? isFootControl
+                : isVehicleControl;
+            if (shouldReset)
+            {
+                m_controls.Set(control, false);
+                m_bindings.ResetControlState(control);
+            }
+        }
+    }
+
     static void OnPadUpdated(
         void* user,
         MtaSaModernControllerState* state,
@@ -203,6 +229,16 @@ private:
             *m_client, m_gameplayActive, context);
         if (m_lastContextResult != MTA_SAMODERN_OK)
             return;
+
+        const bool inVehicle =
+            (context.entityFlags & MTA_SAMODERN_ENTITY_FLAG_IN_VEHICLE) != 0;
+        if (inVehicle != m_lastInVehicle)
+        {
+            // Legacy CKeyBinds releases foot binds on vehicle entry and
+            // vehicle binds on exit. CONTROL_BOTH (9/10) is intentionally kept.
+            ResetControlDomain(inVehicle);
+            m_lastInVehicle = inVehicle;
+        }
 
         bool controls[MtaSaModernControlComposer::CONTROL_COUNT]{};
         m_controls.CopyTo(controls);
@@ -225,4 +261,5 @@ private:
     MtaSaModernResult m_lastContextResult = MTA_SAMODERN_NOT_READY;
     bool m_gameplayActive = false;
     bool m_mouseWheelPending = false;
+    bool m_lastInVehicle = false;
 };
