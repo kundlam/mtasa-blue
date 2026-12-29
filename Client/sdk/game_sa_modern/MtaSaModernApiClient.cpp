@@ -75,6 +75,10 @@ namespace
         if (HasCapability(api, MTA_SAMODERN_CAP_REMOTE_INPUT) &&
             (!MTA_SAMODERN_HAS_FIELD(api, set_remote_input) || !api.set_remote_input))
             return MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING;
+        if (HasCapability(api, MTA_SAMODERN_CAP_LOCAL_PAD_INPUT) &&
+            (!MTA_SAMODERN_HAS_FIELD(api, get_local_pad_state) || !api.get_local_pad_state ||
+             !MTA_SAMODERN_HAS_FIELD(api, set_local_pad_state) || !api.set_local_pad_state))
+            return MTA_SAMODERN_API_ERROR_ENTRY_POINT_MISSING;
 
         if (HasCapability(api, MTA_SAMODERN_CAP_MODEL_REFERENCES) &&
             (!MTA_SAMODERN_HAS_FIELD(api, request_model) || !api.request_model ||
