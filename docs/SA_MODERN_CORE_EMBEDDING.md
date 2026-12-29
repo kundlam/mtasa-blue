@@ -48,6 +48,8 @@ The current `CModManager` assumes the retail Core services are alive:
 
 The current FPS limiter is another Core-owned clock/throttle. If sa_modern owns the game frame cadence, the MTA client must not add a second independent limiter. The Core needs an injected host frame-pacing contract or a deliberate no-op limiter that still satisfies the existing interface.
 
+The deathmatch client has a separate, large constructor-time dependency set: CClientGame registers 57 Multiplayer callbacks/options, 5 Game/audio hooks, 14 GUI input/focus/window handlers, 3 Core keybind handlers and one network packet handler before it sends its join-data packet. This inventory is documented in docs/SA_MODERN_DEATHMATCH_BOOTSTRAP.md. A basic CGame lifecycle adapter is not enough to load CClientGame; the modern CMultiplayer, GUI/input and network contracts must also be present or explicitly deferred.
+
 ### Retail game modules are not the modern engine
 
 `CCore::CreateGame()` currently loads `game_sa.dll` and resolves `GetGameInterface`. `CreateMultiplayer()` loads `multiplayer_sa.dll` and calls the retail Multiplayer interface initialization. Those modules are x86-only and depend on GTA SA fixed addresses.
