@@ -9,7 +9,9 @@
  *
  *****************************************************************************/
 
+#if !defined(MTA_SAMODERN_CORE_INPUT)
 #include <game/CPad.h>
+#endif
 
 #pragma once
 
@@ -29,7 +31,9 @@ public:
 
     void Reset();
     bool ProcessMouseMove(UINT uMsg, WPARAM wParam, LPARAM lParam);
+#if !defined(MTA_SAMODERN_CORE_INPUT)
     void ApplyAxes(CControllerState& cs);
+#endif
 
 protected:
     short m_usLeftStickX;
