@@ -705,14 +705,17 @@ void CCore::ApplyGameSettings()
     pGameSettings->SetGrassEnabled(bVal);
 #endif
 
-    // These options are implemented by the multiplayer layer and do not
-    // require the legacy game_sa CGame/CGameSettings interface.
+#if !defined(MTA_SAMODERN_CORE_INPUT)
+    // These operations are implemented by MultiplayerSA and patch retail
+    // GTA addresses. They are intentionally unavailable on the modern host
+    // until equivalent host-owned renderer/streaming services are exposed.
     CVARS_GET("heat_haze", bVal);
     m_pMultiplayer->SetHeatHazeEnabled(bVal);
     CVARS_GET("fast_clothes_loading", iVal);
     m_pMultiplayer->SetFastClothesLoading((CMultiplayer::EFastClothesLoading)iVal);
     CVARS_GET("tyre_smoke_enabled", bVal);
     m_pMultiplayer->SetTyreSmokeEnabled(bVal);
+#endif
 
 #if !defined(MTA_SAMODERN_CORE_INPUT)
     pGameSettings->UpdateFieldOfViewFromSettings();
