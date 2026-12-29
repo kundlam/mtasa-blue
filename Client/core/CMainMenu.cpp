@@ -758,9 +758,11 @@ void CMainMenu::OnEscapePressedOffLine()
 
 void CMainMenu::SetVisible(bool bVisible, bool bOverlay, bool bFrameDelay)
 {
+#if !defined(MTA_SAMODERN_CORE_INPUT)
     CMultiplayer* pMultiplayer = CCore::GetSingleton().GetMultiplayer();
-    CQuestionBox* pQuestionBox = CCore::GetSingleton().GetLocalGUI()->GetMainMenu()->GetQuestionWindow();
     pMultiplayer->DisablePadHandler(bVisible);
+#endif
+    CQuestionBox* pQuestionBox = CCore::GetSingleton().GetLocalGUI()->GetMainMenu()->GetQuestionWindow();
 
     if ((m_ucFade == FADE_VISIBLE || m_ucFade == FADE_IN) && bVisible == false)
     {
