@@ -20,3 +20,15 @@ The module is built only for Windows x64 and links the `game_sa_modern_bridge` S
 - The owner must call Stop on the game thread before unloading. The session destructor intentionally fails fast if a live callback registration would otherwise outlive the module.
 
 This target proves the next integration seam: a separately built x64 MTA game module can own the versioned host session without pulling retail x86 game-adapter code into the x64 build.
+
+## CI smoke test
+
+The Windows x64 ABI workflow configures this directory's CMake project, builds the real module DLL and runs the API-client, C-header and module-bootstrap smoke tests in Release mode. The module test intentionally runs without a host executable: it verifies the detached/error lifecycle and export boundary, not gameplay or a live MTA session.
+
+Local equivalent on a Windows machine with CMake and Visual Studio installed:
+
+```powershell
+cmake -S Tests/game_sa_modern_abi -B build/sa-modern-abi -A x64
+cmake --build build/sa-modern-abi --config Release
+ctest --test-dir build/sa-modern-abi -C Release --output-on-failure
+```
