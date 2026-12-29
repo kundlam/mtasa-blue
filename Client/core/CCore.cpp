@@ -1544,6 +1544,36 @@ void CCore::DoPostFramePulse()
     GetJoystickManager()->DoPulse();  // Note: This may indirectly call CMessageLoopHook::ProcessMessage
     m_pKeyBinds->DoPostFramePulse();
 
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    // The sa_modern bootstrap supplies the module path to this process.
+    // Retry while the host is starting; AttachModernGameModule verifies that
+    // the host has reached READY/RUNNING before registering any callbacks.
+    if (!m_pModernInputRuntime && !m_ModernGameModule.IsOk())
+    {
+        const ULONGLONG now = GetTickCount64_();
+        if (now >= m_uiNextModernAttachAttempt)
+        {
+            m_uiNextModernAttachAttempt = now + 1000;
+
+            char modulePath[MAX_PATH] = {};
+            const DWORD pathLength = GetEnvironmentVariableA(
+                "MTA_SAMODERN_MODULE", modulePath, static_cast<DWORD>(sizeof(modulePath)));
+            if (pathLength > 0 && pathLength < sizeof(modulePath))
+            {
+                const bool gameplayActive =
+                    m_pGame && m_pGame->GetSystemState() == SystemState::GS_PLAYING_GAME;
+                AttachModernGameModule(modulePath, gameplayActive);
+            }
+        }
+    }
+    else
+    {
+        const bool gameplayActive =
+            m_pGame && m_pGame->GetSystemState() == SystemState::GS_PLAYING_GAME;
+        SetModernGameplayActive(gameplayActive);
+    }
+#endif
+
     if (m_pWebCore)
         m_pWebCore->DoPulse();
 
