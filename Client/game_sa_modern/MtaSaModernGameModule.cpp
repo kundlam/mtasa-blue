@@ -23,7 +23,8 @@ namespace
         MtaSaModernApiError error = MTA_SAMODERN_API_ERROR_NONE;
         constexpr uint64_t required =
             MTA_SAMODERN_CAP_LIFECYCLE |
-            MTA_SAMODERN_CAP_FRAME_CALLBACKS;
+            MTA_SAMODERN_CAP_FRAME_CALLBACKS |
+            MTA_SAMODERN_CAP_LOCAL_PAD_INPUT;
 
         const bool started = g_session.StartFromCurrentProcess(
             required, nullptr, nullptr, &error);
