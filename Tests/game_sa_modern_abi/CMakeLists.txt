@@ -27,6 +27,13 @@ add_executable(mta_sa_modern_api_c_header_smoke api_header_c_smoke.c)
 target_include_directories(mta_sa_modern_api_c_header_smoke PRIVATE "${SA_MODERN_SDK_DIR}")
 add_test(NAME mta_sa_modern_api_c_header_smoke COMMAND mta_sa_modern_api_c_header_smoke)
 
+add_executable(mta_sa_modern_game_module_api_c_smoke game_module_api_c_smoke.c)
+target_include_directories(mta_sa_modern_game_module_api_c_smoke PRIVATE
+    "${SA_MODERN_SDK_DIR}"
+    "${CMAKE_CURRENT_LIST_DIR}/../../Client/game_sa_modern")
+add_test(NAME mta_sa_modern_game_module_api_c_smoke
+    COMMAND mta_sa_modern_game_module_api_c_smoke)
+
 # Compile the actual x64 game-module entry point on Windows CI. The object is
 # linked into a smoke-test executable so its exported bootstrap surface can be
 # checked without loading a real game process.
