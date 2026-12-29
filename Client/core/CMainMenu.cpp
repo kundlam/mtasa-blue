@@ -468,9 +468,26 @@ void CMainMenu::Update()
         return;
     }
 
-    // Get the game interface and the system state
+    // Read only the state needed by the menu; the modern backend does
+    // not expose a legacy CGame pointer.
+    bool isFrontend = false;
+    bool isGameplay = false;
+    bool isInitialGameplayLoad = false;
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    uint32_t gameStateFlags = 0;
+    const bool hasModernGameState = CCore::GetSingleton().GetModernGameState(&gameStateFlags);
+    // Keep the frontend usable while the host module is still attaching.
+    isFrontend = !hasModernGameState ||
+                 (gameStateFlags & MTA_SAMODERN_GAME_STATE_FRONTEND) != 0;
+    isGameplay = hasModernGameState &&
+                 (gameStateFlags & MTA_SAMODERN_GAME_STATE_GAMEPLAY_ACTIVE) != 0;
+#else
     CGame*            pGame = CCore::GetSingleton().GetGame();
     SystemState::Enum systemState = pGame->GetSystemState();
+    isFrontend = systemState == SystemState::GS_FRONTEND;
+    isGameplay = systemState == SystemState::GS_PLAYING_GAME;
+    isInitialGameplayLoad = systemState == SystemState::GS_INIT_PLAYING_GAME;
+#endif
 
     m_Credits.Update();
     m_Settings.Update();
@@ -672,7 +689,7 @@ void CMainMenu::Update()
     }
 
     // Force the mainmenu on if we're at GTA's mainmenu or not ingame
-    if ((systemState == SystemState::GS_FRONTEND || systemState == SystemState::GS_PLAYING_GAME) && !m_bIsIngame)
+    if ((isFrontend || isGameplay) && !m_bIsIngame)
     {
         if (!m_bStarted)
         {
@@ -693,10 +710,10 @@ void CMainMenu::Update()
     }
 
     // If we're visible
-    if (m_bIsVisible && systemState != SystemState::GS_INIT_PLAYING_GAME)
+    if (m_bIsVisible && !isInitialGameplayLoad)
     {
         // If we're at the game's mainmenu, or ingame when m_bIsIngame is true show the background
-        if (systemState == SystemState::GS_FRONTEND || systemState == SystemState::GS_PLAYING_GAME && !m_bIsIngame)
+        if (isFrontend || (isGameplay && !m_bIsIngame))
         {
             if (m_ucFade == FADE_INVISIBLE)
                 Show(false);
