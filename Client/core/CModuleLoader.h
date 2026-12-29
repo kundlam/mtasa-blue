@@ -23,6 +23,8 @@ public:
 
     bool LoadModule(const std::string& ModuleName);
     void UnloadModule();
+    // Relinquish ownership without unloading code that may still have callbacks.
+    void AbandonModule();
 
     bool           IsOk() const { return m_bStatus; }
     HMODULE        GetModuleHandle() const { return m_hLoadedModule; }
