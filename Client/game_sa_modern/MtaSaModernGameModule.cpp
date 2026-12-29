@@ -30,7 +30,8 @@ namespace
             MTA_SAMODERN_CAP_MODEL_REFERENCES |
             MTA_SAMODERN_CAP_LOCAL_PLAYER_MODEL_ASSIGNMENT |
             MTA_SAMODERN_CAP_LOCAL_PAD_INPUT |
-            MTA_SAMODERN_CAP_PAD_UPDATE_CALLBACK;
+            MTA_SAMODERN_CAP_PAD_UPDATE_CALLBACK |
+            MTA_SAMODERN_CAP_CONTROLLER_CONFIG;
 
         const bool started = g_session.StartFromCurrentProcess(
             required, nullptr, nullptr, &error);
@@ -180,6 +181,14 @@ namespace
         return g_session.GetApi().SetLocalPlayerModel(player, modelId, modelReference);
     }
 
+    int32_t MTA_SAMODERN_GAME_MODULE_CALL GetControllerKey(
+        uint32_t action, uint32_t controllerType, int32_t* keyOut)
+    {
+        if (!g_session.IsAttached())
+            return MTA_SAMODERN_NOT_READY;
+        return g_session.GetApi().GetControllerKey(action, controllerType, keyOut);
+    }
+
     int32_t MTA_SAMODERN_GAME_MODULE_CALL SetCallbacks(
         const MtaSaModernCallbacks* callbacks, void* user)
     {
@@ -238,7 +247,8 @@ namespace
             MTA_SAMODERN_CAP_MODEL_REFERENCES |
             MTA_SAMODERN_CAP_LOCAL_PLAYER_MODEL_ASSIGNMENT |
             MTA_SAMODERN_CAP_LOCAL_PAD_INPUT |
-            MTA_SAMODERN_CAP_PAD_UPDATE_CALLBACK,
+            MTA_SAMODERN_CAP_PAD_UPDATE_CALLBACK |
+            MTA_SAMODERN_CAP_CONTROLLER_CONFIG,
         &Start,
         &Stop,
         &GetState,
@@ -261,7 +271,8 @@ namespace
         &SetLocalPadState,
         &SetLocalPadPreviousState,
         &SetLocalPadHornState,
-        &SetCallbacks
+        &SetCallbacks,
+        &GetControllerKey
     };
 }
 
