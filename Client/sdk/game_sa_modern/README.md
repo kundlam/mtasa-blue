@@ -4,7 +4,7 @@ This folder contains the versioned C ABI shared between the sa_modern game execu
 
 - MtaSaModernApi.h defines ABI version 1 and the initial lifecycle, frame, local-player, entity, streaming and input function table.
 - MtaSaModernApiClient.h/.cpp implements the MTA-side export resolver and defensive API-table validator. It can resolve MTA_SaModern_GetApi from the current process executable or an explicitly supplied Windows module handle.
-- MtaSaModernGameApi.h/.cpp is the typed consumer wrapper used by the future game adapter. It exposes runtime state, callback registration, frame info, pause, local-player handles/snapshots and setters, non-blocking model requests/status queries, and balanced model-reference leases without exposing raw engine pointers.
+- MtaSaModernGameApi.h/.cpp is the typed consumer wrapper used by the future game adapter. It exposes runtime state, callback registration, frame info, pause, local-player handles/snapshots and setters, non-blocking model requests/status queries, balanced model-reference leases, and the leased SetLocalPlayerModel operation without exposing raw engine pointers.
 - premake5.lua defines an x64-Windows-only static library target, included in the main MTA workspace, so the resolver is compiled by the real Windows x64 Premake build. It is not linked into Client Core yet.
 - The host implementation is committed in the companion fork at `kundlam/sa_modern`, branch `dev/mta-x64-host-api`: it exports MTA_SaModern_GetApi and implements lifecycle/frame callbacks, main-thread pause, local-player snapshots and mutation, non-blocking DFF streaming, and model-reference leases backed by native model/TXD refcounts. Remote entity creation/mutation, remote input and player-model assignment remain unavailable.
 - No MTA CGame implementation consumes the wrapper yet. This is not a game adapter and not a playable client.
@@ -24,7 +24,7 @@ This folder contains the versioned C ABI shared between the sa_modern game execu
 
 Before retaining a host table, call MtaSaModernLoadApiFromModule. Passing nullptr as the module handle resolves the export from the current process executable, which is the intended deployment when the MTA Core is embedded into sa_modern.
 
-The validator rejects a null or header-truncated table, ABI mismatch, missing required capabilities, or a host that advertises a capability without providing its mandatory function slots. The streaming capability requires both request_model and is_model_loaded. MODEL_REFERENCES additionally requires both streaming slots and the acquire_model_reference/release_model_reference pair. It checks struct_size before reading optional function slots, so older ABI v1 hosts can still provide their earlier capabilities to a newer consumer. Appended fields and unknown future capability bits are tolerated.
+The validator rejects a null or header-truncated table, ABI mismatch, missing required capabilities, or a host that advertises a capability without providing its mandatory function slots. The streaming capability requires both request_model and is_model_loaded. MODEL_REFERENCES additionally requires both streaming slots and the acquire_model_reference/release_model_reference pair. LOCAL_PLAYER_MODEL_ASSIGNMENT requires LOCAL_PLAYER, STREAMING and MODEL_REFERENCES plus set_local_player_model. It checks struct_size before reading optional function slots, so older ABI v1 hosts can still provide their earlier capabilities to a newer consumer. Appended fields and unknown future capability bits are tolerated.
 
 ## Tests
 
