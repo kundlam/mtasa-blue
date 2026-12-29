@@ -88,7 +88,7 @@ int main()
         MTA_SAMODERN_CAP_LOCAL_PLAYER_MODEL_ASSIGNMENT;
     if (!client.BindFromModule(module, requiredCapabilities, &clientError))
         return 19;
-    if (!client.IsBound() || client.GetState() != 0u) // DETACHED
+    if (!client.IsBound() || client.GetState() != 6u) // STOPPED
         return 20;
     if (client.SetPaused(false) != MTA_SAMODERN_NOT_READY)
         return 21;
