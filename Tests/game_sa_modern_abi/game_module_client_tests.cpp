@@ -27,9 +27,11 @@ int32_t MTA_SAMODERN_GAME_MODULE_CALL FakeStop()
     return MTA_SAMODERN_OK;
 }
 
+uint32_t g_fakeModuleState = MTA_SAMODERN_GAME_MODULE_STATE_READY;
+
 uint32_t MTA_SAMODERN_GAME_MODULE_CALL FakeGetState()
 {
-    return 3u;
+    return g_fakeModuleState;
 }
 
 int32_t MTA_SAMODERN_GAME_MODULE_CALL FakeGetRuntimeState(uint32_t* stateOut)
@@ -282,8 +284,11 @@ int main()
         return 8;
     if (client.Stop() != MTA_SAMODERN_OK)
         return 9;
-    if (client.GetState() != 3u)
+    if (client.GetState() != MTA_SAMODERN_GAME_MODULE_STATE_READY)
         return 10;
+    g_fakeModuleState = MTA_SAMODERN_GAME_MODULE_STATE_STOPPED;
+    if (client.GetState() != MTA_SAMODERN_GAME_MODULE_STATE_STOPPED)
+        return 43;
     uint32_t runtimeState = MTA_SAMODERN_STATE_STOPPED;
     if (client.GetRuntimeState(&runtimeState) != MTA_SAMODERN_OK ||
         runtimeState != MTA_SAMODERN_STATE_RUNNING)
