@@ -1324,7 +1324,18 @@ void CCore::CreateNetwork()
     // Network module compatibility check
     typedef unsigned long (*PFNCHECKCOMPATIBILITY)(unsigned long, unsigned long*);
     PFNCHECKCOMPATIBILITY pfnCheckCompatibility = static_cast<PFNCHECKCOMPATIBILITY>(m_NetModule.GetFunctionPointer("CheckCompatibility"));
-    if (!pfnCheckCompatibility || !pfnCheckCompatibility(MTA_DM_CLIENT_NET_MODULE_VERSION, NULL))
+    if (!pfnCheckCompatibility)
+    {
+        // A missing compatibility export is a hard module ABI failure. Do not
+        // call through a null function pointer while trying to report it.
+        BrowseToSolution(
+            "netc-not-compatible",
+            ASK_GO_ONLINE | TERMINATE_PROCESS,
+            "Network module not compatible! (Missing CheckCompatibility export)");
+        return;
+    }
+
+    if (!pfnCheckCompatibility(MTA_DM_CLIENT_NET_MODULE_VERSION, NULL))
     {
         // net.dll doesn't like our version number
         ulong ulNetModuleVersion = 0;
