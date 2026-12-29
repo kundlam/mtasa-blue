@@ -75,5 +75,6 @@ private:
     MtaSaModernGameApi m_api;
     MtaSaModernCallbacks m_observerCallbacks{};
     void* m_observerUser = nullptr;
+    bool m_readyCallbackDelivered = false;
     MtaSaModernCallbacks m_hostCallbacks{};
 };
