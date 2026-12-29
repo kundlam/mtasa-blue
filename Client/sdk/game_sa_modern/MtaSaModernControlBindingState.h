@@ -142,6 +142,14 @@ public:
 
     void MergeInto(bool (&controls)[MtaSaModernControlComposer::CONTROL_COUNT]) const noexcept
     {
+        // The control-level enabled flag gates every producer, including
+        // already-aggregated logical states supplied by the Core.
+        for (std::size_t i = 0; i < MtaSaModernControlComposer::CONTROL_COUNT; ++i)
+        {
+            if (!m_controlEnabled[i])
+                controls[i] = false;
+        }
+
         for (const Binding& binding : m_bindings)
         {
             if (binding.occupied && binding.enabled && binding.pressed &&
