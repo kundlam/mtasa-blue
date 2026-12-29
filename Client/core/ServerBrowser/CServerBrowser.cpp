@@ -10,6 +10,7 @@
  *****************************************************************************/
 
 #include "StdInc.h"
+#include "MtaFixedServerConfig.h"
 #include <algorithm>
 #include <chrono>
 #include <cstddef>
@@ -1125,6 +1126,12 @@ void CServerBrowser::Update()
 
 void CServerBrowser::SetVisible(bool bVisible)
 {
+    // Keep the legacy browser data object alive for connection metadata and
+    // password/history compatibility, but never expose its UI in fixed-server
+    // builds. A direct Connect path is separately pinned in CConnectManager.
+    if (bVisible)
+        return;
+
     if (m_uiIsUsingTempTab)
     {
         // Stop using temp tab now
