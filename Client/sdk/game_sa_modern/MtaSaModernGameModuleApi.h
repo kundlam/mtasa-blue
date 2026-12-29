@@ -59,6 +59,8 @@ typedef struct MtaSaModernGameModuleApi
     int32_t (MTA_SAMODERN_GAME_MODULE_CALL* release_model_reference)(MtaSaModernModelReferenceHandle reference);
     int32_t (MTA_SAMODERN_GAME_MODULE_CALL* set_local_player_model)(MtaSaModernEntityHandle player, uint32_t model_id, MtaSaModernModelReferenceHandle model_reference);
     int32_t (MTA_SAMODERN_GAME_MODULE_CALL* get_runtime_state)(uint32_t* state_out);
+    int32_t (MTA_SAMODERN_GAME_MODULE_CALL* get_local_pad_state)(MtaSaModernControllerState* state_out);
+    int32_t (MTA_SAMODERN_GAME_MODULE_CALL* set_local_pad_state)(const MtaSaModernControllerState* state);
 } MtaSaModernGameModuleApi;
 
 #ifdef __cplusplus
