@@ -1985,12 +1985,18 @@ void CJoystickManager::StopVibration()
 
 void CJoystickManager::SyncGtaVibrationPref()
 {
+#if defined(_M_IX86) || defined(__i386__)
     // CPad::StartShake (0x53F920) returns immediately unless this frontend pref is set.
     // PC SA never exposes it, so our checkbox has to drive it or rumble never starts.
     if (!g_pCore->GetGame())
         return;
 
     *reinterpret_cast<bool*>(0xBA6748 + 0x20) = m_bVibrationEnabled;
+#else
+    // This address belongs to the 32-bit retail GTA:SA process. Never dereference
+    // it from an x64 Core; the modern host needs an explicit vibration API.
+    (void)m_bVibrationEnabled;
+#endif
 }
 
 void CJoystickManager::ApplyVibration()
