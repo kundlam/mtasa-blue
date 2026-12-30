@@ -165,6 +165,19 @@ deliberately, verifies that recovery establishes a new session, and sends a
 post-restart heartbeat. This test still requires a successful Windows Actions
 run before runtime behavior can be considered verified.
 
+## Fake network lifecycle and packet-path proof
+
+The helper now implements a deliberately isolated fake backend. A zero-length
+`START_NETWORK` or `STOP_NETWORK` request receives a one-byte successful
+`RESULT`. Once started, `SEND_PACKET` returns the exact payload as
+`PACKET_RECEIVED`, preserving the request sequence and enforcing the protocol
+payload ceiling. Requests in an invalid backend state are rejected by closing
+the helper session. The x64 integration test exercises start, binary packet
+echo (including zero and high-bit bytes), stop, then deliberately crashes and
+restarts the helper and verifies a fresh heartbeat. This is a transport and
+state-machine proof only; it is not a real network connection and does not
+load or emulate the official `netc.dll`.
+
 ## Candidate process architecture
 
 1. Keep the MTA Core, modern game module, renderer and gameplay callbacks in
