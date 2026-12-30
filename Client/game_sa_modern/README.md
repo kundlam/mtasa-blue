@@ -40,13 +40,15 @@ publishes it together with the x64 loader proxy. The module must be installed
 at the path checked by the loader; the host executable is published separately
 by the matching `sa_modern` build step.
 
-The x64 `Client Core` target is now enabled in the generated build
-graph and is included in the bootstrap workflow. Its first complete x64 build
-is still being validated; enabling the target is not evidence that the Core
-already compiles or launches successfully. The loader checks that both
-`netc.dll` and `core.dll` are x64 before starting the host, and fails early
-with a clear architecture diagnostic instead of allowing the proxy to fail
-later when Windows rejects an x86 runtime DLL in the x64 process.
+The x64 `Client Core` target is enabled in the generated build graph
+and is compiled by the bootstrap workflow. Its successful compilation and
+runtime behavior still need CI verification. A separate launch blocker is the
+network module: `utils/buildactions/install_data.lua` currently downloads
+only the legacy `netc.dll` and does not configure an x64 build. The loader
+checks that both `netc.dll` and `core.dll` are AMD64 before starting the
+host, and refuses to launch if either has the wrong architecture. An x64
+network module or a replacement network implementation is required before
+connecting to a multiplayer server.
 
 ## CI smoke test
 
