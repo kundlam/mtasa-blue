@@ -94,9 +94,9 @@ only for low-frequency control messages, not the high-rate packet path.
 
 This is not yet a secure authenticated channel: the process launcher must
 choose a non-spoofable pipe name and apply an appropriate security descriptor
-or verify the connecting process identity before trusting the peer. The
-accept operation is currently blocking; helper lifecycle and cancellation
-remain separate work. The portable protocol tests cover short reads/writes,
+or verify the connecting process identity before trusting the peer. The simple accept helper is blocking; the process launcher uses the bounded
+accept variant, which also detects early helper exit. Explicit cancellation
+of an in-progress startup remains future work. The portable protocol tests cover short reads/writes,
 buffer limits and transport failure paths; the Win32 adapter itself still
 needs a Windows compile/smoke test.
 
