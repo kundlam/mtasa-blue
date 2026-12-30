@@ -174,6 +174,9 @@ API does not yet verify the helper executable's signature or file identity.
 ## Current status
 
 The x64 Core build is now included in the bootstrap workflow, but CI has not
-yet supplied a verified successful run. The modern host bridge and game module
-remain a foundation rather than a playable MTA client. The x86 client network
-module is the next major architecture blocker after Core compilation.
+yet supplied a verified successful run. The x86 helper process and protocol-v1 handshake are now implemented as
+separate build targets/APIs, but they are not yet wired into Core startup and
+have not yet passed an end-to-end Windows runtime test. The helper deliberately
+does not load the client network module. The modern host bridge and game module
+remain a foundation rather than a playable MTA client; real CNet forwarding,
+netc.dll integration and packet transport remain outstanding.
