@@ -48,6 +48,30 @@ interface in `Shared/sdk/net/`. The bridge must preserve packet bytes and
 ordering semantics exactly; it must not serialize raw pointers or C++ object
 layouts.
 
+## Initial wire contract
+
+The first protocol contract is implemented in
+`Client/sdk/net/x64_bridge_protocol.h` and tested by
+`Tests/game_sa_modern_abi/network_bridge_protocol_tests.c`.
+
+Protocol v1 starts every message with a fixed 24-byte header:
+
+| Field | Width | Meaning |
+| --- | ---: | --- |
+| magic | 32 bits | `MTNB` signature |
+| protocol_version | 16 bits | Must equal 1 |
+| message_type | 16 bits | Explicit message enum; unknown values are rejected |
+| payload_size | 32 bits | Payload byte count, capped at 1 MiB |
+| flags | 32 bits | Reserved for message flags |
+| sequence | 64 bits | Nonzero request/event sequence |
+
+All fields are fixed-width little-endian integers. The initial message types
+cover handshake, shutdown, ping/pong, network start/stop, packet send/receive,
+result and error. The header validator rejects null headers, bad magic,
+unsupported versions, unknown message types, oversized payloads and sequence
+zero. This is only the framing contract: transport, authentication, process
+startup, shared-memory queues and CNet method dispatch are not implemented yet.
+
 ## Candidate process architecture
 
 1. Keep the MTA Core, modern game module, renderer and gameplay callbacks in
