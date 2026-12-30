@@ -261,8 +261,10 @@ static inline int MtaNetBridgeWin32EnsureHelper(
     uint32_t max_attempts)
 {
     uint32_t attempt;
+    uint32_t previous_restarts;
     if (helper == 0 || helper_path == 0 || max_attempts == 0)
         return 0;
+    previous_restarts = helper->restart_count;
 
     if (helper->connected && MtaNetBridgeWin32PingHelper(helper, heartbeat_timeout_ms))
         return 1;
@@ -276,7 +278,7 @@ static inline int MtaNetBridgeWin32EnsureHelper(
         if (MtaNetBridgeWin32StartHelper(helper, helper_path,
                 security_attributes, startup_timeout_ms))
         {
-            helper->restart_count += 1;
+            helper->restart_count = previous_restarts + 1;
             return 1;
         }
         helper->state = MTA_NET_BRIDGE_FAILED;
