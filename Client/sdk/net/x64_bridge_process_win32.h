@@ -58,9 +58,7 @@ static inline int MtaNetBridgeWin32StartHelper(
     wchar_t command_line[32768];
     uint8_t reply_payload[16];
     MtaNetBridgeFrameHeader hello;
-    MtaNetBridgeFrameHeader reply;
     MtaNetBridgeFrameHeader hello_reply;
-    DWORD wait_result;
 
     if (helper == 0 || helper_path == 0 || helper_path[0] == L'\0')
         return 0;
@@ -98,7 +96,7 @@ static inline int MtaNetBridgeWin32StartHelper(
             &hello, reply_payload, sizeof(reply_payload)) != MTA_NET_BRIDGE_IO_OK ||
         hello.message_type != MTA_NET_BRIDGE_HELLO ||
         hello.sequence != 1 ||
-        hello.payload_size != sizeof(hello_nonce))
+        hello.payload_size != 8u)
         goto fail;
 
     if (BCryptGenRandom(0, reply_payload + 8, 8,
