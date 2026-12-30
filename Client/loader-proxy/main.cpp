@@ -554,8 +554,11 @@ BOOL WINAPI MyGetVersionExA(LPOSVERSIONINFOA versionInfo)
 auto SetImportProcAddress(const char* moduleName, const char* procedureName, FARPROC replacement) -> FARPROC
 {
     auto* base = reinterpret_cast<std::byte*>(g_exe);
+    if (!base)
+        return nullptr;
+
     auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
-    if (!base || dos->e_magic != IMAGE_DOS_SIGNATURE)
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE)
         return nullptr;
 
     // IMAGE_NT_HEADERS and IMAGE_THUNK_DATA follow the target process bitness.
@@ -599,7 +602,7 @@ auto SetImportProcAddress(const char* moduleName, const char* procedureName, FAR
                 return nullptr;
 
             const auto old = reinterpret_cast<FARPROC>(static_cast<ULONG_PTR>(target[0]));
-            target[0] = static_cast<decltype(target[0])>(reinterpret_cast<ULONG_PTR>(replacement));
+            target[0] = reinterpret_cast<ULONG_PTR>(replacement);
 
             DWORD ignored = 0;
             VirtualProtect(target, sizeof(target[0]), protection, &ignored);
