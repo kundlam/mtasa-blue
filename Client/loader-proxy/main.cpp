@@ -41,6 +41,8 @@ constexpr std::wstring_view NETC_DLL_NAME = L"netc.dll";
 namespace fs = std::filesystem;
 
 BOOL WINAPI MyGetVersionExA(LPOSVERSIONINFOA versionInfo);
+BOOL WINAPI MyGetVersionExW(LPOS。
+VERSIONINFOW versionInfo);
 
 BOOL OnLibraryDetach();
 BOOL OnLibraryAttach();
@@ -64,6 +66,7 @@ HMODULE g_core = nullptr;
 HMODULE g_netc = nullptr;
 
 BOOL(WINAPI* Win32GetVersionExA)(LPOSVERSIONINFOA) = nullptr;
+BOOL(WINAPI* Win32GetVersionExW)(LPOSVERSIONINFOW) = nullptr;
 
 template <typename T>
 static T FarProcToFunctionPtr(FARPROC proc)
@@ -128,16 +131,27 @@ BOOL OnLibraryAttach()
     // Apply dpi awareness for our message boxes.
     ApplyDpiAwareness();
 
-    // Replace the first called imported procedure from the executable.
+    // Older retail GTA builds commonly import GetVersionExA, while modern
+    // Unicode hosts may import only GetVersionExW. Hook whichever entry exists.
     FARPROC procedure = SetImportProcAddress("kernel32.dll", "GetVersionExA", FunctionPtrToFarProc(&MyGetVersionExA));
-    if (!procedure)
+    if (procedure)
     {
-        DisplayErrorMessageBox(MakeLauncherError(L"Failed to redirect start procedure."), L"CL50");
-        return FALSE;
+        Win32GetVersionExA = FarProcToFunctionPtr<decltype(Win32GetVersionExA)>(procedure);
+        AddLaunchLog("Installed startup hook through GetVersionExA");
+        return TRUE;
     }
 
-    Win32GetVersionExA = FarProcToFunctionPtr<decltype(Win32GetVersionExA)>(procedure);
-    return TRUE;
+    procedure = SetImportProcAddress("kernel32.dll", "GetVersionExW", FunctionPtrToFarProc(&MyGetVersionExW));
+    if (procedure)
+    {
+        Win32GetVersionExW = FarProcToFunctionPtr<decltype(Win32GetVersionExW)>(procedure);
+        AddLaunchLog("Installed startup hook through GetVersionExW");
+        return TRUE;
+    }
+
+    AddLaunchLog("Startup hook failed: neither GetVersionExA nor GetVersionExW is imported");
+    DisplayErrorMessageBox(MakeLauncherError(L"Failed to redirect start procedure."), L"CL50");
+    return FALSE;
 }
 
 VOID OnGameLaunch()
@@ -537,6 +551,20 @@ BOOL WINAPI MyGetVersionExA(LPOSVERSIONINFOA versionInfo)
 
     // Restore the function pointer we've overridden to get here.
     SetImportProcAddress("kernel32.dll", "GetVersionExA", FunctionPtrToFarProc(Win32GetVersionExA));
+
+    // Run our startup code.
+    OnGameLaunch();
+
+    return result;
+}
+
+BOOL WINAPI MyGetVersionExW(LPOSVERSIONINFOW versionInfo)
+{
+    // Execute the original function with the given parameter.
+    BOOL result = Win32GetVersionExW(versionInfo);
+
+    // Restore the function pointer we've overridden to get here.
+    SetImportProcAddress("kernel32.dll", "GetVersionExW", FunctionPtrToFarProc(Win32GetVersionExW));
 
     // Run our startup code.
     OnGameLaunch();
