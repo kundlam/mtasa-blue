@@ -1,0 +1,122 @@
+# x64 CNet adapter contract
+
+## Scope
+
+This document defines the boundary between the x64 Core-side compatibility
+object and the x86 helper process. The helper's current fake backend proves
+framing, request sequencing, lifecycle and byte-preserving packet echo only.
+It does not load `netc.dll`, instantiate the official CNet implementation or
+provide a real server connection.
+
+The source of truth for the local C++ ABI remains
+`Client/sdk/net/CNet.h`, `Shared/sdk/net/bitstream.h` and
+`Shared/sdk/net/CNetHTTPDownloadManagerInterface.h`. The C++ objects and
+callbacks stay local to their owning process; only explicit wire values cross
+the named pipe.
+
+## CNet method groups and implementation gates
+
+| Method group | CNet surface | Bridge requirement |
+| --- | --- | --- |
+| Lifecycle | `StartNetwork`, `StopNetwork`, `DoPulse`, `Shutdown`, `Reset` | Explicit requests, state transitions and bounded replies. |
+| Readiness | `IsReady`, `IsConnected` | Cached state updated by helper events; no raw C++ state crosses IPC. |
+| Traffic shaping | `SetFakeLag` | Fixed-width loss, latency and bandwidth fields. |
+| Packet dispatch | `RegisterPacketHandler`, `SendPacket` | Handler remains x64-local; packet bytes and metadata are serialized. |
+| Bitstreams | `AllocateNetBitStream`, `DeallocateNetBitStream` | Implement a local x64 bitstream; transfer only final bytes and bit count. |
+| Endpoint | `SetClientPort`, `GetConnectedServer`, `GetLocalIP` | UTF-8 strings with explicit lengths and bounded storage. |
+| Statistics | `GetNetworkStatistics`, `GetPacketStats`, `GetPing`, `GetTime` | Fixed-layout wire records; never serialize native structs by memory copy. |
+| Identity and errors | `GetSerial`, `GetConnectionError`, `SetConnectionError`, `GetExtendedErrorCode`, `GetStatus`, `GetDiagnosticStatus` | Bounded strings and fixed-width error values. |
+| Versioning | `SetServerBitStreamVersion`, `GetServerBitStreamVersion`, `GetNetRev`, `GetNetRel` | Explicit version fields, validated before packet interpretation. |
+| Validation | `VerifySignature`, `CheckFile`, `ValidateBinaryFileName` | Separate bounded requests; file contents and names require length limits. |
+| Binary and crash support | `AllocateBinaryFile`, `EncryptDumpfile`, `DeobfuscateScript`, `PostCrash`, `SendTo` | Separate later milestone; file handles, pointers and socket handles are process-local. |
+| HTTP | `GetHTTPDownloadManager` and its queue/status/cancel methods | Separate asynchronous request IDs and completion events; callback pointers never cross IPC. |
+| Legacy variadic stubs | `ResetStub` overloads | Must be mapped to explicit operation codes or safely handled as local no-ops only after caller audit. |
+
+The virtual method order and signatures must remain exactly as declared by the
+existing headers. Do not insert bridge-specific virtual methods into the
+existing interface. The compatibility object must implement the existing ABI
+and delegate internally to the transport.
+
+## Packet wire payload v1 proposal
+
+The existing frame header supplies message type, payload length and sequence.
+The following payload layouts are the intended first real packet contract;
+all integer fields are little-endian and all reserved fields must be zero.
+
+### START_NETWORK
+
+- `server_host_length`: u16 byte count, 1..255.
+- `server_host`: UTF-8 bytes, no terminating NUL.
+- `server_port`: u16.
+- `packet_tag_enabled`: u8, only 0 or 1.
+
+The helper must reject malformed UTF-8, embedded NUL, invalid port zero and
+payloads whose exact length does not match the prefix fields. The current fake
+backend's zero-length START_NETWORK is a test-only form and must be replaced
+before real networking is enabled.
+
+### STOP_NETWORK
+
+Zero-length request. Reply with RESULT and an explicit status byte. A repeated
+stop should be treated as an idempotent success only if that behavior is
+deliberately retained in both endpoints.
+
+### SEND_PACKET
+
+- `packet_id`: u8.
+- `priority`: u8, validated against the source enum range.
+- `reliability`: u8, validated against the source enum range.
+- `ordering_channel`: u8.
+- `bit_count`: u32.
+- `packet_data`: exactly ceil(bit_count / 8) bytes.
+
+Reject bit counts that exceed the payload cap, nonzero unused high bits in the
+last byte if the bitstream contract requires canonical padding, unknown enum
+values, and inconsistent payload lengths. The response/event uses
+PACKET_RECEIVED and preserves the original sequence or carries an explicitly
+documented correlation ID.
+
+## Bitstream and ownership rules
+
+`NetBitStreamInterface` has a broad virtual surface: typed and compressed
+reads/writes, bit-level operations, vector/quaternion helpers, alignment,
+read offsets and version reporting. It is not efficient or safe to mirror each
+virtual call through IPC. The x64 side must own a native local bitstream object.
+The bridge snapshots its data, used-bit count and version at SendPacket time.
+The x86 side reconstructs its own local bitstream before calling the official
+network module. Received bytes are reconstructed locally on x64 before invoking
+the registered packet handler on the Core thread.
+
+No pointer, reference, C++ object, vtable, STL container, callback, socket or
+process handle is a wire value. Any object-like resource is represented by a
+bounded integer request ID with explicit create/release semantics and a
+session scope. IDs from a previous helper session must never be accepted after
+restart.
+
+## Threading and callback rules
+
+- Core-facing CNet calls and packet callbacks execute on the x64 Core thread.
+- The IPC worker only validates frames and transfers owned byte buffers.
+- Helper events are queued and drained from the normal Core pulse.
+- A callback is never invoked while holding the pipe/queue lock.
+- Shutdown invalidates outstanding request IDs and drains or cancels pending
+  callbacks before local objects are destroyed.
+- A helper restart invalidates all session-scoped handles and forces a
+  disconnected state until the new helper reports readiness.
+
+## Completion gates
+
+1. Keep the current fake lifecycle and binary echo test green on Windows.
+2. Implement and test a local x64 bitstream adapter without changing the
+   existing CNet virtual ABI.
+3. Add a fake START_NETWORK payload parser and SEND_PACKET metadata parser
+   matching the layouts above.
+4. Implement helper-side official x86 `netc.dll` loading behind an explicit
+   runtime opt-in, with architecture and export validation.
+5. Implement real connection state, packet receive delivery and statistics.
+6. Implement HTTP, binary-file and crash-reporting paths as separate work.
+7. Only then enable multiplayer startup in the x64 Core.
+
+Until these gates pass, the x64 client must not be described as multiplayer
+playable. The working Vulkan renderer and fixed server endpoint remain
+independent of this network bridge work.
