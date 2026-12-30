@@ -69,8 +69,13 @@ All fields are fixed-width little-endian integers. The initial message types
 cover handshake, shutdown, ping/pong, network start/stop, packet send/receive,
 result and error. The header validator rejects null headers, bad magic,
 unsupported versions, unknown message types, oversized payloads and sequence
-zero. This is only the framing contract: transport, authentication, process
-startup, shared-memory queues and CNet method dispatch are not implemented yet.
+zero. `MtaNetBridgeEncodeHeader` and `MtaNetBridgeDecodeHeader` serialize each
+field explicitly in little-endian order; callers must not write the native C
+struct directly to IPC. Decode requires all 24 header bytes and publishes the
+result only after validation. The encoder similarly rejects invalid headers
+and undersized output buffers. This remains a framing contract: transport,
+authentication, process startup, shared-memory queues and CNet method dispatch
+are not implemented yet.
 
 ## Candidate process architecture
 
