@@ -112,10 +112,10 @@ HELLO_REPLY, and then waits for SHUTDOWN. It does not load `netc.dll` yet.
 
 The x64 host-side process API is in
 `Client/sdk/net/x64_bridge_process_win32.h`. It creates a unique local pipe,
-starts the helper with `CreateProcessW`, enforces a connection deadline while
-also checking for early helper exit, validates the HELLO frame, echoes the
-helper nonce in HELLO_REPLY, and stores the second reply nonce as a session
-token. Stop sends SHUTDOWN and waits for process exit, forcibly terminating
+checks the helper image's PE machine field for 32-bit x86 before launch,
+starts it with `CreateProcessW`, enforces a connection deadline while also
+checking for early helper exit, validates the HELLO frame, echoes the helper
+nonce in HELLO_REPLY, and stores the second reply nonce as a session token. Stop sends SHUTDOWN and waits for process exit, forcibly terminating
 the helper if it does not exit within the requested timeout. The x64 API also
 provides `MtaNetBridgeWin32PingHelper`: it sends a session-token PING with a
 monotonic sequence and requires a matching PONG before the supplied deadline.
