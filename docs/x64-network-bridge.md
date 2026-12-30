@@ -131,6 +131,25 @@ the two endpoints but still needs a Windows runtime integration test. The caller
 restricted pipe security descriptor and a trusted helper path; the current
 API does not yet verify the helper executable's signature or file identity.
 
+## Heartbeat and two-process integration test
+
+The x64 launcher now exposes `MtaNetBridgeWin32PingHelper`. Each heartbeat
+carries the current 64-bit session token and a strictly increasing request
+sequence. The helper accepts only a correctly sequenced PING for that session
+and replies with a PONG carrying the same sequence and token. Unexpected
+messages, stale sequences, malformed payloads and transport failures close
+the helper loop. The x64 side checks the helper process handle and uses a
+bounded pipe-frame receive so a missing PONG does not block indefinitely.
+
+A Windows-only integration test,
+`Tests/game_sa_modern_abi/network_bridge_process_integration.c`, starts the
+separately built x86 helper from the x64 test process, completes the handshake,
+performs five PING/PONG exchanges, and requests graceful shutdown. The Windows
+ABI workflow builds the helper with `-A Win32` before running CTest. This is
+the first automated test that exercises the actual two-process boundary rather
+than only compiling the two endpoints. It still needs a successful Windows
+Actions run before it can be called verified.
+
 ## Candidate process architecture
 
 1. Keep the MTA Core, modern game module, renderer and gameplay callbacks in
