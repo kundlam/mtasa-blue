@@ -48,7 +48,8 @@ only the legacy `netc.dll` and does not configure an x64 build. The loader
 checks that both `netc.dll` and `core.dll` are AMD64 before starting the
 host, and refuses to launch if either has the wrong architecture. An x64
 network module or a replacement network implementation is required before
-connecting to a multiplayer server.
+connecting to a multiplayer server. See [the x64 network bridge design](../../docs/x64-network-bridge.md)
+for the ABI inventory and the proposed 32-bit helper / 64-bit proxy boundary.
 
 ## CI smoke test
 
