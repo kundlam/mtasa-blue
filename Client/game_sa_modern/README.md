@@ -40,8 +40,10 @@ publishes it together with the x64 loader proxy. The module must be installed
 at the path checked by the loader; the host executable is published separately
 by the matching `sa_modern` build step.
 
-The full Loader-to-Core launch is not ready yet: the legacy `Client Core`
-target remains excluded from x64 builds. The loader therefore checks that both
+The x64 `Client Core` target is now enabled in the generated build
+graph and is included in the bootstrap workflow. Its first complete x64 build
+is still being validated; enabling the target is not evidence that the Core
+already compiles or launches successfully. The loader checks that both
 `netc.dll` and `core.dll` are x64 before starting the host, and fails early
 with a clear architecture diagnostic instead of allowing the proxy to fail
 later when Windows rejects an x86 runtime DLL in the x64 process.
