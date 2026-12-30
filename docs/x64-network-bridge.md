@@ -185,6 +185,10 @@ restarts the helper and verifies a fresh heartbeat. This is a transport and
 state-machine proof only; it is not a real network connection and does not
 load or emulate the official `netc.dll`.
 
+The detailed CNet method-group mapping, bitstream ownership rules and
+proposed packet metadata contract are documented in
+[`docs/x64-cnet-adapter-contract.md`](x64-cnet-adapter-contract.md).
+
 ## Candidate process architecture
 
 1. Keep the MTA Core, modern game module, renderer and gameplay callbacks in
