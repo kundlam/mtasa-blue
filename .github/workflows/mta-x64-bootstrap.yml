@@ -131,18 +131,39 @@ jobs:
         shell: cmd
         run: msbuild "Build\Loader Proxy.vcxproj" /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v145 /m /nologo /v:minimal
 
-      - name: Verify x64 Core and modern game module outputs
+      - name: Verify x64 MTA component architecture
         shell: pwsh
         run: |
-          $files = @(
-            "Bin/mta/core.dll",
-            "Bin/mta/game_sa_modern.dll"
-          )
-          foreach ($file in $files) {
-            if (-not (Test-Path $file)) {
-              throw "Expected x64 MTA component not found: $file"
+          function Assert-X64Pe([string] $path) {
+            if (-not (Test-Path $path)) {
+              throw "Expected x64 MTA component not found: $path"
             }
+
+            $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path $path))
+            if ($bytes.Length -lt 64) {
+              throw "File is too small to be a valid PE image: $path"
+            }
+
+            $peOffset = [BitConverter]::ToInt32($bytes, 0x3c)
+            if ($peOffset -lt 0 -or ($peOffset + 6) -gt $bytes.Length) {
+              throw "Invalid PE header offset in: $path"
+            }
+            if ([BitConverter]::ToUInt32($bytes, $peOffset) -ne 0x00004550) {
+              throw "Missing PE signature: $path"
+            }
+
+            $machine = [BitConverter]::ToUInt16($bytes, $peOffset + 4)
+            if ($machine -ne 0x8664) {
+              throw ("Expected AMD64 PE image for {0}, found machine 0x{1:X4}" -f $path, $machine)
+            }
+            Write-Host "Verified AMD64: $path"
           }
+
+          @(
+            "Bin/mta/core.dll",
+            "Bin/mta/game_sa_modern.dll",
+            "Bin/mta/mtasa.dll"
+          ) | ForEach-Object { Assert-X64Pe $_ }
 
       - name: Upload x64 MTA bootstrap components
         uses: actions/upload-artifact@v4
