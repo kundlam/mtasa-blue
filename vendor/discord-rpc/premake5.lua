@@ -22,7 +22,7 @@ project "discord-rpc"
 		"discord/src/discord_register_win.cpp",
 	}
 
-	filter "architecture:not x86"
-		flags { "ExcludeFromBuild" }
+	-- The Windows RPC implementation is architecture-neutral; the x64 Core
+	-- links this static library as part of its client runtime.
 	filter "system:not windows"
 		flags { "ExcludeFromBuild" }
