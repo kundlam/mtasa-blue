@@ -1,16 +1,22 @@
-name: MTA x64 bootstrap proxy
+name: MTA x64 bootstrap and launcher build
 
 on:
   push:
     branches:
       - dev/x64-client-port
     paths:
+      - "Client/launch/**"
+      - "Client/loader/**"
       - "Client/loader-proxy/**"
+      - "vendor/nvapi/**"
       - "premake5.lua"
       - ".github/workflows/mta-x64-bootstrap.yml"
   pull_request:
     paths:
+      - "Client/launch/**"
+      - "Client/loader/**"
       - "Client/loader-proxy/**"
+      - "vendor/nvapi/**"
       - "premake5.lua"
       - ".github/workflows/mta-x64-bootstrap.yml"
   workflow_dispatch:
@@ -23,10 +29,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build-loader-proxy:
-    name: Build loader proxy (Win32 and x64)
+  build-launch-chain:
+    name: Build launcher and loader (x64), proxy (x86/x64)
     runs-on: windows-2025
-    timeout-minutes: 20
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -40,10 +46,18 @@ jobs:
         shell: cmd
         run: utils\premake5.exe vs2026
 
-      - name: Build Win32 loader proxy
+      - name: Build x64 launcher
+        shell: cmd
+        run: msbuild "Build\Client Launcher.vcxproj" /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v145 /m /nologo /v:minimal
+
+      - name: Build x64 loader
+        shell: cmd
+        run: msbuild "Build\Loader.vcxproj" /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v145 /m /nologo /v:minimal
+
+      - name: Build x86 loader proxy (legacy GTA host)
         shell: cmd
         run: msbuild "Build\Loader Proxy.vcxproj" /p:Configuration=Release /p:Platform=Win32 /p:PlatformToolset=v145 /m /nologo /v:minimal
 
-      - name: Build x64 loader proxy
+      - name: Build x64 loader proxy (modern host)
         shell: cmd
         run: msbuild "Build\Loader Proxy.vcxproj" /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v145 /m /nologo /v:minimal
