@@ -62,6 +62,16 @@ static inline int MtaNetBridgeWin32IsX86PeImage(const wchar_t* path)
     return valid;
 }
 
+typedef enum MtaNetBridgeWin32State
+{
+    MTA_NET_BRIDGE_STOPPED = 0,
+    MTA_NET_BRIDGE_STARTING = 1,
+    MTA_NET_BRIDGE_CONNECTED = 2,
+    MTA_NET_BRIDGE_DEGRADED = 3,
+    MTA_NET_BRIDGE_STOPPING = 4,
+    MTA_NET_BRIDGE_FAILED = 5
+} MtaNetBridgeWin32State;
+
 typedef struct MtaNetBridgeWin32Helper
 {
     MtaNetBridgeWin32Pipe pipe;
@@ -69,6 +79,8 @@ typedef struct MtaNetBridgeWin32Helper
     uint64_t session_nonce;
     uint64_t next_sequence;
     int connected;
+    MtaNetBridgeWin32State state;
+    uint32_t restart_count;
 } MtaNetBridgeWin32Helper;
 
 static inline void MtaNetBridgeWin32ResetHelper(MtaNetBridgeWin32Helper* helper)
@@ -83,6 +95,8 @@ static inline void MtaNetBridgeWin32ResetHelper(MtaNetBridgeWin32Helper* helper)
     helper->session_nonce = 0;
     helper->next_sequence = 1;
     helper->connected = 0;
+    helper->state = MTA_NET_BRIDGE_STOPPED;
+    helper->restart_count = 0;
 }
 
 /*
@@ -106,6 +120,7 @@ static inline int MtaNetBridgeWin32StartHelper(
         return 0;
 
     MtaNetBridgeWin32ResetHelper(helper);
+    helper->state = MTA_NET_BRIDGE_STARTING;
     _snwprintf_s(pipe_name, (sizeof(pipe_name) / sizeof(pipe_name[0])), _TRUNCATE,
         L"\\\\.\\pipe\\MtaNetBridge-%lu-%llu",
         GetCurrentProcessId(), (unsigned long long)GetTickCount64());
@@ -159,6 +174,7 @@ static inline int MtaNetBridgeWin32StartHelper(
     helper->session_nonce = MtaNetBridgeReadU64LE(reply_payload + 8);
     helper->next_sequence = 2;
     helper->connected = 1;
+    helper->state = MTA_NET_BRIDGE_CONNECTED;
     return 1;
 
 fail:
@@ -173,6 +189,7 @@ fail:
     if (helper->process.hProcess != 0)
         CloseHandle(helper->process.hProcess);
     MtaNetBridgeWin32ResetHelper(helper);
+    helper->state = MTA_NET_BRIDGE_FAILED;
     return 0;
 }
 
@@ -188,6 +205,7 @@ static inline int MtaNetBridgeWin32PingHelper(
     MtaNetBridgeFrameHeader pong;
 
     if (helper == 0 || !helper->connected ||
+        helper->state != MTA_NET_BRIDGE_CONNECTED ||
         helper->process.hProcess == 0 ||
         WaitForSingleObject(helper->process.hProcess, 0) != WAIT_TIMEOUT)
         return 0;
@@ -202,18 +220,70 @@ static inline int MtaNetBridgeWin32PingHelper(
 
     if (MtaNetBridgeWriteFrame(MtaNetBridgeWin32Write, &helper->pipe,
             &ping, payload, sizeof(payload)) != MTA_NET_BRIDGE_IO_OK)
+    {
+        helper->connected = 0;
+        helper->state = MTA_NET_BRIDGE_DEGRADED;
         return 0;
+    }
 
     if (MtaNetBridgeWin32ReadFrameTimeout(
             &helper->pipe, helper->process.hProcess,
             &pong, response_payload, sizeof(response_payload),
             timeout_ms) != MTA_NET_BRIDGE_IO_OK)
+    {
+        helper->connected = 0;
+        helper->state = MTA_NET_BRIDGE_DEGRADED;
+        return 0;
+    }
+
+    if (pong.message_type == MTA_NET_BRIDGE_PONG &&
+        pong.sequence == ping.sequence &&
+        pong.payload_size == sizeof(response_payload) &&
+        MtaNetBridgeReadU64LE(response_payload) == helper->session_nonce)
+        return 1;
+
+    helper->connected = 0;
+    helper->state = MTA_NET_BRIDGE_DEGRADED;
+    return 0;
+}
+
+/*
+ * Keeps a healthy helper, otherwise reaps the failed process and performs a
+ * bounded fresh handshake. A new process always receives a new session token
+ * and sequence space. At most max_attempts launches are made per call.
+ */
+static inline int MtaNetBridgeWin32EnsureHelper(
+    MtaNetBridgeWin32Helper* helper,
+    const wchar_t* helper_path,
+    LPSECURITY_ATTRIBUTES security_attributes,
+    uint32_t heartbeat_timeout_ms,
+    uint32_t startup_timeout_ms,
+    uint32_t max_attempts)
+{
+    uint32_t attempt;
+    if (helper == 0 || helper_path == 0 || max_attempts == 0)
         return 0;
 
-    return pong.message_type == MTA_NET_BRIDGE_PONG &&
-           pong.sequence == ping.sequence &&
-           pong.payload_size == sizeof(response_payload) &&
-           MtaNetBridgeReadU64LE(response_payload) == helper->session_nonce;
+    if (helper->connected && MtaNetBridgeWin32PingHelper(helper, heartbeat_timeout_ms))
+        return 1;
+
+    if (helper->process.hProcess != 0 || helper->pipe.handle != INVALID_HANDLE_VALUE)
+        MtaNetBridgeWin32StopHelper(helper, 250);
+
+    helper->state = MTA_NET_BRIDGE_DEGRADED;
+    for (attempt = 0; attempt < max_attempts; ++attempt)
+    {
+        if (MtaNetBridgeWin32StartHelper(helper, helper_path,
+                security_attributes, startup_timeout_ms))
+        {
+            helper->restart_count += 1;
+            return 1;
+        }
+        helper->state = MTA_NET_BRIDGE_FAILED;
+        if (attempt + 1 < max_attempts)
+            Sleep(100u * (attempt + 1));
+    }
+    return 0;
 }
 
 /* Sends SHUTDOWN, waits, and forcibly reaps a helper that ignores it. */
@@ -230,6 +300,7 @@ static inline int MtaNetBridgeWin32StopHelper(
 
     if (helper->connected)
     {
+        helper->state = MTA_NET_BRIDGE_STOPPING;
         shutdown.magic = MTA_NET_BRIDGE_MAGIC;
         shutdown.protocol_version = MTA_NET_BRIDGE_PROTOCOL_VERSION;
         shutdown.message_type = MTA_NET_BRIDGE_SHUTDOWN;
