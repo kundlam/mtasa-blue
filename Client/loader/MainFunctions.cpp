@@ -39,6 +39,49 @@ namespace
         // Placeholder
         return true;
     }
+
+#if defined(_WIN64)
+    bool Is64BitPeImage(const WString& path)
+    {
+        HANDLE file = CreateFileW(
+            path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+            nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (file == INVALID_HANDLE_VALUE)
+            return false;
+
+        IMAGE_DOS_HEADER dosHeader{};
+        DWORD bytesRead = 0;
+        bool valid = ReadFile(file, &dosHeader, sizeof(dosHeader), &bytesRead, nullptr) &&
+                     bytesRead == sizeof(dosHeader) &&
+                     dosHeader.e_magic == IMAGE_DOS_SIGNATURE &&
+                     dosHeader.e_lfanew > 0;
+
+        if (valid)
+        {
+            LARGE_INTEGER offset{};
+            offset.QuadPart = dosHeader.e_lfanew;
+            valid = SetFilePointerEx(file, offset, nullptr, FILE_BEGIN) != FALSE;
+        }
+
+        DWORD signature = 0;
+        IMAGE_FILE_HEADER fileHeader{};
+        if (valid)
+        {
+            valid = ReadFile(file, &signature, sizeof(signature), &bytesRead, nullptr) &&
+                    bytesRead == sizeof(signature) &&
+                    signature == IMAGE_NT_SIGNATURE;
+        }
+        if (valid)
+        {
+            valid = ReadFile(file, &fileHeader, sizeof(fileHeader), &bytesRead, nullptr) &&
+                    bytesRead == sizeof(fileHeader) &&
+                    fileHeader.Machine == IMAGE_FILE_MACHINE_AMD64;
+        }
+
+        CloseHandle(file);
+        return valid;
+    }
+#endif
 }
 
 [[nodiscard]] static bool IsCrashExitCode(DWORD exitCode) noexcept
@@ -1868,9 +1911,8 @@ int LaunchGame(SString strCmdLine)
 #if defined(_WIN64)
     // An x64 loader must only start the matching x64 modern host. Starting the
     // retail x86 executable would make the x64 winmm proxy impossible to load.
-    DWORD binaryType = 0;
     const WString executablePath = FromUTF8(strGTAEXEPath);
-    if (!GetBinaryTypeW(executablePath.c_str(), &binaryType) || binaryType != SCS_64BIT_BINARY)
+    if (!Is64BitPeImage(executablePath))
     {
         WriteDebugEvent(SString("Loader - Refusing non-x64 modern host executable: %s", strGTAEXEPath.c_str()));
         DisplayErrorMessageBox(
@@ -1882,8 +1924,7 @@ int LaunchGame(SString strCmdLine)
     for (const char* libraryName : {"netc.dll", "core.dll"})
     {
         const WString libraryPath = FromUTF8(PathJoin(mtaBinaryDirectory, libraryName));
-        DWORD libraryType = 0;
-        if (!GetBinaryTypeW(libraryPath.c_str(), &libraryType) || libraryType != SCS_64BIT_BINARY)
+        if (!Is64BitPeImage(libraryPath))
         {
             WriteDebugEvent(SString("Loader - Missing or non-x64 MTA runtime library: %s", libraryName));
             DisplayErrorMessageBox(
