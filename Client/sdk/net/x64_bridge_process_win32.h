@@ -64,7 +64,7 @@ static inline int MtaNetBridgeWin32StartHelper(
         return 0;
 
     MtaNetBridgeWin32ResetHelper(helper);
-    _snwprintf_s(pipe_name, _countof(pipe_name), _TRUNCATE,
+    _snwprintf_s(pipe_name, (sizeof(pipe_name) / sizeof(pipe_name[0])), _TRUNCATE,
         L"\\\\.\\pipe\\MtaNetBridge-%lu-%llu",
         GetCurrentProcessId(), (unsigned long long)GetTickCount64());
 
@@ -72,7 +72,7 @@ static inline int MtaNetBridgeWin32StartHelper(
             &helper->pipe, pipe_name, security_attributes))
         return 0;
 
-    _snwprintf_s(command_line, _countof(command_line), _TRUNCATE,
+    _snwprintf_s(command_line, (sizeof(command_line) / sizeof(command_line[0])), _TRUNCATE,
         L"\"%s\" --pipe \"%s\"", helper_path, pipe_name);
 
     {
