@@ -115,9 +115,15 @@ static inline int MtaNetBridgeWin32StartHelper(
     MtaNetBridgeFrameHeader hello;
     MtaNetBridgeFrameHeader hello_reply;
 
-    if (helper == 0 || helper_path == 0 || helper_path[0] == L'\0' ||
-        !MtaNetBridgeWin32IsX86PeImage(helper_path))
+    if (helper == 0)
         return 0;
+    if (helper_path == 0 || helper_path[0] == L'\0' ||
+        !MtaNetBridgeWin32IsX86PeImage(helper_path))
+    {
+        helper->connected = 0;
+        helper->state = MTA_NET_BRIDGE_FAILED;
+        return 0;
+    }
 
     MtaNetBridgeWin32ResetHelper(helper);
     helper->state = MTA_NET_BRIDGE_STARTING;
@@ -127,7 +133,10 @@ static inline int MtaNetBridgeWin32StartHelper(
 
     if (!MtaNetBridgeWin32CreateServer(
             &helper->pipe, pipe_name, security_attributes))
+    {
+        helper->state = MTA_NET_BRIDGE_FAILED;
         return 0;
+    }
 
     _snwprintf_s(command_line, (sizeof(command_line) / sizeof(command_line[0])), _TRUNCATE,
         L"\"%s\" --pipe \"%s\"", helper_path, pipe_name);
@@ -140,6 +149,7 @@ static inline int MtaNetBridgeWin32StartHelper(
                 CREATE_NO_WINDOW, 0, 0, &startup, &helper->process))
         {
             MtaNetBridgeWin32Close(&helper->pipe);
+            helper->state = MTA_NET_BRIDGE_FAILED;
             return 0;
         }
     }
@@ -206,9 +216,14 @@ static inline int MtaNetBridgeWin32PingHelper(
 
     if (helper == 0 || !helper->connected ||
         helper->state != MTA_NET_BRIDGE_CONNECTED ||
-        helper->process.hProcess == 0 ||
-        WaitForSingleObject(helper->process.hProcess, 0) != WAIT_TIMEOUT)
+        helper->process.hProcess == 0)
         return 0;
+    if (WaitForSingleObject(helper->process.hProcess, 0) != WAIT_TIMEOUT)
+    {
+        helper->connected = 0;
+        helper->state = MTA_NET_BRIDGE_DEGRADED;
+        return 0;
+    }
 
     MtaNetBridgeWriteU64LE(payload, helper->session_nonce);
     ping.magic = MTA_NET_BRIDGE_MAGIC;
