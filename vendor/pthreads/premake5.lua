@@ -67,7 +67,7 @@ project "pthread"
 
 	filter {"system:windows", "platforms:x64", "configurations:Debug"}
 		postbuildcommands {
-			"copy \\\"%{wks.location}..\\\\Bin\\\\server\\\\x64\\\\pthread_d.dll\\\" \\\"%{wks.location}..\\\\Bin\\\\mta\\\\pthread.dll\\\"",
+			"copy \"%{wks.location}..\\Bin\\server\\x64\\pthread_d.dll\" \"%{wks.location}..\\Bin\\mta\\pthread.dll\"",
 		}
 
 	filter {"system:windows", "platforms:arm"}
