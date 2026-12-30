@@ -553,46 +553,56 @@ BOOL WINAPI MyGetVersionExA(LPOSVERSIONINFOA versionInfo)
  */
 auto SetImportProcAddress(const char* moduleName, const char* procedureName, FARPROC replacement) -> FARPROC
 {
-    auto base = reinterpret_cast<std::byte*>(g_exe);
-    auto dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
-    auto nt = reinterpret_cast<IMAGE_NT_HEADERS32*>(base + dos->e_lfanew);
-    auto descriptor = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(base + nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress);
+    auto* base = reinterpret_cast<std::byte*>(g_exe);
+    auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
+    if (!base || dos->e_magic != IMAGE_DOS_SIGNATURE)
+        return nullptr;
+
+    // IMAGE_NT_HEADERS and IMAGE_THUNK_DATA follow the target process bitness.
+    // The old 32-bit-only types truncated RVAs and function pointers in an x64 GTA host.
+    auto* nt = reinterpret_cast<IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+    if (nt->Signature != IMAGE_NT_SIGNATURE)
+        return nullptr;
+
+    const auto& importDirectory = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    if (!importDirectory.VirtualAddress || !importDirectory.Size)
+        return nullptr;
+
+    auto* descriptor = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(base + importDirectory.VirtualAddress);
 
     for (; descriptor->Name; ++descriptor)
     {
-        auto name = reinterpret_cast<const char*>(base + descriptor->Name);
-
+        const auto* name = reinterpret_cast<const char*>(base + descriptor->Name);
         if (stricmp(moduleName, name))
             continue;
 
-        auto nameTableEntry = reinterpret_cast<DWORD*>(base + descriptor->FirstThunk);
-        auto addressTableEntry = reinterpret_cast<FARPROC*>(nameTableEntry);
+        // OriginalFirstThunk contains import names; FirstThunk contains the
+        // resolved addresses that must be replaced in the live import table.
+        if (!descriptor->OriginalFirstThunk || !descriptor->FirstThunk)
+            return nullptr;
 
-        if (descriptor->OriginalFirstThunk)
-            nameTableEntry = reinterpret_cast<DWORD*>(base + descriptor->OriginalFirstThunk);
+        auto* nameTableEntry = reinterpret_cast<IMAGE_THUNK_DATA*>(base + descriptor->OriginalFirstThunk);
+        auto* addressTableEntry = reinterpret_cast<IMAGE_THUNK_DATA*>(base + descriptor->FirstThunk);
 
-        for (; *nameTableEntry; ++nameTableEntry, ++addressTableEntry)
+        for (; nameTableEntry->u1.AddressOfData; ++nameTableEntry, ++addressTableEntry)
         {
-            if (IMAGE_SNAP_BY_ORDINAL(*nameTableEntry))
-            {
-                auto ordinal = reinterpret_cast<char const*>(IMAGE_ORDINAL(*nameTableEntry));
+            if (IMAGE_SNAP_BY_ORDINAL(nameTableEntry->u1.Ordinal))
+                continue;
 
-                if (procedureName != ordinal)
-                    continue;
-            }
-            else
-            {
-                const char* importName = reinterpret_cast<IMAGE_IMPORT_BY_NAME*>(base + *nameTableEntry)->Name;
+            const auto* import = reinterpret_cast<const IMAGE_IMPORT_BY_NAME*>(base + nameTableEntry->u1.AddressOfData);
+            if (stricmp(procedureName, reinterpret_cast<const char*>(import->Name)))
+                continue;
 
-                if (stricmp(procedureName, importName))
-                    continue;
-            }
+            auto* target = &addressTableEntry->u1.Function;
+            DWORD protection = 0;
+            if (!VirtualProtect(target, sizeof(target[0]), PAGE_READWRITE, &protection))
+                return nullptr;
 
-            DWORD protection;
-            VirtualProtect(addressTableEntry, sizeof(FARPROC), PAGE_READWRITE, &protection);
-            FARPROC old = *addressTableEntry;
-            *addressTableEntry = replacement;
-            VirtualProtect(addressTableEntry, sizeof(FARPROC), protection, &protection);
+            const auto old = reinterpret_cast<FARPROC>(static_cast<ULONG_PTR>(target[0]));
+            target[0] = static_cast<decltype(target[0])>(reinterpret_cast<ULONG_PTR>(replacement));
+
+            DWORD ignored = 0;
+            VirtualProtect(target, sizeof(target[0]), protection, &ignored);
             return old;
         }
     }
