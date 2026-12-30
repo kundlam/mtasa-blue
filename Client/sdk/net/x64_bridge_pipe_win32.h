@@ -80,6 +80,41 @@ static inline int MtaNetBridgeWin32Accept(MtaNetBridgeWin32Pipe* pipe)
     return connected || GetLastError() == ERROR_PIPE_CONNECTED;
 }
 
+/* Accepts a client with a deadline and notices early helper exit. */
+static inline int MtaNetBridgeWin32AcceptTimeout(
+    MtaNetBridgeWin32Pipe* pipe,
+    HANDLE helper_process,
+    uint32_t timeout_ms)
+{
+    DWORD mode = PIPE_READMODE_BYTE | PIPE_NOWAIT;
+    ULONGLONG deadline;
+    if (pipe == 0 || pipe->handle == INVALID_HANDLE_VALUE ||
+        pipe->handle == 0)
+        return 0;
+    if (!SetNamedPipeHandleState(pipe->handle, &mode, 0, 0))
+        return 0;
+
+    deadline = GetTickCount64() + timeout_ms;
+    for (;;)
+    {
+        BOOL connected = ConnectNamedPipe(pipe->handle, 0);
+        if (connected || GetLastError() == ERROR_PIPE_CONNECTED)
+        {
+            mode = PIPE_READMODE_BYTE | PIPE_WAIT;
+            return SetNamedPipeHandleState(pipe->handle, &mode, 0, 0) != FALSE;
+        }
+
+        if (GetLastError() != ERROR_PIPE_LISTENING)
+            return 0;
+        if (helper_process != 0 &&
+            WaitForSingleObject(helper_process, 0) == WAIT_OBJECT_0)
+            return 0;
+        if (GetTickCount64() >= deadline)
+            return 0;
+        Sleep(10);
+    }
+}
+
 /* Opens an existing local endpoint, waiting at most timeout_ms. */
 static inline int MtaNetBridgeWin32Connect(
     MtaNetBridgeWin32Pipe* pipe,
