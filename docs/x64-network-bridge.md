@@ -150,6 +150,21 @@ the first automated test that exercises the actual two-process boundary rather
 than only compiling the two endpoints. It still needs a successful Windows
 Actions run before it can be called verified.
 
+## Helper process state and bounded recovery
+
+The x64 launcher now exposes an explicit helper state
+(`STOPPED`, `STARTING`, `CONNECTED`, `DEGRADED`, `STOPPING`,
+`FAILED`). A failed heartbeat marks the channel degraded. The caller can use
+`MtaNetBridgeWin32EnsureHelper` to retain a healthy session or reap a failed
+process and launch a fresh helper with a new HELLO handshake and session token.
+Recovery is bounded by the caller-supplied attempt count and uses a short,
+increasing delay between failed launches; it never retries indefinitely.
+`restart_count` records successful recoveries during the current helper
+lifecycle. The Windows process integration test now terminates the helper
+deliberately, verifies that recovery establishes a new session, and sends a
+post-restart heartbeat. This test still requires a successful Windows Actions
+run before runtime behavior can be considered verified.
+
 ## Candidate process architecture
 
 1. Keep the MTA Core, modern game module, renderer and gameplay callbacks in
