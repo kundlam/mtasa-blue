@@ -1,5 +1,6 @@
 #include <windows.h>
 #include <wchar.h>
+#include <string.h>
 
 #include "../../Client/sdk/net/x64_bridge_process_win32.h"
 
@@ -25,12 +26,37 @@ int wmain(int argc, wchar_t** argv)
         Sleep(20);
     }
 
+    {
+        static const uint8_t packet[] = {
+            0x4d, 0x54, 0x41, 0x2d, 0x78, 0x36, 0x34, 0x2d,
+            0x65, 0x63, 0x68, 0x6f, 0x00, 0x7f, 0x80, 0xff
+        };
+        uint8_t received[sizeof(packet)];
+        if (!MtaNetBridgeWin32FakeNetworkStart(&helper))
+        {
+            MtaNetBridgeWin32StopHelper(&helper, 1000);
+            return 5;
+        }
+        if (!MtaNetBridgeWin32FakeSendPacket(&helper, packet, sizeof(packet),
+                received, sizeof(received)) ||
+            memcmp(packet, received, sizeof(packet)) != 0)
+        {
+            MtaNetBridgeWin32StopHelper(&helper, 1000);
+            return 6;
+        }
+        if (!MtaNetBridgeWin32FakeNetworkStop(&helper))
+        {
+            MtaNetBridgeWin32StopHelper(&helper, 1000);
+            return 7;
+        }
+    }
+
     /* Simulate a helper crash and require a fresh process/session handshake. */
     if (!TerminateProcess(helper.process.hProcess, ERROR_PROCESS_ABORTED) ||
         WaitForSingleObject(helper.process.hProcess, 2000) != WAIT_OBJECT_0)
     {
         MtaNetBridgeWin32StopHelper(&helper, 1000);
-        return 5;
+        return 8;
     }
 
     if (MtaNetBridgeWin32EnsureHelper(&helper, argv[1], 0, 1500, 5000, 2) != 1 ||
@@ -38,14 +64,14 @@ int wmain(int argc, wchar_t** argv)
         helper.restart_count != 1)
     {
         MtaNetBridgeWin32StopHelper(&helper, 1000);
-        return 6;
+        return 9;
     }
 
     if (!MtaNetBridgeWin32PingHelper(&helper, 1500))
     {
         MtaNetBridgeWin32StopHelper(&helper, 1000);
-        return 7;
+        return 10;
     }
 
-    return MtaNetBridgeWin32StopHelper(&helper, 2000) ? 0 : 8;
+    return MtaNetBridgeWin32StopHelper(&helper, 2000) ? 0 : 11;
 }
