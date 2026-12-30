@@ -75,7 +75,7 @@ int wmain(int argc, wchar_t** argv)
     /* Handshake is complete. Keep the helper alive until SHUTDOWN arrives. */
     for (;;)
     {
-        uint8_t payload[MTA_NET_BRIDGE_MAX_PAYLOAD];
+        uint8_t payload[64];
         MtaNetBridgeFrameHeader request;
         MtaNetBridgeIoResult io = MtaNetBridgeReadFrame(
             MtaNetBridgeWin32Read, &pipe, &request,
