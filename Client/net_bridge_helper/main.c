@@ -76,37 +76,86 @@ int wmain(int argc, wchar_t** argv)
 
     session_nonce = MtaNetBridgeReadU64LE(reply_payload + 8);
 
-    /* Handshake is complete. Service heartbeat and shutdown requests. */
-    for (;;)
+    /*
+     * Fake backend state. This deliberately does not load netc.dll: it proves
+     * the wire contract and packet path before the proprietary ABI is added.
+     */
     {
-        uint8_t payload[64];
-        MtaNetBridgeFrameHeader request;
-        MtaNetBridgeFrameHeader response;
-        MtaNetBridgeIoResult io = MtaNetBridgeReadFrame(
-            MtaNetBridgeWin32Read, &pipe, &request,
-            payload, sizeof(payload));
-        if (io != MTA_NET_BRIDGE_IO_OK || request.sequence <= last_sequence)
-            break;
-        last_sequence = request.sequence;
+        int network_started = 0;
+        for (;;)
+        {
+            uint8_t payload[MTA_NET_BRIDGE_MAX_PAYLOAD];
+            uint8_t result_payload[1];
+            MtaNetBridgeFrameHeader request;
+            MtaNetBridgeFrameHeader response;
+            MtaNetBridgeIoResult io = MtaNetBridgeReadFrame(
+                MtaNetBridgeWin32Read, &pipe, &request,
+                payload, sizeof(payload));
+            if (io != MTA_NET_BRIDGE_IO_OK || request.sequence <= last_sequence)
+                break;
+            last_sequence = request.sequence;
 
-        if (request.message_type == MTA_NET_BRIDGE_SHUTDOWN &&
-            request.payload_size == 0)
-            break;
+            if (request.message_type == MTA_NET_BRIDGE_SHUTDOWN &&
+                request.payload_size == 0)
+                break;
 
-        if (request.message_type != MTA_NET_BRIDGE_PING ||
-            request.payload_size != sizeof(session_nonce) ||
-            MtaNetBridgeReadU64LE(payload) != session_nonce)
-            break;
+            response.magic = MTA_NET_BRIDGE_MAGIC;
+            response.protocol_version = MTA_NET_BRIDGE_PROTOCOL_VERSION;
+            response.flags = 0;
+            response.sequence = request.sequence;
 
-        response.magic = MTA_NET_BRIDGE_MAGIC;
-        response.protocol_version = MTA_NET_BRIDGE_PROTOCOL_VERSION;
-        response.message_type = MTA_NET_BRIDGE_PONG;
-        response.payload_size = sizeof(session_nonce);
-        response.flags = 0;
-        response.sequence = request.sequence;
-        if (MtaNetBridgeWriteFrame(MtaNetBridgeWin32Write, &pipe,
-                &response, payload, sizeof(session_nonce)) != MTA_NET_BRIDGE_IO_OK)
+            if (request.message_type == MTA_NET_BRIDGE_PING &&
+                request.payload_size == sizeof(session_nonce) &&
+                MtaNetBridgeReadU64LE(payload) == session_nonce)
+            {
+                response.message_type = MTA_NET_BRIDGE_PONG;
+                response.payload_size = sizeof(session_nonce);
+                if (MtaNetBridgeWriteFrame(MtaNetBridgeWin32Write, &pipe,
+                        &response, payload, sizeof(session_nonce)) != MTA_NET_BRIDGE_IO_OK)
+                    break;
+                continue;
+            }
+
+            if (request.message_type == MTA_NET_BRIDGE_START_NETWORK &&
+                request.payload_size == 0)
+            {
+                network_started = 1;
+                result_payload[0] = 1;
+                response.message_type = MTA_NET_BRIDGE_RESULT;
+                response.payload_size = sizeof(result_payload);
+                if (MtaNetBridgeWriteFrame(MtaNetBridgeWin32Write, &pipe,
+                        &response, result_payload, sizeof(result_payload)) != MTA_NET_BRIDGE_IO_OK)
+                    break;
+                continue;
+            }
+
+            if (request.message_type == MTA_NET_BRIDGE_STOP_NETWORK &&
+                request.payload_size == 0)
+            {
+                network_started = 0;
+                result_payload[0] = 1;
+                response.message_type = MTA_NET_BRIDGE_RESULT;
+                response.payload_size = sizeof(result_payload);
+                if (MtaNetBridgeWriteFrame(MtaNetBridgeWin32Write, &pipe,
+                        &response, result_payload, sizeof(result_payload)) != MTA_NET_BRIDGE_IO_OK)
+                    break;
+                continue;
+            }
+
+            if (request.message_type == MTA_NET_BRIDGE_SEND_PACKET &&
+                network_started && request.payload_size > 0)
+            {
+                response.message_type = MTA_NET_BRIDGE_PACKET_RECEIVED;
+                response.payload_size = request.payload_size;
+                if (MtaNetBridgeWriteFrame(MtaNetBridgeWin32Write, &pipe,
+                        &response, payload, request.payload_size) != MTA_NET_BRIDGE_IO_OK)
+                    break;
+                continue;
+            }
+
+            /* Unknown requests and invalid state transitions terminate safely. */
             break;
+        }
     }
 
     MtaNetBridgeWin32Close(&pipe);
