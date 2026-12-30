@@ -100,6 +100,30 @@ remain separate work. The portable protocol tests cover short reads/writes,
 buffer limits and transport failure paths; the Win32 adapter itself still
 needs a Windows compile/smoke test.
 
+## First helper process and handshake implementation
+
+The x86 helper executable is defined in
+`Client/net_bridge_helper/CMakeLists.txt` and implemented in
+`Client/net_bridge_helper/main.c`. Its CMake project refuses a 64-bit build,
+so it must be configured with the Win32 generator/platform. It accepts its
+named-pipe endpoint through the `--pipe` argument, generates a fresh nonce
+with the Windows system RNG, sends a protocol-v1 HELLO, validates the matching
+HELLO_REPLY, and then waits for SHUTDOWN. It does not load `netc.dll` yet.
+
+The x64 host-side process API is in
+`Client/sdk/net/x64_bridge_process_win32.h`. It creates a unique local pipe,
+starts the helper with `CreateProcessW`, enforces a connection deadline while
+also checking for early helper exit, validates the HELLO frame, echoes the
+helper nonce in HELLO_REPLY, and stores the second reply nonce as a session
+token. Stop sends SHUTDOWN and waits for process exit, forcibly terminating
+the helper if it does not exit within the requested timeout.
+
+The Windows ABI workflow now builds the helper separately with the Win32
+platform and compiles the x64 launcher smoke test. These are build checks,
+not yet an end-to-end two-process runtime test. The caller must provide a
+restricted pipe security descriptor and a trusted helper path; the current
+API does not yet verify the helper executable's signature or file identity.
+
 ## Candidate process architecture
 
 1. Keep the MTA Core, modern game module, renderer and gameplay callbacks in
