@@ -9,6 +9,9 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 enable_testing()
 
+add_executable(mta_network_bridge_protocol_tests network_bridge_protocol_tests.c)
+add_test(NAME mta_network_bridge_protocol_tests COMMAND mta_network_bridge_protocol_tests)
+
 set(SA_MODERN_SDK_DIR "${CMAKE_CURRENT_LIST_DIR}/../../Client/sdk/game_sa_modern")
 
 add_library(mta_sa_modern_api_client STATIC
