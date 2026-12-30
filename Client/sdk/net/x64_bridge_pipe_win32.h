@@ -50,7 +50,9 @@ static inline uint32_t MtaNetBridgeWin32Write(
 
 /* Creates one local-only byte-mode server endpoint. */
 static inline int MtaNetBridgeWin32CreateServer(
-    MtaNetBridgeWin32Pipe* pipe, const wchar_t* pipe_name)
+    MtaNetBridgeWin32Pipe* pipe,
+    const wchar_t* pipe_name,
+    LPSECURITY_ATTRIBUTES security_attributes)
 {
     if (pipe == 0 || pipe_name == 0 || pipe_name[0] == L'\0')
         return 0;
@@ -63,7 +65,7 @@ static inline int MtaNetBridgeWin32CreateServer(
         65536,
         65536,
         0,
-        0);
+        security_attributes);
     return pipe->handle != INVALID_HANDLE_VALUE;
 }
 
