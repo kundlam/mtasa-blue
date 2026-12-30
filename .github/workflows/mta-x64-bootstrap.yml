@@ -129,3 +129,13 @@ jobs:
             throw "Expected x64 modern game module not found: $module"
           }
 
+      - name: Upload x64 MTA bootstrap components
+        uses: actions/upload-artifact@v4
+        with:
+          name: mta-x64-bootstrap-components
+          path: |
+            Bin/mta/game_sa_modern.dll
+            Bin/mta/mtasa.dll
+          if-no-files-found: error
+          retention-days: 7
+
