@@ -1216,7 +1216,9 @@ SString CInstallManager::_PrepareLaunchLocation()
     // Ensure GTA exe is not running
     TerminateGTAIfRunning();
 
+#if !defined(_WIN64)
     const fs::path gtaDir = GetGameBaseDirectory();
+#endif
     const fs::path mtaDir = GetMTARootDirectory() / "MTA";
     const fs::path launchDir = GetGameLaunchDirectory();
 
