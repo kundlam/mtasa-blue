@@ -17,6 +17,8 @@ on:
       - "vendor/libpng/**"
       - "vendor/pthreads/**"
       - "utils/buildactions/install_discord.lua"
+      - "utils/buildactions/install_cef.lua"
+      - "utils/buildactions/install_data.lua"
       - "premake5.lua"
       - ".github/workflows/mta-x64-bootstrap.yml"
   pull_request:
@@ -33,6 +35,8 @@ on:
       - "vendor/libpng/**"
       - "vendor/pthreads/**"
       - "utils/buildactions/install_discord.lua"
+      - "utils/buildactions/install_cef.lua"
+      - "utils/buildactions/install_data.lua"
       - "premake5.lua"
       - ".github/workflows/mta-x64-bootstrap.yml"
   workflow_dispatch:
@@ -112,6 +116,20 @@ jobs:
 
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v2
+
+      - name: Download DirectX SDK files
+        shell: pwsh
+        run: |
+          Invoke-WebRequest "https://mirror-cdn.multitheftauto.com/bdata/DXFiles.zip" -OutFile "utils/DXFiles.zip"
+          Expand-Archive -Path "utils/DXFiles.zip" -DestinationPath "utils/DXFiles" -Force
+
+      - name: Install CEF
+        shell: cmd
+        run: utils\\premake5.exe install_cef
+
+      - name: Install data files and network runtime
+        shell: cmd
+        run: utils\\premake5.exe install_data
 
       - name: Install Discord RPC and RapidJSON dependencies
         shell: cmd
