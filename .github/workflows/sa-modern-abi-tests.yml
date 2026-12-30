@@ -18,6 +18,7 @@ on:
     paths:
       - "Client/sdk/net/**"
       - "Client/net_bridge_helper/**"
+      - "Client/net_bridge_helper/**"
       - "Client/sdk/game_sa_modern/**"
       - "Client/game_sa_modern/**"
       - "Tests/game_sa_modern_abi/**"
