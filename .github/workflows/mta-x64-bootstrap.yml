@@ -198,6 +198,7 @@ jobs:
             "Bin/mta/core.dll",
             "Bin/mta/game_sa_modern.dll",
             "Bin/mta/mtasa.dll",
+            "Bin/mta/netc.dll",
             "Bin/mta/pthread.dll"
           ) | ForEach-Object { Assert-X64Pe $_ }
 
@@ -209,6 +210,7 @@ jobs:
             Bin/mta/core.dll
             Bin/mta/game_sa_modern.dll
             Bin/mta/mtasa.dll
+            Bin/mta/netc.dll
             Bin/mta/pthread.dll
           if-no-files-found: error
           retention-days: 7
