@@ -384,7 +384,9 @@ VOID OnGameLaunch()
         }
     }
 
-    // Check if models/gta3.img exists because the process will lock indefinitely otherwise.
+#if !defined(_WIN64)
+    // The retail GTA client requires this archive; the modern x64 host owns
+    // its asset loading and does not use the legacy models/gta3.img layout.
     const fs::path gtaImage = gtaDirectory / "models" / "gta3.img";
 
     if (!fs::is_regular_file(gtaImage))
@@ -394,6 +396,9 @@ VOID OnGameLaunch()
         DisplayErrorMessageBox(MakeLauncherError(AppendSystemError(message, ec.value())), L"CL51");
         return;
     }
+#else
+    AddLaunchLog("Skipping legacy gta3.img check for x64 modern host");
+#endif
 
     // Check if the MTA subdirectory exists.
     // Use --mta-base-path from command-line if available,
