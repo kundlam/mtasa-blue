@@ -16,6 +16,7 @@ on:
       - "vendor/discord-rpc/**"
       - "vendor/libpng/**"
       - "vendor/pthreads/**"
+      - "utils/buildactions/install_discord.lua"
       - "premake5.lua"
       - ".github/workflows/mta-x64-bootstrap.yml"
   pull_request:
@@ -31,6 +32,7 @@ on:
       - "vendor/discord-rpc/**"
       - "vendor/libpng/**"
       - "vendor/pthreads/**"
+      - "utils/buildactions/install_discord.lua"
       - "premake5.lua"
       - ".github/workflows/mta-x64-bootstrap.yml"
   workflow_dispatch:
@@ -110,6 +112,10 @@ jobs:
 
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v2
+
+      - name: Install Discord RPC and RapidJSON dependencies
+        shell: cmd
+        run: utils\premake5.exe install_discord
 
       - name: Generate Visual Studio projects
         shell: cmd
