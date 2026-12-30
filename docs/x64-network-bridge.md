@@ -82,6 +82,24 @@ adapter and is never part of the wire format. This is a transport-neutral
 framing layer; the Windows named-pipe adapter, authentication, process startup,
 shared-memory queues and CNet method dispatch are not implemented yet.
 
+## Initial Win32 control transport
+
+A byte-mode named-pipe adapter now lives in
+`Client/sdk/net/x64_bridge_pipe_win32.h`. It creates a local-only server
+endpoint, accepts a connection (including the connect-before-accept race),
+opens a client endpoint with a bounded `WaitNamedPipe` wait, and exposes
+`ReadFile`/`WriteFile` callbacks for the exact-frame codec. The server
+sets `PIPE_REJECT_REMOTE_CLIENTS`. The adapter is synchronous and intended
+only for low-frequency control messages, not the high-rate packet path.
+
+This is not yet a secure authenticated channel: the process launcher must
+choose a non-spoofable pipe name and apply an appropriate security descriptor
+or verify the connecting process identity before trusting the peer. The
+accept operation is currently blocking; helper lifecycle and cancellation
+remain separate work. The portable protocol tests cover short reads/writes,
+buffer limits and transport failure paths; the Win32 adapter itself still
+needs a Windows compile/smoke test.
+
 ## Candidate process architecture
 
 1. Keep the MTA Core, modern game module, renderer and gameplay callbacks in
