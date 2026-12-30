@@ -162,6 +162,130 @@ static inline int MtaNetBridgeDecodeHeader(
     return 1;
 }
 
+/*
+ * Synchronous exact-I/O helpers. The callback is a local transport adapter
+ * (for example ReadFile/WriteFile on a named pipe); it is never serialized.
+ * A callback returns the number of bytes transferred, or zero on failure.
+ */
+typedef uint32_t (*MtaNetBridgeIoCallback)(
+    void* context, uint8_t* buffer, uint32_t requested);
+
+typedef enum MtaNetBridgeIoResult
+{
+    MTA_NET_BRIDGE_IO_OK = 0,
+    MTA_NET_BRIDGE_IO_INVALID_ARGUMENT = 1,
+    MTA_NET_BRIDGE_IO_TRANSPORT_ERROR = 2,
+    MTA_NET_BRIDGE_IO_INVALID_HEADER = 3,
+    MTA_NET_BRIDGE_IO_BUFFER_TOO_SMALL = 4
+} MtaNetBridgeIoResult;
+
+static inline MtaNetBridgeIoResult MtaNetBridgeReadExact(
+    MtaNetBridgeIoCallback read_callback,
+    void* context,
+    uint8_t* buffer,
+    uint32_t size)
+{
+    uint32_t offset = 0;
+    if (read_callback == 0 || (buffer == 0 && size != 0))
+        return MTA_NET_BRIDGE_IO_INVALID_ARGUMENT;
+
+    while (offset < size)
+    {
+        uint32_t transferred = read_callback(context, buffer + offset, size - offset);
+        if (transferred == 0 || transferred > size - offset)
+            return MTA_NET_BRIDGE_IO_TRANSPORT_ERROR;
+        offset += transferred;
+    }
+    return MTA_NET_BRIDGE_IO_OK;
+}
+
+static inline MtaNetBridgeIoResult MtaNetBridgeWriteExact(
+    MtaNetBridgeIoCallback write_callback,
+    void* context,
+    const uint8_t* buffer,
+    uint32_t size)
+{
+    uint32_t offset = 0;
+    if (write_callback == 0 || (buffer == 0 && size != 0))
+        return MTA_NET_BRIDGE_IO_INVALID_ARGUMENT;
+
+    while (offset < size)
+    {
+        /* The callback's buffer is mutable only for signature compatibility. */
+        uint32_t transferred = write_callback(
+            context, (uint8_t*)(buffer + offset), size - offset);
+        if (transferred == 0 || transferred > size - offset)
+            return MTA_NET_BRIDGE_IO_TRANSPORT_ERROR;
+        offset += transferred;
+    }
+    return MTA_NET_BRIDGE_IO_OK;
+}
+
+static inline MtaNetBridgeIoResult MtaNetBridgeReadFrame(
+    MtaNetBridgeIoCallback read_callback,
+    void* context,
+    MtaNetBridgeFrameHeader* header,
+    uint8_t* payload,
+    uint32_t payload_capacity)
+{
+    uint8_t wire_header[MTA_NET_BRIDGE_WIRE_HEADER_SIZE];
+    MtaNetBridgeFrameHeader decoded;
+    MtaNetBridgeIoResult result;
+
+    if (header == 0 || read_callback == 0)
+        return MTA_NET_BRIDGE_IO_INVALID_ARGUMENT;
+
+    result = MtaNetBridgeReadExact(
+        read_callback, context, wire_header, MTA_NET_BRIDGE_WIRE_HEADER_SIZE);
+    if (result != MTA_NET_BRIDGE_IO_OK)
+        return result;
+    if (!MtaNetBridgeDecodeHeader(
+            &decoded, wire_header, MTA_NET_BRIDGE_WIRE_HEADER_SIZE))
+        return MTA_NET_BRIDGE_IO_INVALID_HEADER;
+    if (decoded.payload_size > payload_capacity ||
+        (decoded.payload_size != 0 && payload == 0))
+        return MTA_NET_BRIDGE_IO_BUFFER_TOO_SMALL;
+
+    if (decoded.payload_size != 0)
+    {
+        result = MtaNetBridgeReadExact(
+            read_callback, context, payload, decoded.payload_size);
+        if (result != MTA_NET_BRIDGE_IO_OK)
+            return result;
+    }
+
+    *header = decoded;
+    return MTA_NET_BRIDGE_IO_OK;
+}
+
+static inline MtaNetBridgeIoResult MtaNetBridgeWriteFrame(
+    MtaNetBridgeIoCallback write_callback,
+    void* context,
+    const MtaNetBridgeFrameHeader* header,
+    const uint8_t* payload,
+    uint32_t payload_size)
+{
+    uint8_t wire_header[MTA_NET_BRIDGE_WIRE_HEADER_SIZE];
+    MtaNetBridgeIoResult result;
+
+    if (write_callback == 0 || header == 0 ||
+        payload_size != header->payload_size ||
+        (payload == 0 && payload_size != 0))
+        return MTA_NET_BRIDGE_IO_INVALID_ARGUMENT;
+    if (!MtaNetBridgeEncodeHeader(
+            wire_header, MTA_NET_BRIDGE_WIRE_HEADER_SIZE, header))
+        return MTA_NET_BRIDGE_IO_INVALID_HEADER;
+
+    result = MtaNetBridgeWriteExact(
+        write_callback, context, wire_header, MTA_NET_BRIDGE_WIRE_HEADER_SIZE);
+    if (result != MTA_NET_BRIDGE_IO_OK)
+        return result;
+    if (payload_size != 0)
+        return MtaNetBridgeWriteExact(
+            write_callback, context, (uint8_t*)payload, payload_size);
+    return MTA_NET_BRIDGE_IO_OK;
+}
+
 #ifdef __cplusplus
 }
 #endif
