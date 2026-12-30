@@ -82,9 +82,14 @@ int wmain(int argc, wchar_t** argv)
      */
     {
         int network_started = 0;
+        uint8_t* payload = (uint8_t*)malloc(MTA_NET_BRIDGE_MAX_PAYLOAD);
+        if (payload == 0)
+        {
+            MtaNetBridgeWin32Close(&pipe);
+            return 7;
+        }
         for (;;)
         {
-            uint8_t payload[MTA_NET_BRIDGE_MAX_PAYLOAD];
             uint8_t result_payload[1];
             MtaNetBridgeFrameHeader request;
             MtaNetBridgeFrameHeader response;
@@ -156,6 +161,7 @@ int wmain(int argc, wchar_t** argv)
             /* Unknown requests and invalid state transitions terminate safely. */
             break;
         }
+        free(payload);
     }
 
     MtaNetBridgeWin32Close(&pipe);
