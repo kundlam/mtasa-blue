@@ -1882,6 +1882,35 @@ int LaunchGame(SString strCmdLine)
 
     SetDllDirectory(PathJoin(strMTASAPath, "mta"));
 
+#if defined(_WIN64)
+    // sa_modern loads this module during host startup. Propagate the exact
+    // installed path before CreateProcess so both the host and the MTA Core
+    // resolve the same x64 module instance.
+    const SString modernModulePath = PathJoin(strMTASAPath, "mta\\game_sa_modern.dll");
+    const WString modernModulePathWide = FromUTF8(modernModulePath);
+    const DWORD modernModuleAttributes = GetFileAttributesW(modernModulePathWide.c_str());
+    if (modernModuleAttributes == INVALID_FILE_ATTRIBUTES ||
+        (modernModuleAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0)
+    {
+        WriteDebugEvent(SString("Loader - Missing x64 modern game module: %s", modernModulePath.c_str()));
+        DisplayErrorMessageBox(
+            _("The MTA x64 game module is missing. Build or install game_sa_modern.dll in the MTA\\mta directory."),
+            _E("CL50"), "modern-module-missing");
+        return 5;
+    }
+
+    if (!SetEnvironmentVariableW(L"MTA_SAMODERN_MODULE", modernModulePathWide.c_str()))
+    {
+        const DWORD error = GetLastError();
+        WriteDebugEvent(SString("Loader - Failed to configure MTA_SAMODERN_MODULE (error %lu)", error));
+        DisplayErrorMessageBox(
+            SString(_("Could not configure the MTA x64 game module path. Windows error: %lu"), error),
+            _E("CL50"), "modern-module-environment");
+        return 5;
+    }
+    WriteDebugEvent(SString("Loader - MTA_SAMODERN_MODULE=%s", modernModulePath.c_str()));
+#endif
+
 #if MTASA_VERSION_TYPE != VERSION_TYPE_CUSTOM
     if (!CheckService(CHECK_SERVICE_PRE_CREATE) && !IsUserAdmin())
     {
