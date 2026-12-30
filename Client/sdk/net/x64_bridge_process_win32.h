@@ -23,6 +23,45 @@
 
 #pragma comment(lib, "bcrypt.lib")
 
+/* Reject an accidental x64 or non-PE helper before CreateProcessW. */
+static inline int MtaNetBridgeWin32IsX86PeImage(const wchar_t* path)
+{
+    HANDLE file;
+    IMAGE_DOS_HEADER dos;
+    IMAGE_FILE_HEADER file_header;
+    DWORD read_bytes = 0;
+    DWORD signature = 0;
+    LARGE_INTEGER offset;
+    int valid;
+
+    if (path == 0 || path[0] == L'\0')
+        return 0;
+    file = CreateFileW(path, GENERIC_READ,
+        FILE_SHARE_READ | FILE_SHARE_DELETE, 0, OPEN_EXISTING,
+        FILE_ATTRIBUTE_NORMAL, 0);
+    if (file == INVALID_HANDLE_VALUE)
+        return 0;
+
+    valid = ReadFile(file, &dos, sizeof(dos), &read_bytes, 0) &&
+        read_bytes == sizeof(dos) && dos.e_magic == IMAGE_DOS_SIGNATURE &&
+        dos.e_lfanew > 0;
+    if (valid)
+    {
+        offset.QuadPart = dos.e_lfanew;
+        valid = SetFilePointerEx(file, offset, 0, FILE_BEGIN) != FALSE;
+    }
+    if (valid)
+        valid = ReadFile(file, &signature, sizeof(signature), &read_bytes, 0) &&
+            read_bytes == sizeof(signature) && signature == IMAGE_NT_SIGNATURE;
+    if (valid)
+        valid = ReadFile(file, &file_header, sizeof(file_header), &read_bytes, 0) &&
+            read_bytes == sizeof(file_header) &&
+            file_header.Machine == IMAGE_FILE_MACHINE_I386;
+
+    CloseHandle(file);
+    return valid;
+}
+
 typedef struct MtaNetBridgeWin32Helper
 {
     MtaNetBridgeWin32Pipe pipe;
@@ -62,7 +101,8 @@ static inline int MtaNetBridgeWin32StartHelper(
     MtaNetBridgeFrameHeader hello;
     MtaNetBridgeFrameHeader hello_reply;
 
-    if (helper == 0 || helper_path == 0 || helper_path[0] == L'\0')
+    if (helper == 0 || helper_path == 0 || helper_path[0] == L'\0' ||
+        !MtaNetBridgeWin32IsX86PeImage(helper_path))
         return 0;
 
     MtaNetBridgeWin32ResetHelper(helper);
