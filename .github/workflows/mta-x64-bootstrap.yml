@@ -142,6 +142,29 @@ jobs:
         shell: cmd
         run: utils\premake5.exe vs2026
 
+      - name: Report network module architecture
+        shell: pwsh
+        run: |
+          $netc = "Bin/MTA/netc.dll"
+          if (-not (Test-Path $netc)) {
+            throw "The installed network module is missing: $netc"
+          }
+          $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path $netc))
+          if ($bytes.Length -lt 64) {
+            throw "The installed network module is not a valid PE image: $netc"
+          }
+          $peOffset = [BitConverter]::ToInt32($bytes, 0x3c)
+          if ($peOffset -lt 0 -or ($peOffset + 6) -gt $bytes.Length -or
+              [BitConverter]::ToUInt32($bytes, $peOffset) -ne 0x00004550) {
+            throw "The installed network module has an invalid PE header: $netc"
+          }
+          $machine = [BitConverter]::ToUInt16($bytes, $peOffset + 4)
+          if ($machine -ne 0x8664) {
+            Write-Warning ("The supplied netc.dll is not AMD64 (machine 0x{0:X4}). The x64 loader will correctly refuse to launch until an x64 network module is available." -f $machine)
+          } else {
+            Write-Host "Verified AMD64 network module: $netc"
+          }
+
       - name: Build x64 launcher
         shell: cmd
         run: msbuild "Build\Client Launcher.vcxproj" /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v145 /m /nologo /v:minimal
