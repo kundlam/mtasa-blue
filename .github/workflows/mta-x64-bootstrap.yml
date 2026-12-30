@@ -6,6 +6,7 @@ on:
       - dev/x64-client-port
     paths:
       - "Client/launch/**"
+      - "Client/core/**"
       - "Client/loader/**"
       - "Client/loader-proxy/**"
       - "Client/game_sa_modern/**"
@@ -16,6 +17,7 @@ on:
   pull_request:
     paths:
       - "Client/launch/**"
+      - "Client/core/**"
       - "Client/loader/**"
       - "Client/loader-proxy/**"
       - "Client/game_sa_modern/**"
