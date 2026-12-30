@@ -41,8 +41,7 @@ constexpr std::wstring_view NETC_DLL_NAME = L"netc.dll";
 namespace fs = std::filesystem;
 
 BOOL WINAPI MyGetVersionExA(LPOSVERSIONINFOA versionInfo);
-BOOL WINAPI MyGetVersionExW(LPOS。
-VERSIONINFOW versionInfo);
+BOOL WINAPI MyGetVersionExW(LPOSVERSIONINFOW versionInfo);
 
 BOOL OnLibraryDetach();
 BOOL OnLibraryAttach();
