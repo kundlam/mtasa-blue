@@ -364,9 +364,13 @@ static inline int MtaNetBridgeWin32FakeNetworkStop(MtaNetBridgeWin32Helper* help
         helper->state = MTA_NET_BRIDGE_DEGRADED;
         return 0;
     }
-    return response.message_type == MTA_NET_BRIDGE_RESULT &&
+    if (response.message_type == MTA_NET_BRIDGE_RESULT &&
         response.sequence == request.sequence && response.payload_size == 1 &&
-        result == 1;
+        result == 1)
+        return 1;
+    helper->connected = 0;
+    helper->state = MTA_NET_BRIDGE_DEGRADED;
+    return 0;
 }
 
 static inline int MtaNetBridgeWin32FakeSendPacket(
