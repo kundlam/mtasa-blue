@@ -78,9 +78,9 @@ helpers around a local read/write callback. They handle short transfers,
 reject zero-progress transport failures, validate the header before accepting
 a payload, enforce the caller's payload capacity, and publish the decoded
 header only after the complete frame has arrived. The callback is a local
-adapter and is never part of the wire format. This is a transport-neutral
-framing layer; the Windows named-pipe adapter, authentication, process startup,
-shared-memory queues and CNet method dispatch are not implemented yet.
+adapter and is never part of the wire format. The Windows named-pipe adapter
+and initial x86 helper process are implemented below; shared-memory queues
+and CNet method dispatch are still outstanding.
 
 ## Initial Win32 control transport
 
@@ -116,11 +116,18 @@ starts the helper with `CreateProcessW`, enforces a connection deadline while
 also checking for early helper exit, validates the HELLO frame, echoes the
 helper nonce in HELLO_REPLY, and stores the second reply nonce as a session
 token. Stop sends SHUTDOWN and waits for process exit, forcibly terminating
-the helper if it does not exit within the requested timeout.
+the helper if it does not exit within the requested timeout. The x64 API also
+provides `MtaNetBridgeWin32PingHelper`: it sends a session-token PING with a
+monotonic sequence and requires a matching PONG before the supplied deadline.
+The helper validates the session token and strictly increasing request
+sequences, and exits on malformed or unexpected control messages. The timed
+receive checks both pipe availability and helper process state rather than
+blocking indefinitely in `ReadFile`.
 
 The Windows ABI workflow now builds the helper separately with the Win32
 platform and compiles the x64 launcher smoke test. These are build checks,
-not yet an end-to-end two-process runtime test. The caller must provide a
+not yet an end-to-end two-process runtime test. PING/PONG is implemented in
+the two endpoints but still needs a Windows runtime integration test. The caller must provide a
 restricted pipe security descriptor and a trusted helper path; the current
 API does not yet verify the helper executable's signature or file identity.
 
