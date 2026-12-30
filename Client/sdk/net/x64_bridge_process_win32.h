@@ -324,7 +324,11 @@ static inline int MtaNetBridgeWin32FakeNetworkStart(MtaNetBridgeWin32Helper* hel
             &request, 0, 0) != MTA_NET_BRIDGE_IO_OK ||
         MtaNetBridgeWin32ReadFrameTimeout(&helper->pipe, helper->process.hProcess,
             &response, &result, sizeof(result), 1500) != MTA_NET_BRIDGE_IO_OK)
+    {
+        helper->connected = 0;
+        helper->state = MTA_NET_BRIDGE_DEGRADED;
         return 0;
+    }
     return response.message_type == MTA_NET_BRIDGE_RESULT &&
         response.sequence == request.sequence && response.payload_size == 1 &&
         result == 1;
@@ -377,7 +381,11 @@ static inline int MtaNetBridgeWin32FakeSendPacket(
             &request, packet, packet_size) != MTA_NET_BRIDGE_IO_OK ||
         MtaNetBridgeWin32ReadFrameTimeout(&helper->pipe, helper->process.hProcess,
             &response, received, received_capacity, 1500) != MTA_NET_BRIDGE_IO_OK)
+    {
+        helper->connected = 0;
+        helper->state = MTA_NET_BRIDGE_DEGRADED;
         return 0;
+    }
     return response.message_type == MTA_NET_BRIDGE_PACKET_RECEIVED &&
         response.sequence == request.sequence &&
         response.payload_size == packet_size;
