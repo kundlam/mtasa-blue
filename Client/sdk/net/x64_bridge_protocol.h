@@ -70,6 +70,98 @@ static inline int MtaNetBridgeValidateHeader(const MtaNetBridgeFrameHeader* head
     return 1;
 }
 
+/*
+ * Encode/decode the wire header byte-by-byte. Do not write the C struct
+ * directly to a pipe: this keeps the wire format independent of host
+ * alignment and native endianness.
+ */
+#define MTA_NET_BRIDGE_WIRE_HEADER_SIZE UINT32_C(24)
+
+static inline void MtaNetBridgeWriteU16LE(uint8_t* out, uint16_t value)
+{
+    out[0] = (uint8_t)(value);
+    out[1] = (uint8_t)(value >> 8);
+}
+
+static inline void MtaNetBridgeWriteU32LE(uint8_t* out, uint32_t value)
+{
+    out[0] = (uint8_t)(value);
+    out[1] = (uint8_t)(value >> 8);
+    out[2] = (uint8_t)(value >> 16);
+    out[3] = (uint8_t)(value >> 24);
+}
+
+static inline void MtaNetBridgeWriteU64LE(uint8_t* out, uint64_t value)
+{
+    MtaNetBridgeWriteU32LE(out, (uint32_t)value);
+    MtaNetBridgeWriteU32LE(out + 4, (uint32_t)(value >> 32));
+}
+
+static inline uint16_t MtaNetBridgeReadU16LE(const uint8_t* in)
+{
+    return (uint16_t)((uint16_t)in[0] | ((uint16_t)in[1] << 8));
+}
+
+static inline uint32_t MtaNetBridgeReadU32LE(const uint8_t* in)
+{
+    return (uint32_t)in[0] |
+           ((uint32_t)in[1] << 8) |
+           ((uint32_t)in[2] << 16) |
+           ((uint32_t)in[3] << 24);
+}
+
+static inline uint64_t MtaNetBridgeReadU64LE(const uint8_t* in)
+{
+    return (uint64_t)MtaNetBridgeReadU32LE(in) |
+           ((uint64_t)MtaNetBridgeReadU32LE(in + 4) << 32);
+}
+
+/* Returns zero for invalid arguments or an invalid header. */
+static inline int MtaNetBridgeEncodeHeader(
+    uint8_t* output,
+    uint32_t output_size,
+    const MtaNetBridgeFrameHeader* header)
+{
+    if (output == 0 || header == 0 ||
+        output_size < MTA_NET_BRIDGE_WIRE_HEADER_SIZE ||
+        !MtaNetBridgeValidateHeader(header))
+        return 0;
+
+    MtaNetBridgeWriteU32LE(output, header->magic);
+    MtaNetBridgeWriteU16LE(output + 4, header->protocol_version);
+    MtaNetBridgeWriteU16LE(output + 6, header->message_type);
+    MtaNetBridgeWriteU32LE(output + 8, header->payload_size);
+    MtaNetBridgeWriteU32LE(output + 12, header->flags);
+    MtaNetBridgeWriteU64LE(output + 16, header->sequence);
+    return 1;
+}
+
+/* Returns zero for a short buffer, null output, or invalid decoded header. */
+static inline int MtaNetBridgeDecodeHeader(
+    MtaNetBridgeFrameHeader* header,
+    const uint8_t* input,
+    uint32_t input_size)
+{
+    MtaNetBridgeFrameHeader decoded;
+
+    if (header == 0 || input == 0 ||
+        input_size < MTA_NET_BRIDGE_WIRE_HEADER_SIZE)
+        return 0;
+
+    decoded.magic = MtaNetBridgeReadU32LE(input);
+    decoded.protocol_version = MtaNetBridgeReadU16LE(input + 4);
+    decoded.message_type = MtaNetBridgeReadU16LE(input + 6);
+    decoded.payload_size = MtaNetBridgeReadU32LE(input + 8);
+    decoded.flags = MtaNetBridgeReadU32LE(input + 12);
+    decoded.sequence = MtaNetBridgeReadU64LE(input + 16);
+
+    if (!MtaNetBridgeValidateHeader(&decoded))
+        return 0;
+
+    *header = decoded;
+    return 1;
+}
+
 #ifdef __cplusplus
 }
 #endif
