@@ -89,7 +89,8 @@ static inline int MtaNetBridgeWin32StartHelper(
     }
 
     /* ConnectNamedPipe is released when the helper connects or exits. */
-    if (!MtaNetBridgeWin32Accept(&helper->pipe))
+    if (!MtaNetBridgeWin32AcceptTimeout(
+            &helper->pipe, helper->process.hProcess, startup_timeout_ms))
         goto fail;
 
     if (MtaNetBridgeReadFrame(MtaNetBridgeWin32Read, &helper->pipe,
