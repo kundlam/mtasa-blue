@@ -25,5 +25,27 @@ int wmain(int argc, wchar_t** argv)
         Sleep(20);
     }
 
-    return MtaNetBridgeWin32StopHelper(&helper, 2000) ? 0 : 5;
+    /* Simulate a helper crash and require a fresh process/session handshake. */
+    if (!TerminateProcess(helper.process.hProcess, ERROR_PROCESS_ABORTED) ||
+        WaitForSingleObject(helper.process.hProcess, 2000) != WAIT_OBJECT_0)
+    {
+        MtaNetBridgeWin32StopHelper(&helper, 1000);
+        return 5;
+    }
+
+    if (MtaNetBridgeWin32EnsureHelper(&helper, argv[1], 0, 1500, 5000, 2) != 1 ||
+        helper.state != MTA_NET_BRIDGE_CONNECTED ||
+        helper.restart_count != 1)
+    {
+        MtaNetBridgeWin32StopHelper(&helper, 1000);
+        return 6;
+    }
+
+    if (!MtaNetBridgeWin32PingHelper(&helper, 1500))
+    {
+        MtaNetBridgeWin32StopHelper(&helper, 1000);
+        return 7;
+    }
+
+    return MtaNetBridgeWin32StopHelper(&helper, 2000) ? 0 : 8;
 }
