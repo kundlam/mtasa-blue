@@ -82,6 +82,13 @@ adapter and is never part of the wire format. The Windows named-pipe adapter
 and initial x86 helper process are implemented below; shared-memory queues
 and CNet method dispatch are still outstanding.
 
+The protocol header also defines a canonical 8-byte SEND_PACKET metadata
+prefix: packet ID, priority, reliability, ordering channel and bit count.
+Portable encode/decode helpers validate enum ranges, exact payload length and
+unused padding bits. These helpers are independent of the current fake echo
+operation; the real packet adapter must use them when packet metadata is
+introduced into the process boundary.
+
 ## Initial Win32 control transport
 
 A byte-mode named-pipe adapter now lives in
