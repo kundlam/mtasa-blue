@@ -80,8 +80,14 @@ project "Client Core"
 		"%[%{!wks.location}/../utils/gen_language_list.exe] %[%{!wks.location}/../Shared/data/MTA San Andreas/MTA/locale] %[languages.generated.h]"
 	}
 
+	-- The x64 Core is being migrated behind the modern game-module ABI.
+	-- Keep the legacy x86 build unchanged while allowing the modern x64 target
+	-- to compile and expose remaining architecture-specific dependencies.
 	filter "architecture:not x86"
 		flags { "ExcludeFromBuild" }
+
+	filter { "system:windows", "platforms:x64" }
+		flags { "NoImportLib" }
 
 	filter "system:not windows"
 		flags { "ExcludeFromBuild" }
