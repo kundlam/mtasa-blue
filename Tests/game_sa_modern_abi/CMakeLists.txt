@@ -18,6 +18,15 @@ if(WIN32)
         COMMAND mta_network_bridge_win32_pipe_smoke)
 endif()
 
+if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 8)
+    add_executable(mta_network_bridge_process_integration
+        network_bridge_process_integration.c)
+    add_test(NAME mta_network_bridge_process_integration
+        COMMAND mta_network_bridge_process_integration
+            "${CMAKE_BINARY_DIR}/../net-bridge-helper-win32/bin/$<CONFIG>/mta_net_bridge_helper.exe")
+    set_tests_properties(mta_network_bridge_process_integration PROPERTIES TIMEOUT 20)
+endif()
+
 set(SA_MODERN_SDK_DIR "${CMAKE_CURRENT_LIST_DIR}/../../Client/sdk/game_sa_modern")
 
 add_library(mta_sa_modern_api_client STATIC
