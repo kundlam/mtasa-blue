@@ -198,7 +198,8 @@ jobs:
             "Bin/mta/core.dll",
             "Bin/mta/game_sa_modern.dll",
             "Bin/mta/mtasa.dll",
-            "Bin/mta/loader.dll"
+            "Bin/mta/loader.dll",
+            "Bin/mta/pthread.dll"
           ) | ForEach-Object { Assert-X64Pe $_ }
 
       - name: Upload x64 MTA bootstrap components
@@ -210,6 +211,7 @@ jobs:
             Bin/mta/game_sa_modern.dll
             Bin/mta/mtasa.dll
             Bin/mta/loader.dll
+            Bin/mta/pthread.dll
           if-no-files-found: error
           retention-days: 7
 
