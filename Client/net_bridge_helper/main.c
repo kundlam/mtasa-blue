@@ -36,6 +36,8 @@ int wmain(int argc, wchar_t** argv)
     MtaNetBridgeFrameHeader hello;
     MtaNetBridgeFrameHeader reply;
     uint8_t reply_payload[16];
+    uint64_t session_nonce;
+    uint64_t last_sequence = 1;
 
     pipe.handle = INVALID_HANDLE_VALUE;
     if (!ParsePipeArgument(argc, argv, &pipe_name))
@@ -72,19 +74,39 @@ int wmain(int argc, wchar_t** argv)
         return 6;
     }
 
-    /* Handshake is complete. Keep the helper alive until SHUTDOWN arrives. */
+    session_nonce = MtaNetBridgeReadU64LE(reply_payload + 8);
+
+    /* Handshake is complete. Service heartbeat and shutdown requests. */
     for (;;)
     {
         uint8_t payload[64];
         MtaNetBridgeFrameHeader request;
+        MtaNetBridgeFrameHeader response;
         MtaNetBridgeIoResult io = MtaNetBridgeReadFrame(
             MtaNetBridgeWin32Read, &pipe, &request,
             payload, sizeof(payload));
-        if (io != MTA_NET_BRIDGE_IO_OK)
+        if (io != MTA_NET_BRIDGE_IO_OK || request.sequence <= last_sequence)
             break;
-        if (request.message_type == MTA_NET_BRIDGE_SHUTDOWN)
+        last_sequence = request.sequence;
+
+        if (request.message_type == MTA_NET_BRIDGE_SHUTDOWN &&
+            request.payload_size == 0)
             break;
-        /* No network backend is loaded at this milestone. */
+
+        if (request.message_type != MTA_NET_BRIDGE_PING ||
+            request.payload_size != sizeof(session_nonce) ||
+            MtaNetBridgeReadU64LE(payload) != session_nonce)
+            break;
+
+        response.magic = MTA_NET_BRIDGE_MAGIC;
+        response.protocol_version = MTA_NET_BRIDGE_PROTOCOL_VERSION;
+        response.message_type = MTA_NET_BRIDGE_PONG;
+        response.payload_size = sizeof(session_nonce);
+        response.flags = 0;
+        response.sequence = request.sequence;
+        if (MtaNetBridgeWriteFrame(MtaNetBridgeWin32Write, &pipe,
+                &response, payload, sizeof(session_nonce)) != MTA_NET_BRIDGE_IO_OK)
+            break;
     }
 
     MtaNetBridgeWin32Close(&pipe);
