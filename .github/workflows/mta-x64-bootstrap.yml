@@ -53,6 +53,9 @@ jobs:
     name: Build launcher and loader (x64), proxy (x86/x64)
     runs-on: windows-2025
     timeout-minutes: 120
+    env:
+      DXSDK_DIR: ./utils/DXFiles/
+      CI: "true"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
