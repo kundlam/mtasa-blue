@@ -1865,6 +1865,21 @@ int LaunchGame(SString strCmdLine)
         return 5;
     }
 
+#if defined(_WIN64)
+    // An x64 loader must only start the matching x64 modern host. Starting the
+    // retail x86 executable would make the x64 winmm proxy impossible to load.
+    DWORD binaryType = 0;
+    const WString executablePath = FromUTF8(strGTAEXEPath);
+    if (!GetBinaryTypeW(executablePath.c_str(), &binaryType) || binaryType != SCS_64BIT_BINARY)
+    {
+        WriteDebugEvent(SString("Loader - Refusing non-x64 modern host executable: %s", strGTAEXEPath.c_str()));
+        DisplayErrorMessageBox(
+            _("The selected game executable is not a 64-bit MTA host. Install the matching sa_modern x64 host as gta_sa.exe in the game launch directory."),
+            _E("CL50"), "modern-host-architecture");
+        return 5;
+    }
+#endif
+
     SetDllDirectory(PathJoin(strMTASAPath, "mta"));
 
 #if MTASA_VERSION_TYPE != VERSION_TYPE_CUSTOM
