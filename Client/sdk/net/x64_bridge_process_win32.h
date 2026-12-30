@@ -28,6 +28,7 @@ typedef struct MtaNetBridgeWin32Helper
     MtaNetBridgeWin32Pipe pipe;
     PROCESS_INFORMATION process;
     uint64_t session_nonce;
+    uint64_t next_sequence;
     int connected;
 } MtaNetBridgeWin32Helper;
 
@@ -41,6 +42,7 @@ static inline void MtaNetBridgeWin32ResetHelper(MtaNetBridgeWin32Helper* helper)
     helper->process.dwProcessId = 0;
     helper->process.dwThreadId = 0;
     helper->session_nonce = 0;
+    helper->next_sequence = 1;
     helper->connected = 0;
 }
 
@@ -92,8 +94,8 @@ static inline int MtaNetBridgeWin32StartHelper(
             &helper->pipe, helper->process.hProcess, startup_timeout_ms))
         goto fail;
 
-    if (MtaNetBridgeReadFrame(MtaNetBridgeWin32Read, &helper->pipe,
-            &hello, reply_payload, sizeof(reply_payload)) != MTA_NET_BRIDGE_IO_OK ||
+    if (MtaNetBridgeWin32ReadFrameTimeout(&helper->pipe, helper->process.hProcess,
+            &hello, reply_payload, sizeof(reply_payload), startup_timeout_ms) != MTA_NET_BRIDGE_IO_OK ||
         hello.message_type != MTA_NET_BRIDGE_HELLO ||
         hello.sequence != 1 ||
         hello.payload_size != 8u)
@@ -115,6 +117,7 @@ static inline int MtaNetBridgeWin32StartHelper(
         goto fail;
 
     helper->session_nonce = MtaNetBridgeReadU64LE(reply_payload + 8);
+    helper->next_sequence = 2;
     helper->connected = 1;
     return 1;
 
@@ -131,6 +134,46 @@ fail:
         CloseHandle(helper->process.hProcess);
     MtaNetBridgeWin32ResetHelper(helper);
     return 0;
+}
+
+
+/* Returns nonzero only when the helper answers the current session heartbeat. */
+static inline int MtaNetBridgeWin32PingHelper(
+    MtaNetBridgeWin32Helper* helper,
+    uint32_t timeout_ms)
+{
+    uint8_t payload[8];
+    uint8_t response_payload[8];
+    MtaNetBridgeFrameHeader ping;
+    MtaNetBridgeFrameHeader pong;
+
+    if (helper == 0 || !helper->connected ||
+        helper->process.hProcess == 0 ||
+        WaitForSingleObject(helper->process.hProcess, 0) != WAIT_TIMEOUT)
+        return 0;
+
+    MtaNetBridgeWriteU64LE(payload, helper->session_nonce);
+    ping.magic = MTA_NET_BRIDGE_MAGIC;
+    ping.protocol_version = MTA_NET_BRIDGE_PROTOCOL_VERSION;
+    ping.message_type = MTA_NET_BRIDGE_PING;
+    ping.payload_size = sizeof(payload);
+    ping.flags = 0;
+    ping.sequence = helper->next_sequence++;
+
+    if (MtaNetBridgeWriteFrame(MtaNetBridgeWin32Write, &helper->pipe,
+            &ping, payload, sizeof(payload)) != MTA_NET_BRIDGE_IO_OK)
+        return 0;
+
+    if (MtaNetBridgeWin32ReadFrameTimeout(
+            &helper->pipe, helper->process.hProcess,
+            &pong, response_payload, sizeof(response_payload),
+            timeout_ms) != MTA_NET_BRIDGE_IO_OK)
+        return 0;
+
+    return pong.message_type == MTA_NET_BRIDGE_PONG &&
+           pong.sequence == ping.sequence &&
+           pong.payload_size == sizeof(response_payload) &&
+           MtaNetBridgeReadU64LE(response_payload) == helper->session_nonce;
 }
 
 /* Sends SHUTDOWN, waits, and forcibly reaps a helper that ignores it. */
@@ -152,7 +195,7 @@ static inline int MtaNetBridgeWin32StopHelper(
         shutdown.message_type = MTA_NET_BRIDGE_SHUTDOWN;
         shutdown.payload_size = 0;
         shutdown.flags = 0;
-        shutdown.sequence = 2;
+        shutdown.sequence = helper->next_sequence++;
         graceful = MtaNetBridgeWriteFrame(
             MtaNetBridgeWin32Write, &helper->pipe,
             &shutdown, 0, 0) == MTA_NET_BRIDGE_IO_OK;
