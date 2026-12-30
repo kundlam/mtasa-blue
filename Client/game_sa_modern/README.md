@@ -40,6 +40,12 @@ publishes it together with the x64 loader proxy. The module must be installed
 at the path checked by the loader; the host executable is published separately
 by the matching `sa_modern` build step.
 
+The full Loader-to-Core launch is not ready yet: the legacy `Client Core`
+target remains excluded from x64 builds. The loader therefore checks that both
+`netc.dll` and `core.dll` are x64 before starting the host, and fails early
+with a clear architecture diagnostic instead of allowing the proxy to fail
+later when Windows rejects an x86 runtime DLL in the x64 process.
+
 ## CI smoke test
 
 The Windows x64 ABI workflow configures this directory's CMake project, builds the real module DLL and runs the API-client, C-header and module-bootstrap smoke tests in Release mode. The module test intentionally runs without a host executable: it verifies the detached/error lifecycle and export boundary, not gameplay or a live MTA session.
