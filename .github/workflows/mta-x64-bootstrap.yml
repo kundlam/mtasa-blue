@@ -131,12 +131,17 @@ jobs:
         shell: cmd
         run: msbuild "Build\Loader Proxy.vcxproj" /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v145 /m /nologo /v:minimal
 
-      - name: Verify x64 modern game module output
+      - name: Verify x64 Core and modern game module outputs
         shell: pwsh
         run: |
-          $module = "Bin/mta/game_sa_modern.dll"
-          if (-not (Test-Path $module)) {
-            throw "Expected x64 modern game module not found: $module"
+          $files = @(
+            "Bin/mta/core.dll",
+            "Bin/mta/game_sa_modern.dll"
+          )
+          foreach ($file in $files) {
+            if (-not (Test-Path $file)) {
+              throw "Expected x64 MTA component not found: $file"
+            }
           }
 
       - name: Upload x64 MTA bootstrap components
@@ -144,6 +149,7 @@ jobs:
         with:
           name: mta-x64-bootstrap-components
           path: |
+            Bin/mta/core.dll
             Bin/mta/game_sa_modern.dll
             Bin/mta/mtasa.dll
           if-no-files-found: error
