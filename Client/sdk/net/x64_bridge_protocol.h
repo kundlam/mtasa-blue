@@ -32,6 +32,91 @@ typedef enum MtaNetBridgeMessageType
 } MtaNetBridgeMessageType;
 
 /*
+ * Serialized immediately before the payload. All integer fields use
+ * little-endian byte order, matching Windows x86/x64. The header is exactly
+ * 24 bytes on every supported compiler and architecture.
+ */
+typedef struct MtaNetBridgeFrameHeader
+{
+    uint32_t magic;
+    uint16_t protocol_version;
+    uint16_t message_type;
+    uint32_t payload_size;
+    uint32_t flags;
+    uint64_t sequence;
+} MtaNetBridgeFrameHeader;
+
+static inline int MtaNetBridgeIsKnownMessageType(uint16_t message_type)
+{
+    return (message_type >= MTA_NET_BRIDGE_HELLO &&
+            message_type <= MTA_NET_BRIDGE_PONG) ||
+           (message_type >= MTA_NET_BRIDGE_START_NETWORK &&
+            message_type <= MTA_NET_BRIDGE_ERROR);
+}
+
+/* Returns nonzero only for a structurally valid header. */
+static inline int MtaNetBridgeValidateHeader(const MtaNetBridgeFrameHeader* header)
+{
+    if (header == 0)
+        return 0;
+
+    if (header->magic != MTA_NET_BRIDGE_MAGIC ||
+        header->protocol_version != MTA_NET_BRIDGE_PROTOCOL_VERSION ||
+        !MtaNetBridgeIsKnownMessageType(header->message_type) ||
+        header->payload_size > MTA_NET_BRIDGE_MAX_PAYLOAD ||
+        header->sequence == 0)
+        return 0;
+
+    return 1;
+}
+
+/*
+ * Encode/decode the wire header byte-by-byte. Do not write the C struct
+ * directly to a pipe: this keeps the wire format independent of host
+ * alignment and native endianness.
+ */
+#define MTA_NET_BRIDGE_WIRE_HEADER_SIZE UINT32_C(24)
+
+static inline void MtaNetBridgeWriteU16LE(uint8_t* out, uint16_t value)
+{
+    out[0] = (uint8_t)(value);
+    out[1] = (uint8_t)(value >> 8);
+}
+
+static inline void MtaNetBridgeWriteU32LE(uint8_t* out, uint32_t value)
+{
+    out[0] = (uint8_t)(value);
+    out[1] = (uint8_t)(value >> 8);
+    out[2] = (uint8_t)(value >> 16);
+    out[3] = (uint8_t)(value >> 24);
+}
+
+static inline void MtaNetBridgeWriteU64LE(uint8_t* out, uint64_t value)
+{
+    MtaNetBridgeWriteU32LE(out, (uint32_t)value);
+    MtaNetBridgeWriteU32LE(out + 4, (uint32_t)(value >> 32));
+}
+
+static inline uint16_t MtaNetBridgeReadU16LE(const uint8_t* in)
+{
+    return (uint16_t)((uint16_t)in[0] | ((uint16_t)in[1] << 8));
+}
+
+static inline uint32_t MtaNetBridgeReadU32LE(const uint8_t* in)
+{
+    return (uint32_t)in[0] |
+           ((uint32_t)in[1] << 8) |
+           ((uint32_t)in[2] << 16) |
+           ((uint32_t)in[3] << 24);
+}
+
+static inline uint64_t MtaNetBridgeReadU64LE(const uint8_t* in)
+{
+    return (uint64_t)MtaNetBridgeReadU32LE(in) |
+           ((uint64_t)MtaNetBridgeReadU32LE(in + 4) << 32);
+}
+
+/*
  * Canonical SEND_PACKET metadata prefix. Packet bytes follow this 8-byte
  * prefix. Values mirror the source NetPacketPriority, NetPacketReliability
  * and ePacketOrdering enums without exposing compiler enum layouts.
@@ -116,90 +201,6 @@ static inline int MtaNetBridgeDecodePacketMetadata(
     return 1;
 }
 
-/*
- * Serialized immediately before the payload. All integer fields use
- * little-endian byte order, matching Windows x86/x64. The header is exactly
- * 24 bytes on every supported compiler and architecture.
- */
-typedef struct MtaNetBridgeFrameHeader
-{
-    uint32_t magic;
-    uint16_t protocol_version;
-    uint16_t message_type;
-    uint32_t payload_size;
-    uint32_t flags;
-    uint64_t sequence;
-} MtaNetBridgeFrameHeader;
-
-static inline int MtaNetBridgeIsKnownMessageType(uint16_t message_type)
-{
-    return (message_type >= MTA_NET_BRIDGE_HELLO &&
-            message_type <= MTA_NET_BRIDGE_PONG) ||
-           (message_type >= MTA_NET_BRIDGE_START_NETWORK &&
-            message_type <= MTA_NET_BRIDGE_ERROR);
-}
-
-/* Returns nonzero only for a structurally valid header. */
-static inline int MtaNetBridgeValidateHeader(const MtaNetBridgeFrameHeader* header)
-{
-    if (header == 0)
-        return 0;
-
-    if (header->magic != MTA_NET_BRIDGE_MAGIC ||
-        header->protocol_version != MTA_NET_BRIDGE_PROTOCOL_VERSION ||
-        !MtaNetBridgeIsKnownMessageType(header->message_type) ||
-        header->payload_size > MTA_NET_BRIDGE_MAX_PAYLOAD ||
-        header->sequence == 0)
-        return 0;
-
-    return 1;
-}
-
-/*
- * Encode/decode the wire header byte-by-byte. Do not write the C struct
- * directly to a pipe: this keeps the wire format independent of host
- * alignment and native endianness.
- */
-#define MTA_NET_BRIDGE_WIRE_HEADER_SIZE UINT32_C(24)
-
-static inline void MtaNetBridgeWriteU16LE(uint8_t* out, uint16_t value)
-{
-    out[0] = (uint8_t)(value);
-    out[1] = (uint8_t)(value >> 8);
-}
-
-static inline void MtaNetBridgeWriteU32LE(uint8_t* out, uint32_t value)
-{
-    out[0] = (uint8_t)(value);
-    out[1] = (uint8_t)(value >> 8);
-    out[2] = (uint8_t)(value >> 16);
-    out[3] = (uint8_t)(value >> 24);
-}
-
-static inline void MtaNetBridgeWriteU64LE(uint8_t* out, uint64_t value)
-{
-    MtaNetBridgeWriteU32LE(out, (uint32_t)value);
-    MtaNetBridgeWriteU32LE(out + 4, (uint32_t)(value >> 32));
-}
-
-static inline uint16_t MtaNetBridgeReadU16LE(const uint8_t* in)
-{
-    return (uint16_t)((uint16_t)in[0] | ((uint16_t)in[1] << 8));
-}
-
-static inline uint32_t MtaNetBridgeReadU32LE(const uint8_t* in)
-{
-    return (uint32_t)in[0] |
-           ((uint32_t)in[1] << 8) |
-           ((uint32_t)in[2] << 16) |
-           ((uint32_t)in[3] << 24);
-}
-
-static inline uint64_t MtaNetBridgeReadU64LE(const uint8_t* in)
-{
-    return (uint64_t)MtaNetBridgeReadU32LE(in) |
-           ((uint64_t)MtaNetBridgeReadU32LE(in + 4) << 32);
-}
 
 /* Returns zero for invalid arguments or an invalid header. */
 static inline int MtaNetBridgeEncodeHeader(
