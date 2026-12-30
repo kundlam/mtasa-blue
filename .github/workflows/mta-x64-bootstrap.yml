@@ -39,6 +39,61 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Checkout matching sa_modern x64 host
+        uses: actions/checkout@v4
+        with:
+          repository: kundlam/sa_modern
+          ref: dev/mta-x64-host-api
+          path: sa_modern
+          persist-credentials: false
+          submodules: recursive
+
+      - name: Verify sa_modern source dependencies
+        shell: pwsh
+        working-directory: sa_modern
+        run: |
+          $required = @(
+            "scm/compiler/xmake.lua",
+            "scm/sources/main.sc",
+            "datafiles/sources/README.md",
+            "thirdparty/gtasamf/CMakeLists.txt"
+          )
+          foreach ($item in $required) {
+            if (-not (Test-Path $item)) {
+              throw "Required sa_modern source dependency is missing: $item"
+            }
+          }
+
+      - name: Build sa_modern x64 host
+        working-directory: sa_modern
+        run: python tools/windows.py --arch x64
+
+      - name: Verify sa_modern host output
+        shell: pwsh
+        run: |
+          $exe = "sa_modern/build/windows-x64/gta_sa.exe"
+          $symbols = "sa_modern/build/windows-x64/gta_sa.symbols.txt"
+          foreach ($file in @($exe, $symbols)) {
+            if (-not (Test-Path $file)) {
+              throw "Expected sa_modern host output not found: $file"
+            }
+          }
+          if (-not (Select-String -Path $symbols -Pattern "MTA_SaModern_GetApi" -Quiet)) {
+            throw "MTA_SaModern_GetApi was not found in the x64 host."
+          }
+
+      - name: Upload sa_modern x64 host
+        uses: actions/upload-artifact@v4
+        with:
+          name: sa-modern-x64-host
+          path: |
+            sa_modern/build/windows-x64/gta_sa.exe
+            sa_modern/build/windows-x64/gta_sa.pdb
+            sa_modern/build/windows-x64/gta_sa.symbols.txt
+            sa_modern/build/windows-x64/*.dll
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v2
 
