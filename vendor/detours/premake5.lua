@@ -29,5 +29,5 @@ project "detours"
     filter "system:not windows"
         flags { "ExcludeFromBuild" }
 
-    filter "architecture:not x86"
-        flags { "ExcludeFromBuild" }
+    -- Detours ships separate x86 and x64 disassembler translation units.
+    -- Keep the library available to the modern x64 Loader and Core targets.
