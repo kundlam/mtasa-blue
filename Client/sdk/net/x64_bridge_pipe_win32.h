@@ -52,7 +52,7 @@ static inline uint32_t MtaNetBridgeWin32Write(
 static inline int MtaNetBridgeWin32CreateServer(
     MtaNetBridgeWin32Pipe* pipe, const wchar_t* pipe_name)
 {
-    if (pipe == 0 || pipe_name == 0 || pipe_name[0] == L'\\0')
+    if (pipe == 0 || pipe_name == 0 || pipe_name[0] == L'\0')
         return 0;
     pipe->handle = CreateNamedPipeW(
         pipe_name,
@@ -84,7 +84,7 @@ static inline int MtaNetBridgeWin32Connect(
     const wchar_t* pipe_name,
     uint32_t timeout_ms)
 {
-    if (pipe == 0 || pipe_name == 0 || pipe_name[0] == L'\\0')
+    if (pipe == 0 || pipe_name == 0 || pipe_name[0] == L'\0')
         return 0;
     pipe->handle = INVALID_HANDLE_VALUE;
     if (!WaitNamedPipeW(pipe_name, (DWORD)timeout_ms))
