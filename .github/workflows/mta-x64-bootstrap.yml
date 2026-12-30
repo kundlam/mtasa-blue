@@ -150,6 +150,10 @@ jobs:
         shell: cmd
         run: msbuild "Build\Loader.vcxproj" /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v145 /m /nologo /v:minimal
 
+      - name: Build x64 Client Core
+        shell: cmd
+        run: msbuild "Build\Client Core.vcxproj" /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v145 /m /nologo /v:minimal
+
       - name: Build x64 Core
         shell: cmd
         run: msbuild "Build\Client Core.vcxproj" /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v145 /m /nologo /v:minimal
