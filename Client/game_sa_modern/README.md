@@ -26,6 +26,20 @@ The module is built only for Windows x64 and links the `game_sa_modern_bridge` S
 
 This target proves the next integration seam: a separately built x64 MTA game module can own the versioned host session without pulling retail x86 game-adapter code into the x64 build.
 
+## MTA x64 loader integration
+
+When launched through the x64 MTA Loader, the loader validates that the selected
+host executable is 64-bit, verifies that `MTA/mta/game_sa_modern.dll` exists,
+and sets `MTA_SAMODERN_MODULE` to that absolute path before creating the host
+process. The host can therefore load and start the module before its first game
+frame, and the same inherited environment value is available to the Core-side
+attachment path. For manual host launches, set the variable as described above.
+
+The bootstrap workflow builds this DLL as the `Game SA Modern` x64 target and
+publishes it together with the x64 loader proxy. The module must be installed
+at the path checked by the loader; the host executable is published separately
+by the matching `sa_modern` build step.
+
 ## CI smoke test
 
 The Windows x64 ABI workflow configures this directory's CMake project, builds the real module DLL and runs the API-client, C-header and module-bootstrap smoke tests in Release mode. The module test intentionally runs without a host executable: it verifies the detached/error lifecycle and export boundary, not gameplay or a live MTA session.
