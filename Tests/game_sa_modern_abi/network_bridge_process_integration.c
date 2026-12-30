@@ -32,22 +32,35 @@ int wmain(int argc, wchar_t** argv)
             0x65, 0x63, 0x68, 0x6f, 0x00, 0x7f, 0x80, 0xff
         };
         uint8_t received[sizeof(packet)];
+        uint8_t too_small[sizeof(packet) - 1];
         if (!MtaNetBridgeWin32FakeNetworkStart(&helper))
         {
             MtaNetBridgeWin32StopHelper(&helper, 1000);
             return 5;
+        }
+        /* Reject empty, oversized and undersized-buffer requests locally. */
+        if (MtaNetBridgeWin32FakeSendPacket(&helper, packet, 0,
+                received, sizeof(received)) ||
+            MtaNetBridgeWin32FakeSendPacket(&helper, packet,
+                MTA_NET_BRIDGE_MAX_PAYLOAD + 1u, received,
+                MTA_NET_BRIDGE_MAX_PAYLOAD + 1u) ||
+            MtaNetBridgeWin32FakeSendPacket(&helper, packet, sizeof(packet),
+                too_small, sizeof(too_small)))
+        {
+            MtaNetBridgeWin32StopHelper(&helper, 1000);
+            return 6;
         }
         if (!MtaNetBridgeWin32FakeSendPacket(&helper, packet, sizeof(packet),
                 received, sizeof(received)) ||
             memcmp(packet, received, sizeof(packet)) != 0)
         {
             MtaNetBridgeWin32StopHelper(&helper, 1000);
-            return 6;
+            return 7;
         }
         if (!MtaNetBridgeWin32FakeNetworkStop(&helper))
         {
             MtaNetBridgeWin32StopHelper(&helper, 1000);
-            return 7;
+            return 8;
         }
     }
 
@@ -56,7 +69,7 @@ int wmain(int argc, wchar_t** argv)
         WaitForSingleObject(helper.process.hProcess, 2000) != WAIT_OBJECT_0)
     {
         MtaNetBridgeWin32StopHelper(&helper, 1000);
-        return 8;
+        return 9;
     }
 
     if (MtaNetBridgeWin32EnsureHelper(&helper, argv[1], 0, 1500, 5000, 2) != 1 ||
@@ -64,14 +77,14 @@ int wmain(int argc, wchar_t** argv)
         helper.restart_count != 1)
     {
         MtaNetBridgeWin32StopHelper(&helper, 1000);
-        return 9;
+        return 10;
     }
 
     if (!MtaNetBridgeWin32PingHelper(&helper, 1500))
     {
         MtaNetBridgeWin32StopHelper(&helper, 1000);
-        return 10;
+        return 11;
     }
 
-    return MtaNetBridgeWin32StopHelper(&helper, 2000) ? 0 : 11;
+    return MtaNetBridgeWin32StopHelper(&helper, 2000) ? 0 : 12;
 }
