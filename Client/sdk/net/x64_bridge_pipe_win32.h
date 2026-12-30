@@ -145,6 +145,81 @@ static inline void MtaNetBridgeWin32Close(MtaNetBridgeWin32Pipe* pipe)
     }
 }
 
+/*
+ * Wait until a complete frame is buffered without blocking forever in
+ * ReadFile. A timeout or helper exit leaves the caller to close the pipe.
+ */
+static inline MtaNetBridgeIoResult MtaNetBridgeWin32ReadFrameTimeout(
+    MtaNetBridgeWin32Pipe* pipe,
+    HANDLE peer_process,
+    MtaNetBridgeFrameHeader* header,
+    uint8_t* payload,
+    uint32_t payload_capacity,
+    uint32_t timeout_ms)
+{
+    uint8_t wire_header[MTA_NET_BRIDGE_WIRE_HEADER_SIZE];
+    MtaNetBridgeFrameHeader decoded;
+    DWORD available = 0;
+    ULONGLONG deadline;
+    MtaNetBridgeIoResult result;
+
+    if (pipe == 0 || pipe->handle == INVALID_HANDLE_VALUE ||
+        pipe->handle == 0 || header == 0)
+        return MTA_NET_BRIDGE_IO_INVALID_ARGUMENT;
+
+    deadline = GetTickCount64() + timeout_ms;
+    for (;;)
+    {
+        if (!PeekNamedPipe(pipe->handle, 0, 0, 0, &available, 0))
+            return MTA_NET_BRIDGE_IO_TRANSPORT_ERROR;
+        if (available >= MTA_NET_BRIDGE_WIRE_HEADER_SIZE)
+            break;
+        if (peer_process != 0 &&
+            WaitForSingleObject(peer_process, 0) == WAIT_OBJECT_0)
+            return MTA_NET_BRIDGE_IO_TRANSPORT_ERROR;
+        if (GetTickCount64() >= deadline)
+            return MTA_NET_BRIDGE_IO_TRANSPORT_ERROR;
+        Sleep(5);
+    }
+
+    result = MtaNetBridgeReadExact(
+        MtaNetBridgeWin32Read, pipe, wire_header,
+        MTA_NET_BRIDGE_WIRE_HEADER_SIZE);
+    if (result != MTA_NET_BRIDGE_IO_OK)
+        return result;
+    if (!MtaNetBridgeDecodeHeader(
+            &decoded, wire_header, MTA_NET_BRIDGE_WIRE_HEADER_SIZE))
+        return MTA_NET_BRIDGE_IO_INVALID_HEADER;
+    if (decoded.payload_size > payload_capacity ||
+        (decoded.payload_size != 0 && payload == 0))
+        return MTA_NET_BRIDGE_IO_BUFFER_TOO_SMALL;
+
+    while (decoded.payload_size != 0)
+    {
+        if (!PeekNamedPipe(pipe->handle, 0, 0, 0, &available, 0))
+            return MTA_NET_BRIDGE_IO_TRANSPORT_ERROR;
+        if (available >= decoded.payload_size)
+            break;
+        if (peer_process != 0 &&
+            WaitForSingleObject(peer_process, 0) == WAIT_OBJECT_0)
+            return MTA_NET_BRIDGE_IO_TRANSPORT_ERROR;
+        if (GetTickCount64() >= deadline)
+            return MTA_NET_BRIDGE_IO_TRANSPORT_ERROR;
+        Sleep(5);
+    }
+
+    if (decoded.payload_size != 0)
+    {
+        result = MtaNetBridgeReadExact(
+            MtaNetBridgeWin32Read, pipe, payload, decoded.payload_size);
+        if (result != MTA_NET_BRIDGE_IO_OK)
+            return result;
+    }
+
+    *header = decoded;
+    return MTA_NET_BRIDGE_IO_OK;
+}
+
 #ifdef __cplusplus
 }
 #endif
