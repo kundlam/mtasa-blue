@@ -32,7 +32,7 @@ jobs:
   build-launch-chain:
     name: Build launcher and loader (x64), proxy (x86/x64)
     runs-on: windows-2025
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - name: Checkout
         uses: actions/checkout@v4
