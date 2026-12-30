@@ -95,7 +95,7 @@ int wmain(int argc, wchar_t** argv)
             MtaNetBridgeFrameHeader response;
             MtaNetBridgeIoResult io = MtaNetBridgeReadFrame(
                 MtaNetBridgeWin32Read, &pipe, &request,
-                payload, sizeof(payload));
+                payload, MTA_NET_BRIDGE_MAX_PAYLOAD);
             if (io != MTA_NET_BRIDGE_IO_OK || request.sequence <= last_sequence)
                 break;
             last_sequence = request.sequence;
@@ -122,7 +122,7 @@ int wmain(int argc, wchar_t** argv)
             }
 
             if (request.message_type == MTA_NET_BRIDGE_START_NETWORK &&
-                request.payload_size == 0)
+                request.payload_size == 0 && !network_started)
             {
                 network_started = 1;
                 result_payload[0] = 1;
@@ -135,7 +135,7 @@ int wmain(int argc, wchar_t** argv)
             }
 
             if (request.message_type == MTA_NET_BRIDGE_STOP_NETWORK &&
-                request.payload_size == 0)
+                request.payload_size == 0 && network_started)
             {
                 network_started = 0;
                 result_payload[0] = 1;
