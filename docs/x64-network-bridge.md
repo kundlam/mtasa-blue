@@ -73,9 +73,14 @@ zero. `MtaNetBridgeEncodeHeader` and `MtaNetBridgeDecodeHeader` serialize each
 field explicitly in little-endian order; callers must not write the native C
 struct directly to IPC. Decode requires all 24 header bytes and publishes the
 result only after validation. The encoder similarly rejects invalid headers
-and undersized output buffers. This remains a framing contract: transport,
-authentication, process startup, shared-memory queues and CNet method dispatch
-are not implemented yet.
+and undersized output buffers. The same header also provides exact-I/O frame
+helpers around a local read/write callback. They handle short transfers,
+reject zero-progress transport failures, validate the header before accepting
+a payload, enforce the caller's payload capacity, and publish the decoded
+header only after the complete frame has arrived. The callback is a local
+adapter and is never part of the wire format. This is a transport-neutral
+framing layer; the Windows named-pipe adapter, authentication, process startup,
+shared-memory queues and CNet method dispatch are not implemented yet.
 
 ## Candidate process architecture
 
