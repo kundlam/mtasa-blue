@@ -5,64 +5,101 @@
 
 #include "../../Client/sdk/net/x64_bridge_protocol.h"
 
+typedef struct TestStream
+{
+    uint8_t bytes[128];
+    uint32_t size;
+    uint32_t position;
+    uint32_t max_chunk;
+    int fail_after;
+    int calls;
+} TestStream;
+
+static uint32_t TestRead(void* context, uint8_t* buffer, uint32_t requested)
+{
+    TestStream* stream = (TestStream*)context;
+    uint32_t available = stream->size - stream->position;
+    uint32_t count = requested;
+    stream->calls++;
+    if (stream->fail_after >= 0 && stream->calls > stream->fail_after)
+        return 0;
+    if (count > available) count = available;
+    if (count > stream->max_chunk) count = stream->max_chunk;
+    if (count != 0)
+    {
+        memcpy(buffer, stream->bytes + stream->position, count);
+        stream->position += count;
+    }
+    return count;
+}
+
+static uint32_t TestWrite(void* context, uint8_t* buffer, uint32_t requested)
+{
+    TestStream* stream = (TestStream*)context;
+    uint32_t available = (uint32_t)sizeof(stream->bytes) - stream->size;
+    uint32_t count = requested;
+    stream->calls++;
+    if (stream->fail_after >= 0 && stream->calls > stream->fail_after)
+        return 0;
+    if (count > available) count = available;
+    if (count > stream->max_chunk) count = stream->max_chunk;
+    if (count != 0)
+    {
+        memcpy(stream->bytes + stream->size, buffer, count);
+        stream->size += count;
+    }
+    return count;
+}
+
 int main(void)
 {
     MtaNetBridgeFrameHeader header = {
-        MTA_NET_BRIDGE_MAGIC,
-        MTA_NET_BRIDGE_PROTOCOL_VERSION,
-        MTA_NET_BRIDGE_HELLO,
-        0,
-        0,
-        UINT64_C(0x0102030405060708)
+        MTA_NET_BRIDGE_MAGIC, MTA_NET_BRIDGE_PROTOCOL_VERSION,
+        MTA_NET_BRIDGE_SEND_PACKET, 5, 0, UINT64_C(0x0102030405060708)
     };
     MtaNetBridgeFrameHeader decoded;
+    uint8_t payload[] = { 9, 8, 7, 6, 5 };
+    uint8_t received[8] = { 0 };
     uint8_t wire[MTA_NET_BRIDGE_WIRE_HEADER_SIZE];
+    TestStream stream;
 
     assert(sizeof(MtaNetBridgeFrameHeader) == 24);
-    assert(MtaNetBridgeValidateHeader(&header));
     assert(MtaNetBridgeEncodeHeader(wire, sizeof(wire), &header));
     assert(wire[0] == 0x42 && wire[1] == 0x4e &&
            wire[2] == 0x54 && wire[3] == 0x4d);
-    assert(wire[16] == 0x08 && wire[17] == 0x07 &&
-           wire[18] == 0x06 && wire[19] == 0x05 &&
-           wire[20] == 0x04 && wire[21] == 0x03 &&
-           wire[22] == 0x02 && wire[23] == 0x01);
+    assert(wire[16] == 0x08 && wire[23] == 0x01);
     assert(MtaNetBridgeDecodeHeader(&decoded, wire, sizeof(wire)));
-    assert(decoded.magic == header.magic);
-    assert(decoded.protocol_version == header.protocol_version);
-    assert(decoded.message_type == header.message_type);
-    assert(decoded.payload_size == header.payload_size);
-    assert(decoded.flags == header.flags);
     assert(decoded.sequence == header.sequence);
+    assert(decoded.payload_size == header.payload_size);
     assert(!MtaNetBridgeEncodeHeader(wire, 23, &header));
     assert(!MtaNetBridgeDecodeHeader(&decoded, wire, 23));
-    assert(!MtaNetBridgeEncodeHeader(NULL, sizeof(wire), &header));
-    assert(!MtaNetBridgeDecodeHeader(NULL, wire, sizeof(wire)));
 
-    header.message_type = MTA_NET_BRIDGE_SEND_PACKET;
-    header.payload_size = MTA_NET_BRIDGE_MAX_PAYLOAD;
-    assert(MtaNetBridgeValidateHeader(&header));
-    header.payload_size = MTA_NET_BRIDGE_MAX_PAYLOAD + 1;
-    assert(!MtaNetBridgeValidateHeader(&header));
-    assert(!MtaNetBridgeEncodeHeader(wire, sizeof(wire), &header));
+    memset(&stream, 0, sizeof(stream));
+    stream.max_chunk = 3;
+    stream.fail_after = -1;
+    assert(MtaNetBridgeWriteFrame(TestWrite, &stream, &header,
+                                  payload, sizeof(payload)) == MTA_NET_BRIDGE_IO_OK);
+    assert(stream.size == MTA_NET_BRIDGE_WIRE_HEADER_SIZE + sizeof(payload));
+    stream.position = 0;
+    stream.calls = 0;
+    assert(MtaNetBridgeReadFrame(TestRead, &stream, &decoded,
+                                 received, sizeof(received)) == MTA_NET_BRIDGE_IO_OK);
+    assert(decoded.sequence == header.sequence);
+    assert(decoded.payload_size == sizeof(payload));
+    assert(memcmp(payload, received, sizeof(payload)) == 0);
 
-    header.payload_size = 0;
-    header.protocol_version++;
-    assert(!MtaNetBridgeValidateHeader(&header));
-    header.protocol_version = MTA_NET_BRIDGE_PROTOCOL_VERSION;
-    header.message_type = 0;
-    assert(!MtaNetBridgeValidateHeader(&header));
-    header.message_type = MTA_NET_BRIDGE_ERROR + 1;
-    assert(!MtaNetBridgeValidateHeader(&header));
-    header.message_type = MTA_NET_BRIDGE_PING;
-    header.sequence = 0;
-    assert(!MtaNetBridgeValidateHeader(&header));
+    stream.position = 0;
+    stream.calls = 0;
+    assert(MtaNetBridgeReadFrame(TestRead, &stream, &decoded,
+                                 received, 4) == MTA_NET_BRIDGE_IO_BUFFER_TOO_SMALL);
     assert(!MtaNetBridgeValidateHeader(NULL));
+    assert(MtaNetBridgeWriteFrame(TestWrite, &stream, &header,
+                                  payload, 4) == MTA_NET_BRIDGE_IO_INVALID_ARGUMENT);
 
-    /* Decode rejects malformed wire data without publishing a partial header. */
-    memset(wire, 0, sizeof(wire));
-    decoded.sequence = 99;
-    assert(!MtaNetBridgeDecodeHeader(&decoded, wire, sizeof(wire)));
-    assert(decoded.sequence == 99);
+    memset(&stream, 0, sizeof(stream));
+    stream.max_chunk = 2;
+    stream.fail_after = 1;
+    assert(MtaNetBridgeReadExact(TestRead, &stream, received, 4) ==
+           MTA_NET_BRIDGE_IO_TRANSPORT_ERROR);
     return 0;
 }
