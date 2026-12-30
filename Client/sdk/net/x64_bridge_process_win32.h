@@ -56,7 +56,6 @@ static inline int MtaNetBridgeWin32StartHelper(
 {
     wchar_t pipe_name[160];
     wchar_t command_line[32768];
-    uint8_t hello_nonce[8];
     uint8_t reply_payload[16];
     MtaNetBridgeFrameHeader hello;
     MtaNetBridgeFrameHeader reply;
@@ -66,10 +65,6 @@ static inline int MtaNetBridgeWin32StartHelper(
         return 0;
 
     MtaNetBridgeWin32ResetHelper(helper);
-    if (BCryptGenRandom(0, hello_nonce, sizeof(hello_nonce),
-            BCRYPT_USE_SYSTEM_PREFERRED_RNG) < 0)
-        return 0;
-
     _snwprintf_s(pipe_name, _countof(pipe_name), _TRUNCATE,
         L"\\\\.\\pipe\\MtaNetBridge-%lu-%llu",
         GetCurrentProcessId(), (unsigned long long)GetTickCount64());
@@ -109,7 +104,6 @@ static inline int MtaNetBridgeWin32StartHelper(
         goto fail;
 
     /* The helper's nonce is echoed to bind the reply to this connection. */
-    memcpy(reply_payload, reply_payload, 8);
     if (MtaNetBridgeWriteFrame(MtaNetBridgeWin32Write, &helper->pipe,
             &(MtaNetBridgeFrameHeader){
                 MTA_NET_BRIDGE_MAGIC,
