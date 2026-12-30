@@ -37,9 +37,9 @@ project "Client Core"
 
 	filter {}
 
-	-- The x64 Core will consume the versioned sa_modern module API through
-	-- this SDK. The current Core target remains x86-only until its legacy
-	-- CGame call sites are migrated.
+	-- The x64 Core consumes the versioned sa_modern module API through this
+	-- SDK. Legacy CGame and multiplayer paths are guarded in modern mode;
+	-- the x64 target remains under build and runtime validation.
 	filter "platforms:x64"
 		includedirs { "../sdk/game_sa_modern" }
 		links { "game_sa_modern_bridge" }
