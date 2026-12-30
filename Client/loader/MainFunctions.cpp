@@ -1879,8 +1879,7 @@ int LaunchGame(SString strCmdLine)
         return 5;
     }
     const SString mtaBinaryDirectory = PathJoin(strMTASAPath, "mta");
-    for (const auto& [libraryNameWide, libraryName] :
-         {std::pair{L"netc.dll", "netc.dll"}, std::pair{L"core.dll", "core.dll"}})
+    for (const char* libraryName : {"netc.dll", "core.dll"})
     {
         const WString libraryPath = FromUTF8(PathJoin(mtaBinaryDirectory, libraryName));
         DWORD libraryType = 0;
