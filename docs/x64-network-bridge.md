@@ -1,0 +1,103 @@
+# x64 client network-module bridge
+
+## Current constraint
+
+The client Core loads `netc.dll` dynamically through `InitNetInterface` and
+expects the `CNet` C++ virtual interface from `Client/sdk/net/CNet.h`.
+The normal `install_data` action downloads the client module as
+`Bin/MTA/netc.dll`; it does not select an x64 client build. The separate
+`net_64.dll` download is a server network module and must not be renamed to
+`netc.dll` or treated as ABI-compatible with the client module.
+
+The x64 Loader checks the PE machine type of both `core.dll` and `netc.dll`.
+It deliberately refuses to load the x86 client network module into the x64
+host. The x64 bootstrap artifact therefore contains only components that are
+actually built and verified as AMD64; it does not re-label or package the x86
+`netc.dll`.
+
+The client network implementation is distributed as a binary dependency, not
+as a build target in this repository. A current MTA developer discussion also
+reports using an out-of-process COM bridge to communicate with the 32-bit
+client DLL, with measurable latency/performance costs:
+https://forum.multitheftauto.com/topic/148783-netcdll-x64/
+
+## Required ABI surface
+
+The x64 Core expects the `CNet` interface in `Client/sdk/net/CNet.h`. The
+bridge cannot pass C++ objects, vtable pointers, callbacks, `SString`,
+`std::map`, or memory addresses across the process boundary. These must be
+represented by a versioned, pointer-free wire protocol.
+
+The surface includes:
+
+- Connection lifecycle: `StartNetwork`, `StopNetwork`, `IsReady`,
+  `IsConnected`, `DoPulse`, `Shutdown`, `Reset`.
+- Packet path: packet-handler registration, bitstream allocation and
+  deallocation, packet send, packet receive delivery.
+- Connection state: client port, connected host, ping, time, local IP,
+  serial, connection error, status, server bitstream version, revision/release.
+- Diagnostics and validation: statistics, packet stats, diagnostic status,
+  signature verification, file validation, timeout and extended error.
+- Binary files and crash reporting: binary-file allocation, dump encryption,
+  script deobfuscation, crash notification, socket send.
+- HTTP downloads: queue, process, cancel, progress, result data, headers,
+  request options and completion callbacks.
+
+The packet path also depends on `NetBitStreamInterface` and the HTTP manager
+interface in `Shared/sdk/net/`. The bridge must preserve packet bytes and
+ordering semantics exactly; it must not serialize raw pointers or C++ object
+layouts.
+
+## Candidate process architecture
+
+1. Keep the MTA Core, modern game module, renderer and gameplay callbacks in
+   the x64 host.
+2. Run a small dedicated x86 helper process that loads the official x86
+   `netc.dll` and owns its `CNet` instance.
+3. Build an x64 `netc.dll` compatibility module exporting the same initializer
+   and compatibility-check entry points expected by `CCore::CreateNetwork`.
+   It implements the existing CNet ABI locally and forwards operations to
+   the helper.
+4. Use a versioned named-pipe control channel for process startup, handshake,
+   shutdown and low-frequency control. Use shared-memory queues plus events
+   for packet payloads and high-frequency traffic; avoid one synchronous
+   cross-process round trip for every bitstream operation.
+5. Keep all MTA callbacks on the x64 Core thread. The IPC worker only validates
+   and queues messages; the Core drains the queue during its normal pulse.
+6. Represent bitstreams as local x64 byte buffers. SendPacket transmits the
+   packet ID, priority, reliability, ordering mode and a bounded byte payload.
+   Received packets are reconstructed as local bitstreams before invoking
+   the registered packet handler.
+7. Give every request a sequence number and bounded payload length. Define
+   explicit timeout, cancellation, disconnect and helper-crash behavior.
+   Reject unknown protocol versions and malformed lengths.
+
+## Implementation gates
+
+- First prove helper startup, version negotiation, shutdown and crash recovery
+  without loading `netc.dll`.
+- Then bridge only connection lifecycle and a small echo-packet test using a
+  fake x86 backend.
+- Add the real `netc.dll` backend only after the transport test is stable.
+- Implement packet send/receive and statistics before enabling any MTA
+  multiplayer startup.
+- Implement HTTP download and binary-file interfaces separately; do not report
+  the client as playable while resource downloads or callbacks are stubbed.
+- Measure packet throughput, latency, CPU usage and queue pressure against a
+  native x86 client baseline before adopting the bridge.
+
+## Non-goals
+
+- Do not load x86 `netc.dll` into the x64 host.
+- Do not substitute server-side `net_64.dll` for the client module.
+- Do not forward raw process pointers, C++ vtables or STL containers.
+- Do not call Core callbacks directly from the IPC worker thread.
+- Do not remove the Loader's PE architecture validation until a genuine x64
+  client network implementation is available.
+
+## Current status
+
+The x64 Core build is now included in the bootstrap workflow, but CI has not
+yet supplied a verified successful run. The modern host bridge and game module
+remain a foundation rather than a playable MTA client. The x86 client network
+module is the next major architecture blocker after Core compilation.
