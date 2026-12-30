@@ -262,6 +262,10 @@ static inline int MtaNetBridgeWin32PingHelper(
     return 0;
 }
 
+static inline int MtaNetBridgeWin32StopHelper(
+    MtaNetBridgeWin32Helper* helper,
+    uint32_t shutdown_timeout_ms);
+
 /*
  * Keeps a healthy helper, otherwise reaps the failed process and performs a
  * bounded fresh handshake. A new process always receives a new session token
@@ -329,9 +333,13 @@ static inline int MtaNetBridgeWin32FakeNetworkStart(MtaNetBridgeWin32Helper* hel
         helper->state = MTA_NET_BRIDGE_DEGRADED;
         return 0;
     }
-    return response.message_type == MTA_NET_BRIDGE_RESULT &&
+    if (response.message_type == MTA_NET_BRIDGE_RESULT &&
         response.sequence == request.sequence && response.payload_size == 1 &&
-        result == 1;
+        result == 1)
+        return 1;
+    helper->connected = 0;
+    helper->state = MTA_NET_BRIDGE_DEGRADED;
+    return 0;
 }
 
 static inline int MtaNetBridgeWin32FakeNetworkStop(MtaNetBridgeWin32Helper* helper)
@@ -386,9 +394,13 @@ static inline int MtaNetBridgeWin32FakeSendPacket(
         helper->state = MTA_NET_BRIDGE_DEGRADED;
         return 0;
     }
-    return response.message_type == MTA_NET_BRIDGE_PACKET_RECEIVED &&
+    if (response.message_type == MTA_NET_BRIDGE_PACKET_RECEIVED &&
         response.sequence == request.sequence &&
-        response.payload_size == packet_size;
+        response.payload_size == packet_size)
+        return 1;
+    helper->connected = 0;
+    helper->state = MTA_NET_BRIDGE_DEGRADED;
+    return 0;
 }
 
 /* Sends SHUTDOWN, waits, and forcibly reaps a helper that ignores it. */
