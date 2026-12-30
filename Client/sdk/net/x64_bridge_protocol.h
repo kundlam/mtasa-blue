@@ -32,6 +32,91 @@ typedef enum MtaNetBridgeMessageType
 } MtaNetBridgeMessageType;
 
 /*
+ * Canonical SEND_PACKET metadata prefix. Packet bytes follow this 8-byte
+ * prefix. Values mirror the source NetPacketPriority, NetPacketReliability
+ * and ePacketOrdering enums without exposing compiler enum layouts.
+ */
+#define MTA_NET_BRIDGE_PACKET_METADATA_SIZE UINT32_C(8)
+#define MTA_NET_BRIDGE_PACKET_PRIORITY_COUNT UINT8_C(3)
+#define MTA_NET_BRIDGE_PACKET_RELIABILITY_COUNT UINT8_C(5)
+#define MTA_NET_BRIDGE_PACKET_ORDERING_COUNT UINT8_C(4)
+#define MTA_NET_BRIDGE_INVALID_PACKET_ID UINT8_C(255)
+
+typedef struct MtaNetBridgePacketMetadata
+{
+    uint8_t packet_id;
+    uint8_t priority;
+    uint8_t reliability;
+    uint8_t ordering;
+    uint32_t bit_count;
+} MtaNetBridgePacketMetadata;
+
+static inline int MtaNetBridgeEncodePacketMetadata(
+    uint8_t* output,
+    uint32_t output_capacity,
+    const MtaNetBridgePacketMetadata* metadata)
+{
+    if (output == 0 || metadata == 0 ||
+        output_capacity < MTA_NET_BRIDGE_PACKET_METADATA_SIZE ||
+        metadata->packet_id == MTA_NET_BRIDGE_INVALID_PACKET_ID ||
+        metadata->priority >= MTA_NET_BRIDGE_PACKET_PRIORITY_COUNT ||
+        metadata->reliability >= MTA_NET_BRIDGE_PACKET_RELIABILITY_COUNT ||
+        metadata->ordering >= MTA_NET_BRIDGE_PACKET_ORDERING_COUNT ||
+        metadata->bit_count >
+            (MTA_NET_BRIDGE_MAX_PAYLOAD - MTA_NET_BRIDGE_PACKET_METADATA_SIZE) * 8u)
+        return 0;
+
+    output[0] = metadata->packet_id;
+    output[1] = metadata->priority;
+    output[2] = metadata->reliability;
+    output[3] = metadata->ordering;
+    MtaNetBridgeWriteU32LE(output + 4, metadata->bit_count);
+    return 1;
+}
+
+static inline int MtaNetBridgeDecodePacketMetadata(
+    MtaNetBridgePacketMetadata* metadata,
+    const uint8_t* payload,
+    uint32_t payload_size)
+{
+    MtaNetBridgePacketMetadata decoded;
+    uint32_t data_bytes;
+    uint32_t used_bits_in_last_byte;
+
+    if (metadata == 0 || payload == 0 ||
+        payload_size < MTA_NET_BRIDGE_PACKET_METADATA_SIZE)
+        return 0;
+
+    decoded.packet_id = payload[0];
+    decoded.priority = payload[1];
+    decoded.reliability = payload[2];
+    decoded.ordering = payload[3];
+    decoded.bit_count = MtaNetBridgeReadU32LE(payload + 4);
+    if (decoded.packet_id == MTA_NET_BRIDGE_INVALID_PACKET_ID ||
+        decoded.priority >= MTA_NET_BRIDGE_PACKET_PRIORITY_COUNT ||
+        decoded.reliability >= MTA_NET_BRIDGE_PACKET_RELIABILITY_COUNT ||
+        decoded.ordering >= MTA_NET_BRIDGE_PACKET_ORDERING_COUNT ||
+        decoded.bit_count >
+            (MTA_NET_BRIDGE_MAX_PAYLOAD - MTA_NET_BRIDGE_PACKET_METADATA_SIZE) * 8u)
+        return 0;
+
+    data_bytes = (decoded.bit_count + 7u) / 8u;
+    if (payload_size != MTA_NET_BRIDGE_PACKET_METADATA_SIZE + data_bytes)
+        return 0;
+
+    used_bits_in_last_byte = decoded.bit_count & 7u;
+    if (data_bytes != 0 && used_bits_in_last_byte != 0)
+    {
+        uint8_t unused_mask = (uint8_t)~((1u << used_bits_in_last_byte) - 1u);
+        if ((payload[payload_size - 1] & unused_mask) != 0)
+            return 0;
+    }
+
+    *metadata = decoded;
+    return 1;
+}
+
+/*
  * Serialized immediately before the payload. All integer fields use
  * little-endian byte order, matching Windows x86/x64. The header is exactly
  * 24 bytes on every supported compiler and architecture.
