@@ -1878,6 +1878,20 @@ int LaunchGame(SString strCmdLine)
             _E("CL50"), "modern-host-architecture");
         return 5;
     }
+    const SString mtaBinaryDirectory = PathJoin(strMTASAPath, "mta");
+    for (const wchar_t* libraryName : {L"netc.dll", L"core.dll"})
+    {
+        const WString libraryPath = FromUTF8(PathJoin(mtaBinaryDirectory, UTF8FromWide(libraryName)));
+        DWORD libraryType = 0;
+        if (!GetBinaryTypeW(libraryPath.c_str(), &libraryType) || libraryType != SCS_64BIT_BINARY)
+        {
+            WriteDebugEvent(SString("Loader - Missing or non-x64 MTA runtime library: %s", UTF8FromWide(libraryName).c_str()));
+            DisplayErrorMessageBox(
+                SString(_("The MTA x64 runtime library is missing or has the wrong architecture: %s"), UTF8FromWide(libraryName).c_str()),
+                _E("CL50"), "modern-runtime-architecture");
+            return 5;
+        }
+    }
 #endif
 
     SetDllDirectory(PathJoin(strMTASAPath, "mta"));
