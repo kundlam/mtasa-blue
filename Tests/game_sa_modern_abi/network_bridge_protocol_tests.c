@@ -62,6 +62,9 @@ int main(void)
     uint8_t received[8] = { 0 };
     uint8_t wire[MTA_NET_BRIDGE_WIRE_HEADER_SIZE];
     TestStream stream;
+    MtaNetBridgePacketMetadata packet_metadata = { 42, 0, 3, 2, 13 };
+    MtaNetBridgePacketMetadata decoded_metadata;
+    uint8_t packet_payload[MTA_NET_BRIDGE_PACKET_METADATA_SIZE + 2] = { 0 };
 
     assert(sizeof(MtaNetBridgeFrameHeader) == 24);
     assert(MtaNetBridgeEncodeHeader(wire, sizeof(wire), &header));
@@ -95,6 +98,28 @@ int main(void)
     assert(!MtaNetBridgeValidateHeader(NULL));
     assert(MtaNetBridgeWriteFrame(TestWrite, &stream, &header,
                                   payload, 4) == MTA_NET_BRIDGE_IO_INVALID_ARGUMENT);
+
+    assert(MtaNetBridgeEncodePacketMetadata(packet_payload,
+        sizeof(packet_payload), &packet_metadata));
+    packet_payload[8] = 0x5a;
+    packet_payload[9] = 0x07; /* 13 bits: only the low five bits are used. */
+    assert(MtaNetBridgeDecodePacketMetadata(&decoded_metadata,
+        packet_payload, sizeof(packet_payload)));
+    assert(decoded_metadata.packet_id == packet_metadata.packet_id);
+    assert(decoded_metadata.priority == packet_metadata.priority);
+    assert(decoded_metadata.reliability == packet_metadata.reliability);
+    assert(decoded_metadata.ordering == packet_metadata.ordering);
+    assert(decoded_metadata.bit_count == packet_metadata.bit_count);
+
+    packet_payload[9] = 0x87; /* Non-canonical unused high bits. */
+    assert(!MtaNetBridgeDecodePacketMetadata(&decoded_metadata,
+        packet_payload, sizeof(packet_payload)));
+    packet_payload[9] = 0x07;
+    assert(!MtaNetBridgeDecodePacketMetadata(&decoded_metadata,
+        packet_payload, sizeof(packet_payload) - 1));
+    packet_metadata.packet_id = MTA_NET_BRIDGE_INVALID_PACKET_ID;
+    assert(!MtaNetBridgeEncodePacketMetadata(packet_payload,
+        sizeof(packet_payload), &packet_metadata));
 
     memset(&stream, 0, sizeof(stream));
     stream.max_chunk = 2;
