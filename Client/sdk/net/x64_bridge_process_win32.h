@@ -59,6 +59,7 @@ static inline int MtaNetBridgeWin32StartHelper(
     uint8_t reply_payload[16];
     MtaNetBridgeFrameHeader hello;
     MtaNetBridgeFrameHeader reply;
+    MtaNetBridgeFrameHeader hello_reply;
     DWORD wait_result;
 
     if (helper == 0 || helper_path == 0 || helper_path[0] == L'\0')
@@ -105,15 +106,14 @@ static inline int MtaNetBridgeWin32StartHelper(
         goto fail;
 
     /* The helper's nonce is echoed to bind the reply to this connection. */
+    hello_reply.magic = MTA_NET_BRIDGE_MAGIC;
+    hello_reply.protocol_version = MTA_NET_BRIDGE_PROTOCOL_VERSION;
+    hello_reply.message_type = MTA_NET_BRIDGE_HELLO_REPLY;
+    hello_reply.payload_size = sizeof(reply_payload);
+    hello_reply.flags = 0;
+    hello_reply.sequence = 1;
     if (MtaNetBridgeWriteFrame(MtaNetBridgeWin32Write, &helper->pipe,
-            &(MtaNetBridgeFrameHeader){
-                MTA_NET_BRIDGE_MAGIC,
-                MTA_NET_BRIDGE_PROTOCOL_VERSION,
-                MTA_NET_BRIDGE_HELLO_REPLY,
-                sizeof(reply_payload),
-                0,
-                1
-            }, reply_payload, sizeof(reply_payload)) != MTA_NET_BRIDGE_IO_OK)
+            &hello_reply, reply_payload, sizeof(reply_payload)) != MTA_NET_BRIDGE_IO_OK)
         goto fail;
 
     helper->session_nonce = MtaNetBridgeReadU64LE(reply_payload + 8);
