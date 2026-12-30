@@ -5,6 +5,7 @@ on:
     branches:
       - dev/x64-client-port
     paths:
+      - "Client/sdk/net/**"
       - "Client/sdk/game_sa_modern/**"
       - "Client/game_sa_modern/**"
       - "Client/core/**"
