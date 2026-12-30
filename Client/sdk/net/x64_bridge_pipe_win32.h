@@ -98,13 +98,14 @@ static inline int MtaNetBridgeWin32AcceptTimeout(
     for (;;)
     {
         BOOL connected = ConnectNamedPipe(pipe->handle, 0);
-        if (connected || GetLastError() == ERROR_PIPE_CONNECTED)
+        DWORD connect_error = connected ? ERROR_SUCCESS : GetLastError();
+        if (connected || connect_error == ERROR_PIPE_CONNECTED)
         {
             mode = PIPE_READMODE_BYTE | PIPE_WAIT;
             return SetNamedPipeHandleState(pipe->handle, &mode, 0, 0) != FALSE;
         }
 
-        if (GetLastError() != ERROR_PIPE_LISTENING)
+        if (connect_error != ERROR_PIPE_LISTENING)
             return 0;
         if (helper_process != 0 &&
             WaitForSingleObject(helper_process, 0) == WAIT_OBJECT_0)
