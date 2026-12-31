@@ -148,8 +148,12 @@ int wmain(int argc, wchar_t** argv)
             }
 
             if (request.message_type == MTA_NET_BRIDGE_SEND_PACKET &&
-                network_started && request.payload_size > 0)
+                network_started && request.payload_size >= MTA_NET_BRIDGE_PACKET_METADATA_SIZE)
             {
+                MtaNetBridgePacketMetadata metadata;
+                if (!MtaNetBridgeDecodePacketMetadata(
+                        &metadata, payload, request.payload_size))
+                    break;
                 response.message_type = MTA_NET_BRIDGE_PACKET_RECEIVED;
                 response.payload_size = request.payload_size;
                 if (MtaNetBridgeWriteFrame(MtaNetBridgeWin32Write, &pipe,
