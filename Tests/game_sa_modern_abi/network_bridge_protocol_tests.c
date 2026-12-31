@@ -62,7 +62,7 @@ int main(void)
     uint8_t received[8] = { 0 };
     uint8_t wire[MTA_NET_BRIDGE_WIRE_HEADER_SIZE];
     TestStream stream;
-    MtaNetBridgePacketMetadata packet_metadata = { 42, 0, 3, 2, 13 };
+    MtaNetBridgePacketMetadata packet_metadata = { 42, 0, 3, 2, 13, 0x30 };
     MtaNetBridgePacketMetadata decoded_metadata;
     uint8_t packet_payload[MTA_NET_BRIDGE_PACKET_METADATA_SIZE + 2] = { 0 };
     uint8_t start_payload[MTA_NET_BRIDGE_START_FIXED_SIZE + 32];
@@ -130,6 +130,7 @@ int main(void)
     assert(decoded_metadata.reliability == packet_metadata.reliability);
     assert(decoded_metadata.ordering == packet_metadata.ordering);
     assert(decoded_metadata.bit_count == packet_metadata.bit_count);
+    assert(decoded_metadata.bitstream_version == packet_metadata.bitstream_version);
 
     packet_payload[9] = 0x87; /* Non-canonical unused high bits. */
     assert(!MtaNetBridgeDecodePacketMetadata(&decoded_metadata,
@@ -137,6 +138,10 @@ int main(void)
     packet_payload[9] = 0x07;
     assert(!MtaNetBridgeDecodePacketMetadata(&decoded_metadata,
         packet_payload, sizeof(packet_payload) - 1));
+    packet_metadata.bitstream_version = 0;
+    assert(!MtaNetBridgeEncodePacketMetadata(packet_payload,
+        sizeof(packet_payload), &packet_metadata));
+    packet_metadata.bitstream_version = 0x30;
     packet_metadata.packet_id = MTA_NET_BRIDGE_INVALID_PACKET_ID;
     assert(!MtaNetBridgeEncodePacketMetadata(packet_payload,
         sizeof(packet_payload), &packet_metadata));
