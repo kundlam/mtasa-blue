@@ -121,8 +121,10 @@ int main(void)
 
     assert(MtaNetBridgeEncodePacketMetadata(packet_payload,
         sizeof(packet_payload), &packet_metadata));
-    packet_payload[8] = 0x5a;
-    packet_payload[9] = 0x07; /* 13 bits: only the low five bits are used. */
+    packet_payload[8] = 0x30;
+    packet_payload[9] = 0x00; /* Bitstream version 0x0030. */
+    packet_payload[10] = 0x5a;
+    packet_payload[11] = 0x07; /* 13 bits: only the low five bits are used. */
     assert(MtaNetBridgeDecodePacketMetadata(&decoded_metadata,
         packet_payload, sizeof(packet_payload)));
     assert(decoded_metadata.packet_id == packet_metadata.packet_id);
@@ -132,10 +134,10 @@ int main(void)
     assert(decoded_metadata.bit_count == packet_metadata.bit_count);
     assert(decoded_metadata.bitstream_version == packet_metadata.bitstream_version);
 
-    packet_payload[9] = 0x87; /* Non-canonical unused high bits. */
+    packet_payload[11] = 0x87; /* Non-canonical unused high bits. */
     assert(!MtaNetBridgeDecodePacketMetadata(&decoded_metadata,
         packet_payload, sizeof(packet_payload)));
-    packet_payload[9] = 0x07;
+    packet_payload[11] = 0x07;
     assert(!MtaNetBridgeDecodePacketMetadata(&decoded_metadata,
         packet_payload, sizeof(packet_payload) - 1));
     packet_metadata.bitstream_version = 0;
