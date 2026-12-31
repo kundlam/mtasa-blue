@@ -121,6 +121,21 @@ int wmain(int argc, wchar_t** argv)
                 continue;
             }
 
+            if (request.message_type == MTA_NET_BRIDGE_SET_FAKE_LAG)
+            {
+                MtaNetBridgeFakeLag settings;
+                if (!MtaNetBridgeDecodeFakeLag(
+                        &settings, payload, request.payload_size))
+                    break;
+                result_payload[0] = 1;
+                response.message_type = MTA_NET_BRIDGE_RESULT;
+                response.payload_size = sizeof(result_payload);
+                if (MtaNetBridgeWriteFrame(MtaNetBridgeWin32Write, &pipe,
+                        &response, result_payload, sizeof(result_payload)) != MTA_NET_BRIDGE_IO_OK)
+                    break;
+                continue;
+            }
+
             if (request.message_type == MTA_NET_BRIDGE_START_NETWORK &&
                 !network_started)
             {
