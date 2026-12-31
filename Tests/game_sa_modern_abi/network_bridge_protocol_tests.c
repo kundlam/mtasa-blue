@@ -65,6 +65,9 @@ int main(void)
     MtaNetBridgePacketMetadata packet_metadata = { 42, 0, 3, 2, 13 };
     MtaNetBridgePacketMetadata decoded_metadata;
     uint8_t packet_payload[MTA_NET_BRIDGE_PACKET_METADATA_SIZE + 2] = { 0 };
+    uint8_t start_payload[MTA_NET_BRIDGE_START_FIXED_SIZE + 32];
+    uint32_t start_payload_size = 0;
+    MtaNetBridgeStartNetwork decoded_start;
 
     assert(sizeof(MtaNetBridgeFrameHeader) == 24);
     assert(MtaNetBridgeEncodeHeader(wire, sizeof(wire), &header));
@@ -98,6 +101,20 @@ int main(void)
     assert(!MtaNetBridgeValidateHeader(NULL));
     assert(MtaNetBridgeWriteFrame(TestWrite, &stream, &header,
                                   payload, 4) == MTA_NET_BRIDGE_IO_INVALID_ARGUMENT);
+
+    assert(MtaNetBridgeEncodeStartNetwork(start_payload,
+        sizeof(start_payload), "127.0.0.1", 22003, 1, &start_payload_size));
+    assert(MtaNetBridgeDecodeStartNetwork(&decoded_start,
+        start_payload, start_payload_size));
+    assert(strcmp(decoded_start.host, "127.0.0.1") == 0);
+    assert(decoded_start.port == 22003 && decoded_start.packet_tag == 1);
+    assert(!MtaNetBridgeEncodeStartNetwork(start_payload,
+        sizeof(start_payload), "bad host", 22003, 0, &start_payload_size));
+    assert(!MtaNetBridgeEncodeStartNetwork(start_payload,
+        sizeof(start_payload), "127.0.0.1", 0, 0, &start_payload_size));
+    start_payload[ start_payload_size - 1 ] = 2;
+    assert(!MtaNetBridgeDecodeStartNetwork(&decoded_start,
+        start_payload, start_payload_size));
 
     assert(MtaNetBridgeEncodePacketMetadata(packet_payload,
         sizeof(packet_payload), &packet_metadata));
