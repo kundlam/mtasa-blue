@@ -63,6 +63,7 @@ static inline int MtaNetBridgeValidateHeader(const MtaNetBridgeFrameHeader* head
 
     if (header->magic != MTA_NET_BRIDGE_MAGIC ||
         header->protocol_version != MTA_NET_BRIDGE_PROTOCOL_VERSION ||
+        header->flags != 0 ||
         !MtaNetBridgeIsKnownMessageType(header->message_type) ||
         header->payload_size > MTA_NET_BRIDGE_MAX_PAYLOAD ||
         header->sequence == 0)
