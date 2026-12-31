@@ -46,12 +46,14 @@ all integer fields are little-endian and all reserved fields must be zero.
 ### START_NETWORK
 
 - `server_host_length`: u16 byte count, 1..255.
-- `server_host`: UTF-8 bytes, no terminating NUL.
+- `server_host`: 1..255 printable ASCII bytes, no terminating NUL (DNS
+  names should use their ASCII/IDNA form).
 - `server_port`: u16.
 - `packet_tag_enabled`: u8, only 0 or 1.
 
-The helper must reject malformed UTF-8, embedded NUL, invalid port zero and
-payloads whose exact length does not match the prefix fields. The current fake
+The helper must reject whitespace/control bytes, embedded NUL, invalid port
+zero, invalid packet-tag flags and payloads whose exact length does not match
+the prefix fields. The current fake
 backend's zero-length START_NETWORK is a test-only form and must be replaced
 before real networking is enabled.
 
