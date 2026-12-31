@@ -107,6 +107,36 @@ struct MtaNetBridgeBitStreamSnapshot
         return true;
     }
 
+    /*
+     * Decode an owned receive payload. Metadata and snapshot are published
+     * only after the complete packet has passed wire validation and the data
+     * copy has succeeded. Existing output values survive malformed input.
+     */
+    static bool DecodePacketPayload(const std::uint8_t* payload,
+                                    std::uint32_t payload_size,
+                                    MtaNetBridgePacketMetadata* metadata_out,
+                                    MtaNetBridgeBitStreamSnapshot* snapshot_out)
+    {
+        if (payload == nullptr || metadata_out == nullptr || snapshot_out == nullptr)
+            return false;
+
+        MtaNetBridgePacketMetadata decoded{};
+        if (!MtaNetBridgeDecodePacketMetadata(&decoded, payload, payload_size))
+            return false;
+
+        MtaNetBridgeBitStreamSnapshot snapshot;
+        const std::uint32_t data_bytes = (decoded.bit_count + 7u) / 8u;
+        if (!snapshot.CaptureRaw(payload + kMetadataBytes, decoded.bit_count,
+                                 decoded.bitstream_version))
+            return false;
+        if (snapshot.bytes.size() != data_bytes)
+            return false;
+
+        *metadata_out = decoded;
+        *snapshot_out = std::move(snapshot);
+        return true;
+    }
+
     bool IsValid() const
     {
         if (bitstream_version == 0 || bit_count > kMaxDataBytes * 8u)
