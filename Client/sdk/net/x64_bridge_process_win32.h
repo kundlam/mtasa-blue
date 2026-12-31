@@ -411,6 +411,70 @@ static inline int MtaNetBridgeWin32FakeSendPacket(
     return 0;
 }
 
+/*
+ * Send a packet using the canonical metadata prefix followed by packed bits.
+ * The fake backend echoes the complete wire payload for round-trip testing.
+ */
+static inline int MtaNetBridgeWin32FakeSendPacketWithMetadata(
+    MtaNetBridgeWin32Helper* helper,
+    const MtaNetBridgePacketMetadata* metadata,
+    const uint8_t* packet_data,
+    uint32_t packet_data_size,
+    uint8_t* received_data,
+    uint32_t received_capacity)
+{
+    uint8_t* payload;
+    uint8_t* response_payload;
+    uint32_t payload_size;
+    MtaNetBridgePacketMetadata echoed;
+    int success = 0;
+
+    if (helper == 0 || metadata == 0 || packet_data == 0 ||
+        received_data == 0 || packet_data_size == 0 ||
+        packet_data_size > MTA_NET_BRIDGE_MAX_PAYLOAD -
+            MTA_NET_BRIDGE_PACKET_METADATA_SIZE ||
+        received_capacity < packet_data_size)
+        return 0;
+
+    payload_size = MTA_NET_BRIDGE_PACKET_METADATA_SIZE + packet_data_size;
+    payload = (uint8_t*)malloc(payload_size);
+    response_payload = (uint8_t*)malloc(payload_size);
+    if (payload == 0 || response_payload == 0)
+        goto cleanup;
+
+    if (!MtaNetBridgeEncodePacketMetadata(payload,
+            payload_size, metadata))
+        goto cleanup;
+
+    if ((metadata->bit_count + 7u) / 8u != packet_data_size)
+        goto cleanup;
+
+    memcpy(payload + MTA_NET_BRIDGE_PACKET_METADATA_SIZE,
+        packet_data, packet_data_size);
+    if (!MtaNetBridgeWin32FakeSendPacket(helper, payload, payload_size,
+            response_payload, payload_size))
+        goto cleanup;
+
+    if (!MtaNetBridgeDecodePacketMetadata(&echoed,
+            response_payload, payload_size) ||
+        echoed.packet_id != metadata->packet_id ||
+        echoed.priority != metadata->priority ||
+        echoed.reliability != metadata->reliability ||
+        echoed.ordering != metadata->ordering ||
+        echoed.bit_count != metadata->bit_count)
+        goto cleanup;
+
+    memcpy(received_data,
+        response_payload + MTA_NET_BRIDGE_PACKET_METADATA_SIZE,
+        packet_data_size);
+    success = 1;
+
+cleanup:
+    free(payload);
+    free(response_payload);
+    return success;
+}
+
 /* Sends SHUTDOWN, waits, and forcibly reaps a helper that ignores it. */
 static inline int MtaNetBridgeWin32StopHelper(
     MtaNetBridgeWin32Helper* helper,
