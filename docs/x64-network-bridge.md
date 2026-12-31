@@ -90,7 +90,8 @@ The Windows-only x64 integration test launches the separately built x86
 helper and exercises the real two-process named-pipe boundary. It currently
 covers:
 1. handshake and repeated PING/PONG;
-2. ready/connected state queries before start, after start and after stop;
+2. ready/connected state queries before start, after start, after stop and
+   after helper restart (including reset of the fake network state);
 3. fake-lag payload validation and acknowledgement;
 4. endpoint payload validation for START_NETWORK;
 5. a binary packet round trip with packet ID, delivery settings, bit count
