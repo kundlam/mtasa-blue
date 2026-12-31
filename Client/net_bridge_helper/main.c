@@ -122,8 +122,12 @@ int wmain(int argc, wchar_t** argv)
             }
 
             if (request.message_type == MTA_NET_BRIDGE_START_NETWORK &&
-                request.payload_size == 0 && !network_started)
+                !network_started)
             {
+                MtaNetBridgeStartNetwork start_request;
+                if (!MtaNetBridgeDecodeStartNetwork(
+                        &start_request, payload, request.payload_size))
+                    break;
                 network_started = 1;
                 result_payload[0] = 1;
                 response.message_type = MTA_NET_BRIDGE_RESULT;
