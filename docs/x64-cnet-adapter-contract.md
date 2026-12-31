@@ -65,6 +65,8 @@ deliberately retained in both endpoints.
 
 ### SEND_PACKET
 
+The metadata prefix is exactly 10 bytes; packet data immediately follows it.
+
 - `packet_id`: u8.
 - `priority`: u8, validated against the source enum range.
 - `reliability`: u8, validated against the source enum range.
@@ -73,9 +75,9 @@ deliberately retained in both endpoints.
 - `bitstream_version`: u16, copied from `NetBitStreamInterface::Version()`.
 - `packet_data`: exactly ceil(bit_count / 8) bytes.
 
-Reject bit counts that exceed the payload cap, nonzero unused high bits in the
-last byte if the bitstream contract requires canonical padding, unknown enum
-values, and inconsistent payload lengths. The response/event uses
+Reject bit counts that exceed the payload cap, zero bitstream versions,
+nonzero unused high bits in the last byte, unknown enum values, and
+inconsistent payload lengths. The response/event uses
 PACKET_RECEIVED and preserves the original sequence or carries an explicitly
 documented correlation ID.
 
