@@ -64,7 +64,7 @@ int wmain(int argc, wchar_t** argv)
         if (!MtaNetBridgeWin32FakeNetworkStartAt(&helper, "127.0.0.1", 22003, 1))
         {
             MtaNetBridgeWin32StopHelper(&helper, 1000);
-            return 6;
+            return 7;
         }
         {
             int ready = 0;
