@@ -172,7 +172,85 @@ deliberately, verifies that recovery establishes a new session, and sends a
 post-restart heartbeat. This test still requires a successful Windows Actions
 run before runtime behavior can be considered verified.
 
-## Fake network lifecycle and packet-path proof
+The fake SEND_PACKET path now requires the canonical packet metadata prefix
+defined in `x64_bridge_protocol.h`. The process integration test sends a
+binary 128-bit packet with explicit ID/priority/reliability/ordering metadata,
+checks the returned bytes, and verifies that invalid packet IDs and enum
+values are rejected by the x64 wrapper before transmission.
+
+
+The helper now implements a deliberately isolated fake backend. A zero-length
+`START_NETWORK` or `STOP_NETWORK` request receives a one-byte successful
+`RESULT`. Once started, `SEND_PACKET` returns the exact payload as
+`PACKET_RECEIVED`, preserving the request sequence and enforcing the protocol
+payload ceiling. Requests in an invalid backend state are rejected by closing
+the helper session. The x64 integration test exercises start, binary packet
+echo (including zero and high-bit bytes), stop, then deliberately crashes and
+restarts the helper and verifies a fresh heartbeat. This is a transport and
+state-machine proof only; it is not a real network connection and does not
+load or emulate the official `netc.dll`.
+
+The detailed CNet method-group mapping, bitstream ownership rules and
+proposed packet metadata contract are documented in
+[`docs/x64-cnet-adapter-contract.md`](x64-cnet-adapter-contract.md).
+
+## Candidate process architecture
+
+1. Keep the MTA Core, modern game module, renderer and gameplay callbacks in
+   the x64 host.
+2. Run a small dedicated x86 helper process that loads the official x86
+   `netc.dll` and owns its `CNet` instance.
+3. Build an x64 `netc.dll` compatibility module exporting the same initializer
+   and compatibility-check entry points expected by `CCore::CreateNetwork`.
+   It implements the existing CNet ABI locally and forwards operations to
+   the helper.
+4. Use a versioned named-pipe control channel for process startup, handshake,
+   shutdown and low-frequency control. Use shared-memory queues plus events
+   for packet payloads and high-frequency traffic; avoid one synchronous
+   cross-process round trip for every bitstream operation.
+5. Keep all MTA callbacks on the x64 Core thread. The IPC worker only validates
+   and queues messages; the Core drains the queue during its normal pulse.
+6. Represent bitstreams as local x64 byte buffers. SendPacket transmits the
+   packet ID, priority, reliability, ordering mode and a bounded byte payload.
+   Received packets are reconstructed as local bitstreams before invoking
+   the registered packet handler.
+7. Give every request a sequence number and bounded payload length. Define
+   explicit timeout, cancellation, disconnect and helper-crash behavior.
+   Reject unknown protocol versions and malformed lengths.
+
+## Implementation gates
+
+- First prove helper startup, version negotiation, shutdown and crash recovery
+  without loading `netc.dll`.
+- Then bridge only connection lifecycle and a small echo-packet test using a
+  fake x86 backend.
+- Add the real `netc.dll` backend only after the transport test is stable.
+- Implement packet send/receive and statistics before enabling any MTA
+  multiplayer startup.
+- Implement HTTP download and binary-file interfaces separately; do not report
+  the client as playable while resource downloads or callbacks are stubbed.
+- Measure packet throughput, latency, CPU usage and queue pressure against a
+  native x86 client baseline before adopting the bridge.
+
+## Non-goals
+
+- Do not load x86 `netc.dll` into the x64 host.
+- Do not substitute server-side `net_64.dll` for the client module.
+- Do not forward raw process pointers, C++ vtables or STL containers.
+- Do not call Core callbacks directly from the IPC worker thread.
+- Do not remove the Loader's PE architecture validation until a genuine x64
+  client network implementation is available.
+
+## Current status
+
+The x64 Core build is now included in the bootstrap workflow, but CI has not
+yet supplied a verified successful run. The x86 helper process and protocol-v1 handshake are now implemented as
+separate build targets/APIs, but they are not yet wired into Core startup and
+have not yet passed an end-to-end Windows runtime test. The helper deliberately
+does not load the client network module. The modern host bridge and game module
+remain a foundation rather than a playable MTA client; real CNet forwarding,
+netc.dll integration and packet transport remain outstanding.
+
 
 The helper now implements a deliberately isolated fake backend. A zero-length
 `START_NETWORK` or `STOP_NETWORK` request receives a one-byte successful
