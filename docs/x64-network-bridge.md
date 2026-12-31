@@ -50,6 +50,11 @@ publishing the decoded header.
 
 ### Packet metadata
 
+The SET_FAKE_LAG request carries three unsigned 16-bit timing/loss values
+and a nonnegative signed 32-bit KB/s limit. The helper validates the exact
+10-byte payload before acknowledging it. This currently validates IPC
+serialization only; the fake backend does not simulate packet loss or delay.
+
 The canonical SEND_PACKET payload starts with a 10-byte metadata prefix:
 packet ID, priority, reliability, ordering channel, bit count and bitstream
 version, followed by exactly `ceil(bit_count / 8)` data bytes. The codec validates enum ranges,
