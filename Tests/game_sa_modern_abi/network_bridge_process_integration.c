@@ -149,5 +149,16 @@ int wmain(int argc, wchar_t** argv)
         return 17;
     }
 
-    return MtaNetBridgeWin32StopHelper(&helper, 2000) ? 0 : 18;
+    {
+        int ready = 0;
+        int connected = 1;
+        if (!MtaNetBridgeWin32FakeGetNetworkState(&helper, &ready, &connected) ||
+            !ready || connected)
+        {
+            MtaNetBridgeWin32StopHelper(&helper, 1000);
+            return 18;
+        }
+    }
+
+    return MtaNetBridgeWin32StopHelper(&helper, 2000) ? 0 : 19;
 }
