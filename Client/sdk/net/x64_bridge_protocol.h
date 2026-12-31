@@ -117,6 +117,79 @@ static inline uint64_t MtaNetBridgeReadU64LE(const uint8_t* in)
 }
 
 /*
+ * START_NETWORK payload: u16 host byte length, printable ASCII host bytes,
+ * u16 nonzero port, then one packet-tag flag byte.
+ */
+#define MTA_NET_BRIDGE_MAX_HOST_BYTES UINT16_C(255)
+#define MTA_NET_BRIDGE_START_FIXED_SIZE UINT32_C(5)
+
+typedef struct MtaNetBridgeStartNetwork
+{
+    char host[MTA_NET_BRIDGE_MAX_HOST_BYTES + 1u];
+    uint16_t host_length;
+    uint16_t port;
+    uint8_t packet_tag;
+} MtaNetBridgeStartNetwork;
+
+static inline int MtaNetBridgeEncodeStartNetwork(
+    uint8_t* output,
+    uint32_t output_capacity,
+    const char* host,
+    uint16_t port,
+    uint8_t packet_tag,
+    uint32_t* output_size)
+{
+    uint32_t i;
+    uint32_t host_length = 0;
+    if (output == 0 || host == 0 || output_size == 0 ||
+        port == 0 || packet_tag > 1)
+        return 0;
+    while (host[host_length] != '\0' &&
+           host_length <= MTA_NET_BRIDGE_MAX_HOST_BYTES)
+        ++host_length;
+    if (host_length == 0 || host_length > MTA_NET_BRIDGE_MAX_HOST_BYTES ||
+        output_capacity < MTA_NET_BRIDGE_START_FIXED_SIZE + host_length)
+        return 0;
+    for (i = 0; i < host_length; ++i)
+    {
+        uint8_t ch = (uint8_t)host[i];
+        if (ch < 0x21u || ch > 0x7eu)
+            return 0;
+    }
+    MtaNetBridgeWriteU16LE(output, (uint16_t)host_length);
+    memcpy(output + 2, host, host_length);
+    MtaNetBridgeWriteU16LE(output + 2 + host_length, port);
+    output[4 + host_length] = packet_tag;
+    *output_size = MTA_NET_BRIDGE_START_FIXED_SIZE + host_length;
+    return 1;
+}
+
+static inline int MtaNetBridgeDecodeStartNetwork(
+    MtaNetBridgeStartNetwork* decoded,
+    const uint8_t* payload,
+    uint32_t payload_size)
+{
+    uint16_t host_length;
+    uint32_t i;
+    if (decoded == 0 || payload == 0 ||
+        payload_size < MTA_NET_BRIDGE_START_FIXED_SIZE)
+        return 0;
+    host_length = MtaNetBridgeReadU16LE(payload);
+    if (host_length == 0 || host_length > MTA_NET_BRIDGE_MAX_HOST_BYTES ||
+        payload_size != MTA_NET_BRIDGE_START_FIXED_SIZE + host_length)
+        return 0;
+    for (i = 0; i < host_length; ++i)
+        if (payload[2 + i] < 0x21u || payload[2 + i] > 0x7eu)
+            return 0;
+    decoded->host_length = host_length;
+    memcpy(decoded->host, payload + 2, host_length);
+    decoded->host[host_length] = '\0';
+    decoded->port = MtaNetBridgeReadU16LE(payload + 2 + host_length);
+    decoded->packet_tag = payload[4 + host_length];
+    return decoded->port != 0 && decoded->packet_tag <= 1;
+}
+
+/*
  * Canonical SEND_PACKET metadata prefix. Packet bytes follow this 8-byte
  * prefix. Values mirror the source NetPacketPriority, NetPacketReliability
  * and ePacketOrdering enums without exposing compiler enum layouts.
