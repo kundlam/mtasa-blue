@@ -69,6 +69,39 @@ int main()
     assert(decoded.bitstream_version == 0x32);
     assert(wire_payload[10] == 0x5A);
     assert(wire_payload[11] == 0x00);
+
+    // Receive decoding reconstructs an independently owned snapshot and
+    // publishes metadata only after the entire wire payload validates.
+    MtaNetBridgePacketMetadata received_metadata{};
+    MtaNetBridgeBitStreamSnapshot received_snapshot;
+    const std::uint8_t prior_data[] = {0xCC};
+    assert(received_snapshot.CaptureRaw(prior_data, 8, 0x33));
+    assert(MtaNetBridgeBitStreamSnapshot::DecodePacketPayload(
+        wire_payload, wire_size, &received_metadata, &received_snapshot));
+    assert(received_metadata.packet_id == 42);
+    assert(received_metadata.priority == 1);
+    assert(received_metadata.reliability == 2);
+    assert(received_metadata.ordering == 0);
+    assert(received_snapshot.bit_count == 9);
+    assert(received_snapshot.bitstream_version == 0x32);
+    assert(received_snapshot.bytes.size() == 2);
+    assert(received_snapshot.bytes[0] == 0x5A);
+    assert(received_snapshot.bytes[1] == 0x00);
+
+    MtaNetBridgePacketMetadata preserved_metadata = received_metadata;
+    const std::uint8_t preserved_byte = received_snapshot.bytes[0];
+    std::uint8_t malformed_payload[32]{};
+    std::memcpy(malformed_payload, wire_payload, wire_size);
+    malformed_payload[11] = 0x80; // non-canonical unused padding bit
+    assert(!MtaNetBridgeBitStreamSnapshot::DecodePacketPayload(
+        malformed_payload, wire_size, &received_metadata, &received_snapshot));
+    assert(received_metadata.packet_id == preserved_metadata.packet_id);
+    assert(received_metadata.bit_count == preserved_metadata.bit_count);
+    assert(received_snapshot.bit_count == 9);
+    assert(received_snapshot.bytes[0] == preserved_byte);
+    assert(!MtaNetBridgeBitStreamSnapshot::DecodePacketPayload(
+        wire_payload, wire_size - 1, &received_metadata, &received_snapshot));
+    assert(received_snapshot.bit_count == 9);
     assert(!snapshot.EncodePacketPayload(wire_payload, 11, 42, 1, 2, 0, &wire_size));
     assert(!snapshot.EncodePacketPayload(wire_payload, sizeof(wire_payload),
                                          255, 1, 2, 0, &wire_size));
