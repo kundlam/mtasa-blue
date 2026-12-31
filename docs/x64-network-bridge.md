@@ -49,9 +49,9 @@ publishing the decoded header.
 
 ### Packet metadata
 
-The canonical SEND_PACKET payload starts with an 8-byte metadata prefix:
-packet ID, priority, reliability, ordering channel and bit count, followed by
-exactly `ceil(bit_count / 8)` data bytes. The codec validates enum ranges,
+The canonical SEND_PACKET payload starts with a 10-byte metadata prefix:
+packet ID, priority, reliability, ordering channel, bit count and bitstream
+version, followed by exactly `ceil(bit_count / 8)` data bytes. The codec validates enum ranges,
 exact payload size and canonical unused padding bits. No native enum or
 struct memory layout is transmitted.
 
