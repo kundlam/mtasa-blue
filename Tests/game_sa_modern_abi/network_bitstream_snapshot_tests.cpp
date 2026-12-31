@@ -54,6 +54,25 @@ int main()
     assert(snapshot.bytes[0] == 0x5A);
     assert(snapshot.bytes[1] == 0x00);
 
+    std::uint8_t wire_payload[32]{};
+    std::uint32_t wire_size = 0;
+    assert(snapshot.EncodePacketPayload(wire_payload, sizeof(wire_payload),
+                                        42, 1, 2, 0, &wire_size));
+    assert(wire_size == 12);
+    MtaNetBridgePacketMetadata decoded{};
+    assert(MtaNetBridgeDecodePacketMetadata(&decoded, wire_payload, wire_size));
+    assert(decoded.packet_id == 42);
+    assert(decoded.priority == 1);
+    assert(decoded.reliability == 2);
+    assert(decoded.ordering == 0);
+    assert(decoded.bit_count == 9);
+    assert(decoded.bitstream_version == 0x32);
+    assert(wire_payload[10] == 0x5A);
+    assert(wire_payload[11] == 0x00);
+    assert(!snapshot.EncodePacketPayload(wire_payload, 11, 42, 1, 2, 0, &wire_size));
+    assert(!snapshot.EncodePacketPayload(wire_payload, sizeof(wire_payload),
+                                         255, 1, 2, 0, &wire_size));
+
     FakeBitStream invalid{fake_data, -1, 0x32};
     assert(!snapshot.Capture(&invalid));
     assert(snapshot.IsValid());
