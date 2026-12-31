@@ -172,3 +172,18 @@ local bitstream instances, preserve their reference-counting rules, and copy
 incoming packet data into x64-owned instances before invoking registered
 packet handlers. The snapshot helper alone does not provide receive delivery,
 thread marshalling, or a live network connection.
+
+## Optional x86 netc module preflight
+
+The Win32 helper now supports an explicit diagnostic opt-in through the
+inherited environment variable `MTA_NET_BRIDGE_NETC_PATH`. When set, the
+helper checks that the specified file is an x86 PE image, loads that exact
+path, and verifies that `CheckCompatibility` and `InitNetInterface` are
+exported. The module is held only for the helper process lifetime and is
+released during normal shutdown.
+
+This is deliberately a preflight only. The helper does **not** call either
+export, does not fabricate the x86 Core/module context required by
+`InitNetInterface`, and does not claim that a CNet instance exists. Without
+the environment variable the existing fake-backend tests and startup path
+remain unchanged. A valid preflight is not a real network connection.
