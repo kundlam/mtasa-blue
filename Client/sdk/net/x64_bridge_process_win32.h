@@ -312,21 +312,29 @@ static inline int MtaNetBridgeWin32EnsureHelper(
  * Exercise the fake backend lifecycle. RESULT payload byte zero means success.
  * The packet echo is bounded by caller capacity and preserves request sequence.
  */
-static inline int MtaNetBridgeWin32FakeNetworkStart(MtaNetBridgeWin32Helper* helper)
+static inline int MtaNetBridgeWin32FakeNetworkStartAt(
+    MtaNetBridgeWin32Helper* helper,
+    const char* host,
+    uint16_t port,
+    uint8_t packet_tag)
 {
     MtaNetBridgeFrameHeader request, response;
+    uint8_t payload[MTA_NET_BRIDGE_START_FIXED_SIZE + MTA_NET_BRIDGE_MAX_HOST_BYTES];
+    uint32_t payload_size = 0;
     uint8_t result = 0;
     if (helper == 0 || !helper->connected ||
-        helper->state != MTA_NET_BRIDGE_CONNECTED)
+        helper->state != MTA_NET_BRIDGE_CONNECTED ||
+        !MtaNetBridgeEncodeStartNetwork(payload, sizeof(payload),
+            host, port, packet_tag, &payload_size))
         return 0;
     request.magic = MTA_NET_BRIDGE_MAGIC;
     request.protocol_version = MTA_NET_BRIDGE_PROTOCOL_VERSION;
     request.message_type = MTA_NET_BRIDGE_START_NETWORK;
-    request.payload_size = 0;
+    request.payload_size = payload_size;
     request.flags = 0;
     request.sequence = helper->next_sequence++;
     if (MtaNetBridgeWriteFrame(MtaNetBridgeWin32Write, &helper->pipe,
-            &request, 0, 0) != MTA_NET_BRIDGE_IO_OK ||
+            &request, payload, payload_size) != MTA_NET_BRIDGE_IO_OK ||
         MtaNetBridgeWin32ReadFrameTimeout(&helper->pipe, helper->process.hProcess,
             &response, &result, sizeof(result), 1500) != MTA_NET_BRIDGE_IO_OK)
     {
@@ -341,6 +349,11 @@ static inline int MtaNetBridgeWin32FakeNetworkStart(MtaNetBridgeWin32Helper* hel
     helper->connected = 0;
     helper->state = MTA_NET_BRIDGE_DEGRADED;
     return 0;
+}
+
+static inline int MtaNetBridgeWin32FakeNetworkStart(MtaNetBridgeWin32Helper* helper)
+{
+    return MtaNetBridgeWin32FakeNetworkStartAt(helper, "127.0.0.1", 22003, 0);
 }
 
 static inline int MtaNetBridgeWin32FakeNetworkStop(MtaNetBridgeWin32Helper* helper)
