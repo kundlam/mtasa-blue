@@ -48,7 +48,7 @@ payloads. Exact-I/O
 helpers handle short reads/writes and validate the complete frame before
 publishing the decoded header.
 
-### Packet metadata
+### Control and packet payloads
 
 The GET_NETWORK_STATE request has an empty payload and returns two validated
 boolean bytes: helper readiness and fake network connected state. The process
@@ -90,12 +90,15 @@ The Windows-only x64 integration test launches the separately built x86
 helper and exercises the real two-process named-pipe boundary. It currently
 covers:
 1. handshake and repeated PING/PONG;
-2. fake network start and stop state transitions;
-3. a binary packet round trip using packet metadata and payload bytes;
-4. local rejection of invalid packet IDs and enum values;
-5. deliberate helper termination, bounded restart, fresh handshake and a
+2. ready/connected state queries before start, after start and after stop;
+3. fake-lag payload validation and acknowledgement;
+4. endpoint payload validation for START_NETWORK;
+5. a binary packet round trip with packet ID, delivery settings, bit count
+   and bitstream version;
+6. local rejection of invalid packet IDs, enum values and packet buffers;
+7. deliberate helper termination, bounded restart, fresh handshake and a
    post-restart heartbeat;
-6. graceful shutdown of the replacement helper.
+8. graceful shutdown of the replacement helper.
 
 This is source-level test coverage, not proof of a successful Windows runtime
 execution. A successful Actions run is still required before describing the
