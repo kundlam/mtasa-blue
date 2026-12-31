@@ -29,7 +29,8 @@ typedef enum MtaNetBridgeMessageType
     MTA_NET_BRIDGE_SEND_PACKET = 18,
     MTA_NET_BRIDGE_PACKET_RECEIVED = 19,
     MTA_NET_BRIDGE_RESULT = 20,
-    MTA_NET_BRIDGE_ERROR = 21
+    MTA_NET_BRIDGE_ERROR = 21,
+    MTA_NET_BRIDGE_SET_FAKE_LAG = 22
 } MtaNetBridgeMessageType;
 
 /*
@@ -116,6 +117,57 @@ static inline uint64_t MtaNetBridgeReadU64LE(const uint8_t* in)
 {
     return (uint64_t)MtaNetBridgeReadU32LE(in) |
            ((uint64_t)MtaNetBridgeReadU32LE(in + 4) << 32);
+}
+
+/*
+ * SET_FAKE_LAG payload: packet loss, minimum extra ping, extra-ping
+ * variance (u16 each), followed by signed KB/s limit encoded as u32 LE.
+ */
+#define MTA_NET_BRIDGE_FAKE_LAG_PAYLOAD_SIZE UINT32_C(10)
+
+typedef struct MtaNetBridgeFakeLag
+{
+    uint16_t packet_loss;
+    uint16_t min_extra_ping;
+    uint16_t extra_ping_variance;
+    int32_t kbps_limit;
+} MtaNetBridgeFakeLag;
+
+static inline int MtaNetBridgeEncodeFakeLag(
+    uint8_t* output,
+    uint32_t output_capacity,
+    const MtaNetBridgeFakeLag* settings)
+{
+    if (output == 0 || settings == 0 ||
+        output_capacity < MTA_NET_BRIDGE_FAKE_LAG_PAYLOAD_SIZE ||
+        settings->kbps_limit < 0)
+        return 0;
+    MtaNetBridgeWriteU16LE(output, settings->packet_loss);
+    MtaNetBridgeWriteU16LE(output + 2, settings->min_extra_ping);
+    MtaNetBridgeWriteU16LE(output + 4, settings->extra_ping_variance);
+    MtaNetBridgeWriteU32LE(output + 6, (uint32_t)settings->kbps_limit);
+    return 1;
+}
+
+static inline int MtaNetBridgeDecodeFakeLag(
+    MtaNetBridgeFakeLag* settings,
+    const uint8_t* payload,
+    uint32_t payload_size)
+{
+    MtaNetBridgeFakeLag value;
+    uint32_t kbps;
+    if (settings == 0 || payload == 0 ||
+        payload_size != MTA_NET_BRIDGE_FAKE_LAG_PAYLOAD_SIZE)
+        return 0;
+    value.packet_loss = MtaNetBridgeReadU16LE(payload);
+    value.min_extra_ping = MtaNetBridgeReadU16LE(payload + 2);
+    value.extra_ping_variance = MtaNetBridgeReadU16LE(payload + 4);
+    kbps = MtaNetBridgeReadU32LE(payload + 6);
+    if (kbps > INT32_MAX)
+        return 0;
+    value.kbps_limit = (int32_t)kbps;
+    *settings = value;
+    return 1;
 }
 
 /*
