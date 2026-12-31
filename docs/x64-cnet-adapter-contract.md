@@ -21,6 +21,7 @@ the named pipe.
 | Lifecycle | `StartNetwork`, `StopNetwork`, `DoPulse`, `Shutdown`, `Reset` | Explicit requests, state transitions and bounded replies. |
 | Readiness | `IsReady`, `IsConnected` | Cached state updated by helper events; no raw C++ state crosses IPC. |
 | Traffic shaping | `SetFakeLag` | Fixed-width loss, latency and bandwidth fields. |
+| Readiness | `IsReady`, `IsConnected` | A GET_NETWORK_STATE request returns two validated boolean bytes. |
 | Packet dispatch | `RegisterPacketHandler`, `SendPacket` | Handler remains x64-local; packet bytes and metadata are serialized. |
 | Bitstreams | `AllocateNetBitStream`, `DeallocateNetBitStream` | Implement a local x64 bitstream; transfer only final bytes and bit count. |
 | Endpoint | `SetClientPort`, `GetConnectedServer`, `GetLocalIP` | UTF-8 strings with explicit lengths and bounded storage. |
