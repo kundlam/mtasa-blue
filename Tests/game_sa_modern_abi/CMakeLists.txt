@@ -12,6 +12,9 @@ enable_testing()
 add_executable(mta_network_bridge_protocol_tests network_bridge_protocol_tests.c)
 add_test(NAME mta_network_bridge_protocol_tests COMMAND mta_network_bridge_protocol_tests)
 
+add_executable(mta_network_bitstream_snapshot_tests network_bitstream_snapshot_tests.cpp)
+add_test(NAME mta_network_bitstream_snapshot_tests COMMAND mta_network_bitstream_snapshot_tests)
+
 if(WIN32)
     add_executable(mta_network_bridge_win32_pipe_smoke network_bridge_win32_pipe_smoke.c)
     add_test(NAME mta_network_bridge_win32_pipe_smoke
