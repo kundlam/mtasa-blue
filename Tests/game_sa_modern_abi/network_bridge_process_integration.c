@@ -59,12 +59,12 @@ int wmain(int argc, wchar_t** argv)
             MtaNetBridgeWin32FakeNetworkStartAt(&helper, "127.0.0.1", 22003, 2))
         {
             MtaNetBridgeWin32StopHelper(&helper, 1000);
-            return 6;
+            return 7;
         }
         if (!MtaNetBridgeWin32FakeNetworkStartAt(&helper, "127.0.0.1", 22003, 1))
         {
             MtaNetBridgeWin32StopHelper(&helper, 1000);
-            return 7;
+            return 8;
         }
         {
             int ready = 0;
@@ -73,7 +73,7 @@ int wmain(int argc, wchar_t** argv)
                 !ready || !connected)
             {
                 MtaNetBridgeWin32StopHelper(&helper, 1000);
-                return 8;
+                return 9;
             }
         }
         /* Reject empty, oversized and undersized-buffer requests locally. */
@@ -86,21 +86,21 @@ int wmain(int argc, wchar_t** argv)
                 too_small, sizeof(too_small)))
         {
             MtaNetBridgeWin32StopHelper(&helper, 1000);
-            return 9;
+            return 10;
         }
         if (!MtaNetBridgeWin32FakeSendPacketWithMetadata(&helper, &metadata,
                 packet, sizeof(packet), received, sizeof(received)) ||
             memcmp(packet, received, sizeof(packet)) != 0)
         {
             MtaNetBridgeWin32StopHelper(&helper, 1000);
-            return 10;
+            return 11;
         }
         metadata.packet_id = MTA_NET_BRIDGE_INVALID_PACKET_ID;
         if (MtaNetBridgeWin32FakeSendPacketWithMetadata(&helper, &metadata,
                 packet, sizeof(packet), received, sizeof(received)))
         {
             MtaNetBridgeWin32StopHelper(&helper, 1000);
-            return 11;
+            return 12;
         }
         metadata.packet_id = 73;
         metadata.priority = MTA_NET_BRIDGE_PACKET_PRIORITY_COUNT;
@@ -108,12 +108,12 @@ int wmain(int argc, wchar_t** argv)
                 packet, sizeof(packet), received, sizeof(received)))
         {
             MtaNetBridgeWin32StopHelper(&helper, 1000);
-            return 12;
+            return 13;
         }
         if (!MtaNetBridgeWin32FakeNetworkStop(&helper))
         {
             MtaNetBridgeWin32StopHelper(&helper, 1000);
-            return 13;
+            return 14;
         }
         {
             int ready = 0;
@@ -122,7 +122,7 @@ int wmain(int argc, wchar_t** argv)
                 !ready || connected)
             {
                 MtaNetBridgeWin32StopHelper(&helper, 1000);
-                return 14;
+                return 15;
             }
         }
     }
@@ -132,7 +132,7 @@ int wmain(int argc, wchar_t** argv)
         WaitForSingleObject(helper.process.hProcess, 2000) != WAIT_OBJECT_0)
     {
         MtaNetBridgeWin32StopHelper(&helper, 1000);
-        return 15;
+        return 16;
     }
 
     if (MtaNetBridgeWin32EnsureHelper(&helper, argv[1], 0, 1500, 5000, 2) != 1 ||
@@ -140,13 +140,13 @@ int wmain(int argc, wchar_t** argv)
         helper.restart_count != 1)
     {
         MtaNetBridgeWin32StopHelper(&helper, 1000);
-        return 16;
+        return 17;
     }
 
     if (!MtaNetBridgeWin32PingHelper(&helper, 1500))
     {
         MtaNetBridgeWin32StopHelper(&helper, 1000);
-        return 17;
+        return 18;
     }
 
     {
@@ -156,7 +156,7 @@ int wmain(int argc, wchar_t** argv)
             !ready || connected)
         {
             MtaNetBridgeWin32StopHelper(&helper, 1000);
-            return 18;
+            return 19;
         }
     }
 
