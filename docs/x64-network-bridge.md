@@ -50,6 +50,10 @@ publishing the decoded header.
 
 ### Packet metadata
 
+The GET_NETWORK_STATE request has an empty payload and returns two validated
+boolean bytes: helper readiness and fake network connected state. The process
+integration test checks both values before start, after start and after stop.
+
 The SET_FAKE_LAG request carries three unsigned 16-bit timing/loss values
 and a nonnegative signed 32-bit KB/s limit. The helper validates the exact
 10-byte payload before acknowledging it. This currently validates IPC
