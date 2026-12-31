@@ -121,6 +121,20 @@ int wmain(int argc, wchar_t** argv)
                 continue;
             }
 
+            if (request.message_type == MTA_NET_BRIDGE_GET_NETWORK_STATE &&
+                request.payload_size == 0)
+            {
+                uint8_t state_payload[2];
+                state_payload[0] = 1; /* Fake helper is ready after handshake. */
+                state_payload[1] = network_started ? 1 : 0;
+                response.message_type = MTA_NET_BRIDGE_RESULT;
+                response.payload_size = sizeof(state_payload);
+                if (MtaNetBridgeWriteFrame(MtaNetBridgeWin32Write, &pipe,
+                        &response, state_payload, sizeof(state_payload)) != MTA_NET_BRIDGE_IO_OK)
+                    break;
+                continue;
+            }
+
             if (request.message_type == MTA_NET_BRIDGE_SET_FAKE_LAG)
             {
                 MtaNetBridgeFakeLag settings;
