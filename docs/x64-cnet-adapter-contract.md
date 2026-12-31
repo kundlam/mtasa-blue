@@ -150,3 +150,25 @@ or overlong host names, whitespace/control bytes, port zero, invalid flags
 and inconsistent payload lengths. The integration test exercises the fixed
 test endpoint `127.0.0.1:22003`; this only validates serialization and does
 not open a real network socket.
+
+## Owned bitstream snapshot boundary
+
+The x64 side must never pass a `NetBitStreamInterface*`, its backing buffer,
+or allocator ownership to the x86 helper. The initial local boundary is
+`Client/sdk/net/x64_bitstream_snapshot.h`:
+
+- captures the exact bit count and `Version()` alongside an owned byte copy;
+- bounds data to the bridge's 1 MiB frame limit minus the 10-byte packet
+  metadata prefix;
+- normalizes unused high bits in the final byte to zero, matching the wire
+  codec's canonical-padding rule;
+- publishes a new snapshot only after the input has passed validation and the
+  copy has completed, so failed captures preserve the previous snapshot;
+- supports a zero-bit payload with a nonzero bitstream version.
+
+This is a serialization boundary, not a replacement for the existing
+`NetBitStreamInterface` ABI. The eventual CNet adapter still needs to own
+local bitstream instances, preserve their reference-counting rules, and copy
+incoming packet data into x64-owned instances before invoking registered
+packet handlers. The snapshot helper alone does not provide receive delivery,
+thread marshalling, or a live network connection.
