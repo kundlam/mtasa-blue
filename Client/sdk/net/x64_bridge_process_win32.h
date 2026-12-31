@@ -312,6 +312,41 @@ static inline int MtaNetBridgeWin32EnsureHelper(
  * Exercise the fake backend lifecycle. RESULT payload byte zero means success.
  * The packet echo is bounded by caller capacity and preserves request sequence.
  */
+static inline int MtaNetBridgeWin32FakeSetLag(
+    MtaNetBridgeWin32Helper* helper,
+    const MtaNetBridgeFakeLag* settings)
+{
+    MtaNetBridgeFrameHeader request, response;
+    uint8_t payload[MTA_NET_BRIDGE_FAKE_LAG_PAYLOAD_SIZE];
+    uint8_t result = 0;
+    if (helper == 0 || !helper->connected ||
+        helper->state != MTA_NET_BRIDGE_CONNECTED ||
+        !MtaNetBridgeEncodeFakeLag(payload, sizeof(payload), settings))
+        return 0;
+    request.magic = MTA_NET_BRIDGE_MAGIC;
+    request.protocol_version = MTA_NET_BRIDGE_PROTOCOL_VERSION;
+    request.message_type = MTA_NET_BRIDGE_SET_FAKE_LAG;
+    request.payload_size = sizeof(payload);
+    request.flags = 0;
+    request.sequence = helper->next_sequence++;
+    if (MtaNetBridgeWriteFrame(MtaNetBridgeWin32Write, &helper->pipe,
+            &request, payload, sizeof(payload)) != MTA_NET_BRIDGE_IO_OK ||
+        MtaNetBridgeWin32ReadFrameTimeout(&helper->pipe, helper->process.hProcess,
+            &response, &result, sizeof(result), 1500) != MTA_NET_BRIDGE_IO_OK)
+    {
+        helper->connected = 0;
+        helper->state = MTA_NET_BRIDGE_DEGRADED;
+        return 0;
+    }
+    if (response.message_type == MTA_NET_BRIDGE_RESULT &&
+        response.sequence == request.sequence && response.payload_size == 1 &&
+        result == 1)
+        return 1;
+    helper->connected = 0;
+    helper->state = MTA_NET_BRIDGE_DEGRADED;
+    return 0;
+}
+
 static inline int MtaNetBridgeWin32FakeNetworkStartAt(
     MtaNetBridgeWin32Helper* helper,
     const char* host,
