@@ -228,3 +228,46 @@ surface used by the proprietary module, then either provide a genuine x86
 Core host with those services or keep the official module out of process
 behind a deliberately designed C ABI shim. Until that surface is proven,
 the existing explicit preflight must remain a load-and-export check only.
+
+
+## Core interface dependency audit
+
+The public Core contract is declared in
+`Client/sdk/core/CCoreInterface.h`. It is not a small network-host
+interface: it includes subsystem accessors for GUI, graphics, commands,
+XML, localization, web, tray, Discord, FPS limiting and key binds, plus
+logging, chat, input, window, rendering, update, crash and configuration
+services. The concrete `CCore` passed by the current loader is even broader
+and owns module loaders and subsystem state directly.
+
+This confirms that implementing a handful of methods with a small fake
+object is not yet a justified compatibility strategy. The proprietary
+network DLL may use only a subset, but that subset cannot be established from
+the public header alone. The export signature and its actual call graph are
+not present in this repository because the installed `netc.dll` is a binary
+module. A real host contract therefore requires controlled runtime tracing
+or vendor/source-level documentation; guessing based on exported names is
+insufficient.
+
+### Integration constraints derived from the headers
+
+- Keep the official `netc.dll` and every object it creates inside one x86
+  process. Never transmit a `CCoreInterface*`, `CCore*`, vtable pointer,
+  callback, allocator pointer or native handle over IPC.
+- If a dedicated x86 host is pursued, its compatibility surface must be
+  versioned and explicitly enumerated from observed module calls. Any method
+  not implemented must fail deterministically; it must not return fabricated
+  subsystem pointers.
+- Keep packet handlers and the x64 `CNet` adapter on the Core thread.
+  Marshal only owned byte buffers and fixed-width metadata across IPC.
+- Do not change the existing `CNet` or `CCoreInterface` virtual layouts to
+  accommodate the bridge. Add a separate internal transport/adapter layer.
+- Do not enable the x64 Core network startup path until the helper can
+  demonstrate the complete initialization contract, compatibility check,
+  version/serial queries, clean shutdown and at least one real loopback
+  connection using the official module.
+
+The immediate safe milestone remains protocol and adapter development against
+the fake backend, while the proprietary module's dependency surface is
+investigated independently. The preflight option is diagnostic only and must
+not be treated as evidence that the x86 module can be hosted.
