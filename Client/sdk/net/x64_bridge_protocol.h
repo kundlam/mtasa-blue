@@ -140,8 +140,7 @@ static inline int MtaNetBridgeEncodeFakeLag(
     const MtaNetBridgeFakeLag* settings)
 {
     if (output == 0 || settings == 0 ||
-        output_capacity < MTA_NET_BRIDGE_FAKE_LAG_PAYLOAD_SIZE ||
-        settings->kbps_limit < 0)
+        output_capacity < MTA_NET_BRIDGE_FAKE_LAG_PAYLOAD_SIZE)
         return 0;
     MtaNetBridgeWriteU16LE(output, settings->packet_loss);
     MtaNetBridgeWriteU16LE(output + 2, settings->min_extra_ping);
@@ -164,9 +163,7 @@ static inline int MtaNetBridgeDecodeFakeLag(
     value.min_extra_ping = MtaNetBridgeReadU16LE(payload + 2);
     value.extra_ping_variance = MtaNetBridgeReadU16LE(payload + 4);
     kbps = MtaNetBridgeReadU32LE(payload + 6);
-    if (kbps > INT32_MAX)
-        return 0;
-    value.kbps_limit = (int32_t)kbps;
+    memcpy(&value.kbps_limit, &kbps, sizeof(kbps));
     *settings = value;
     return 1;
 }
@@ -249,7 +246,7 @@ static inline int MtaNetBridgeDecodeStartNetwork(
 }
 
 /*
- * Canonical SEND_PACKET metadata prefix. Packet bytes follow this 8-byte
+ * Canonical SEND_PACKET metadata prefix. Packet bytes follow this 10-byte
  * prefix. Values mirror the source NetPacketPriority, NetPacketReliability
  * and ePacketOrdering enums without exposing compiler enum layouts.
  */
