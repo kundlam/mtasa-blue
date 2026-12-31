@@ -271,3 +271,21 @@ The immediate safe milestone remains protocol and adapter development against
 the fake backend, while the proprietary module's dependency surface is
 investigated independently. The preflight option is diagnostic only and must
 not be treated as evidence that the x86 module can be hosted.
+
+
+## Receive packet snapshot decoder
+
+The owned x64 snapshot utility now has a matching receive-side operation:
+`MtaNetBridgeBitStreamSnapshot::DecodePacketPayload`. It validates the full
+10-byte metadata prefix and exact payload length through the shared protocol
+codec, rejects non-canonical tail padding, and copies packet bytes into
+x64-owned storage. Metadata and snapshot outputs are published only after
+validation and copying succeed; malformed input leaves both prior outputs
+unchanged.
+
+This completes the process-independent byte snapshot boundary in both
+directions for packet payloads. It still does not instantiate a concrete
+`NetBitStreamInterface`, deliver packet callbacks, or provide a live network
+connection. The future Core-thread adapter must reconstruct a real local
+bitstream object from the validated snapshot before invoking a registered
+packet handler.
