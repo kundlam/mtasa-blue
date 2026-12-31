@@ -89,7 +89,7 @@ The payload is exactly 10 bytes:
 - `packet_loss`: u16.
 - `min_extra_ping`: u16.
 - `extra_ping_variance`: u16.
-- `kbps_limit`: nonnegative signed 32-bit value encoded as u32 little-endian.
+- `kbps_limit`: signed 32-bit value encoded bit-for-bit as u32 little-endian.
 
 The fake backend validates and acknowledges this request but does not simulate
 loss, latency or bandwidth. The real helper must apply these values through
