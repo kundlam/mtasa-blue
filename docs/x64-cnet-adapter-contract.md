@@ -187,3 +187,44 @@ export, does not fabricate the x86 Core/module context required by
 `InitNetInterface`, and does not claim that a CNet instance exists. Without
 the environment variable the existing fake-backend tests and startup path
 remain unchanged. A valid preflight is not a real network connection.
+
+
+## Verified module initialization boundary
+
+The current Core implementation in `Client/core/CCore.cpp` creates the
+network module with:
+
+```cpp
+CreateModule<CNet>(m_NetModule, "Network", "netc", "InitNetInterface", this);
+```
+
+The final argument is the address of the live `CCore` instance. The module
+loader itself is a thin in-process wrapper around `LoadLibrary`,
+`GetProcAddress` and `FreeLibrary`; it does not provide an RPC or proxy
+mechanism. Therefore the x86 helper cannot safely call the export with a
+pointer copied from the x64 process. That pointer is neither valid in the
+helper address space nor an x86 `CCore` object, and the Core class exposes
+many concrete methods and subsystem pointers beyond the public network
+interface.
+
+The source-level initialization path also performs more than an export
+lookup: after `InitNetInterface` returns, Core calls
+`CheckCompatibility`, then immediately queries `GetNetRev`, `GetNetRel`
+and `GetSerial`. A helper-side integration must satisfy the complete
+startup contract, not merely make `InitNetInterface` return non-null.
+
+The bitstream interface is also reference-counted: `NetBitStreamInterface`
+derives from `CRefCountable`. A future x86 implementation must create and
+release its own bitstream objects in the helper process; a serialized packet
+snapshot is not a substitute for that local object lifetime. Likewise,
+`CNetHTTPDownloadManagerInterface` exposes asynchronous callbacks and
+request identity, so callback addresses and its native object must remain
+process-local.
+
+**Implementation decision:** do not attempt to instantiate the official
+module by passing a fabricated, null, or cross-process `CCore*`. The next
+valid integration step is to identify the minimum stable Core-facing service
+surface used by the proprietary module, then either provide a genuine x86
+Core host with those services or keep the official module out of process
+behind a deliberately designed C ABI shim. Until that surface is proven,
+the existing explicit preflight must remain a load-and-export check only.
