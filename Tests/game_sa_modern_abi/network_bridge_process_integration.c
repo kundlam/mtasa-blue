@@ -27,11 +27,22 @@ int wmain(int argc, wchar_t** argv)
     }
 
     {
+        int ready = 0;
+        int connected = 1;
+        if (!MtaNetBridgeWin32FakeGetNetworkState(&helper, &ready, &connected) ||
+            !ready || connected)
+        {
+            MtaNetBridgeWin32StopHelper(&helper, 1000);
+            return 5;
+        }
+    }
+
+    {
         MtaNetBridgeFakeLag fake_lag = { 25, 80, 20, 512 };
         if (!MtaNetBridgeWin32FakeSetLag(&helper, &fake_lag))
         {
             MtaNetBridgeWin32StopHelper(&helper, 1000);
-            return 5;
+            return 6;
         }
     }
 
@@ -54,6 +65,16 @@ int wmain(int argc, wchar_t** argv)
         {
             MtaNetBridgeWin32StopHelper(&helper, 1000);
             return 6;
+        }
+        {
+            int ready = 0;
+            int connected = 0;
+            if (!MtaNetBridgeWin32FakeGetNetworkState(&helper, &ready, &connected) ||
+                !ready || !connected)
+            {
+                MtaNetBridgeWin32StopHelper(&helper, 1000);
+                return 7;
+            }
         }
         /* Reject empty, oversized and undersized-buffer requests locally. */
         if (MtaNetBridgeWin32FakeSendPacket(&helper, packet, 0,
@@ -94,6 +115,16 @@ int wmain(int argc, wchar_t** argv)
             MtaNetBridgeWin32StopHelper(&helper, 1000);
             return 11;
         }
+        {
+            int ready = 0;
+            int connected = 1;
+            if (!MtaNetBridgeWin32FakeGetNetworkState(&helper, &ready, &connected) ||
+                !ready || connected)
+            {
+                MtaNetBridgeWin32StopHelper(&helper, 1000);
+                return 12;
+            }
+        }
     }
 
     /* Simulate a helper crash and require a fresh process/session handshake. */
@@ -101,7 +132,7 @@ int wmain(int argc, wchar_t** argv)
         WaitForSingleObject(helper.process.hProcess, 2000) != WAIT_OBJECT_0)
     {
         MtaNetBridgeWin32StopHelper(&helper, 1000);
-        return 12;
+        return 13;
     }
 
     if (MtaNetBridgeWin32EnsureHelper(&helper, argv[1], 0, 1500, 5000, 2) != 1 ||
@@ -109,14 +140,14 @@ int wmain(int argc, wchar_t** argv)
         helper.restart_count != 1)
     {
         MtaNetBridgeWin32StopHelper(&helper, 1000);
-        return 13;
+        return 14;
     }
 
     if (!MtaNetBridgeWin32PingHelper(&helper, 1500))
     {
         MtaNetBridgeWin32StopHelper(&helper, 1000);
-        return 14;
+        return 15;
     }
 
-    return MtaNetBridgeWin32StopHelper(&helper, 2000) ? 0 : 15;
+    return MtaNetBridgeWin32StopHelper(&helper, 2000) ? 0 : 16;
 }
