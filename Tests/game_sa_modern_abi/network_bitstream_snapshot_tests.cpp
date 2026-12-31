@@ -1,0 +1,41 @@
+#include "../../Client/sdk/net/x64_bitstream_snapshot.h"
+
+#include <cassert>
+#include <cstdint>
+#include <vector>
+
+int main()
+{
+    MtaNetBridgeBitStreamSnapshot snapshot;
+
+    const std::uint8_t source[] = {0xA5, 0xFF, 0x7E};
+    assert(snapshot.CaptureRaw(source, 10, 0x31));
+    assert(snapshot.IsValid());
+    assert(snapshot.bit_count == 10);
+    assert(snapshot.bitstream_version == 0x31);
+    assert(snapshot.bytes.size() == 2);
+    assert(snapshot.bytes[0] == 0xA5);
+    assert(snapshot.bytes[1] == 0x03); // unused bits were cleared in the copy
+    assert(source[1] == 0xFF);         // source storage was not modified
+
+    // Failed capture is transactional: the previous valid snapshot survives.
+    assert(!snapshot.CaptureRaw(nullptr, 8, 0x31));
+    assert(snapshot.IsValid());
+    assert(snapshot.bit_count == 10);
+
+    assert(!snapshot.CaptureRaw(source, 8, 0));
+    assert(snapshot.IsValid());
+
+    assert(snapshot.CaptureRaw(nullptr, 0, 0x31));
+    assert(snapshot.IsValid());
+    assert(snapshot.bytes.empty());
+    assert(snapshot.bit_count == 0);
+
+    assert(!snapshot.CaptureRaw(source, (MtaNetBridgeBitStreamSnapshot::kMaxDataBytes + 1u) * 8u, 0x31));
+    assert(snapshot.IsValid());
+
+    snapshot.Clear();
+    assert(!snapshot.IsValid());
+    assert(snapshot.bytes.empty());
+    return 0;
+}
