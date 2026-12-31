@@ -27,6 +27,15 @@ int wmain(int argc, wchar_t** argv)
     }
 
     {
+        MtaNetBridgeFakeLag fake_lag = { 25, 80, 20, 512 };
+        if (!MtaNetBridgeWin32FakeSetLag(&helper, &fake_lag))
+        {
+            MtaNetBridgeWin32StopHelper(&helper, 1000);
+            return 5;
+        }
+    }
+
+    {
         static const uint8_t packet[] = {
             0x4d, 0x54, 0x41, 0x2d, 0x78, 0x36, 0x34, 0x2d,
             0x65, 0x63, 0x68, 0x6f, 0x00, 0x7f, 0x80, 0xff
@@ -39,7 +48,7 @@ int wmain(int argc, wchar_t** argv)
             MtaNetBridgeWin32FakeNetworkStartAt(&helper, "127.0.0.1", 22003, 2))
         {
             MtaNetBridgeWin32StopHelper(&helper, 1000);
-            return 5;
+            return 6;
         }
         if (!MtaNetBridgeWin32FakeNetworkStartAt(&helper, "127.0.0.1", 22003, 1))
         {
