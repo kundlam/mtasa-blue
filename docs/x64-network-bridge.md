@@ -43,7 +43,8 @@ Every frame starts with a fixed 24-byte little-endian header:
 | sequence | 64 bits | Nonzero monotonically increasing request/event sequence |
 
 The header codec serializes fields explicitly and rejects invalid magic,
-versions, message types, sequence zero and oversized payloads. Exact-I/O
+versions, message types, nonzero reserved flags, sequence zero and oversized
+payloads. Exact-I/O
 helpers handle short reads/writes and validate the complete frame before
 publishing the decoded header.
 
