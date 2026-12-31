@@ -199,7 +199,7 @@ static inline int MtaNetBridgeDecodeStartNetwork(
  * prefix. Values mirror the source NetPacketPriority, NetPacketReliability
  * and ePacketOrdering enums without exposing compiler enum layouts.
  */
-#define MTA_NET_BRIDGE_PACKET_METADATA_SIZE UINT32_C(8)
+#define MTA_NET_BRIDGE_PACKET_METADATA_SIZE UINT32_C(10)
 #define MTA_NET_BRIDGE_PACKET_PRIORITY_COUNT UINT8_C(3)
 #define MTA_NET_BRIDGE_PACKET_RELIABILITY_COUNT UINT8_C(5)
 #define MTA_NET_BRIDGE_PACKET_ORDERING_COUNT UINT8_C(4)
@@ -212,6 +212,7 @@ typedef struct MtaNetBridgePacketMetadata
     uint8_t reliability;
     uint8_t ordering;
     uint32_t bit_count;
+    uint16_t bitstream_version;
 } MtaNetBridgePacketMetadata;
 
 static inline int MtaNetBridgeEncodePacketMetadata(
@@ -225,6 +226,7 @@ static inline int MtaNetBridgeEncodePacketMetadata(
         metadata->priority >= MTA_NET_BRIDGE_PACKET_PRIORITY_COUNT ||
         metadata->reliability >= MTA_NET_BRIDGE_PACKET_RELIABILITY_COUNT ||
         metadata->ordering >= MTA_NET_BRIDGE_PACKET_ORDERING_COUNT ||
+        metadata->bitstream_version == 0 ||
         metadata->bit_count >
             (MTA_NET_BRIDGE_MAX_PAYLOAD - MTA_NET_BRIDGE_PACKET_METADATA_SIZE) * 8u)
         return 0;
@@ -234,6 +236,7 @@ static inline int MtaNetBridgeEncodePacketMetadata(
     output[2] = metadata->reliability;
     output[3] = metadata->ordering;
     MtaNetBridgeWriteU32LE(output + 4, metadata->bit_count);
+    MtaNetBridgeWriteU16LE(output + 8, metadata->bitstream_version);
     return 1;
 }
 
@@ -255,10 +258,12 @@ static inline int MtaNetBridgeDecodePacketMetadata(
     decoded.reliability = payload[2];
     decoded.ordering = payload[3];
     decoded.bit_count = MtaNetBridgeReadU32LE(payload + 4);
+    decoded.bitstream_version = MtaNetBridgeReadU16LE(payload + 8);
     if (decoded.packet_id == MTA_NET_BRIDGE_INVALID_PACKET_ID ||
         decoded.priority >= MTA_NET_BRIDGE_PACKET_PRIORITY_COUNT ||
         decoded.reliability >= MTA_NET_BRIDGE_PACKET_RELIABILITY_COUNT ||
         decoded.ordering >= MTA_NET_BRIDGE_PACKET_ORDERING_COUNT ||
+        decoded.bitstream_version == 0 ||
         decoded.bit_count >
             (MTA_NET_BRIDGE_MAX_PAYLOAD - MTA_NET_BRIDGE_PACKET_METADATA_SIZE) * 8u)
         return 0;
