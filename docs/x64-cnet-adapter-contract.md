@@ -81,6 +81,19 @@ inconsistent payload lengths. The response/event uses
 PACKET_RECEIVED and preserves the original sequence or carries an explicitly
 documented correlation ID.
 
+### SET_FAKE_LAG
+
+The payload is exactly 10 bytes:
+
+- `packet_loss`: u16.
+- `min_extra_ping`: u16.
+- `extra_ping_variance`: u16.
+- `kbps_limit`: nonnegative signed 32-bit value encoded as u32 little-endian.
+
+The fake backend validates and acknowledges this request but does not simulate
+loss, latency or bandwidth. The real helper must apply these values through
+the official x86 network implementation.
+
 ## Bitstream and ownership rules
 
 `NetBitStreamInterface` has a broad virtual surface: typed and compressed
