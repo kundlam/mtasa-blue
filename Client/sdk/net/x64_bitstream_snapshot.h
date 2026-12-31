@@ -10,6 +10,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <vector>
+#include <cstring>
+
+#include "x64_bridge_protocol.h"
 
 struct MtaNetBridgeBitStreamSnapshot
 {
@@ -73,6 +76,35 @@ struct MtaNetBridgeBitStreamSnapshot
         const auto version = stream->Version();
         const auto* data = stream->GetData();
         return CaptureRaw(data, bits, version);
+    }
+
+    bool EncodePacketPayload(std::uint8_t* output, std::uint32_t capacity,
+                             std::uint8_t packet_id, std::uint8_t priority,
+                             std::uint8_t reliability, std::uint8_t ordering,
+                             std::uint32_t* output_size) const
+    {
+        if (output == nullptr || output_size == nullptr || !IsValid())
+            return false;
+
+        const std::uint32_t total_size =
+            kMetadataBytes + static_cast<std::uint32_t>(bytes.size());
+        if (capacity < total_size)
+            return false;
+
+        MtaNetBridgePacketMetadata metadata{};
+        metadata.packet_id = packet_id;
+        metadata.priority = priority;
+        metadata.reliability = reliability;
+        metadata.ordering = ordering;
+        metadata.bit_count = bit_count;
+        metadata.bitstream_version = bitstream_version;
+        if (!MtaNetBridgeEncodePacketMetadata(output, capacity, &metadata))
+            return false;
+
+        if (!bytes.empty())
+            std::memcpy(output + kMetadataBytes, bytes.data(), bytes.size());
+        *output_size = total_size;
+        return true;
     }
 
     bool IsValid() const
