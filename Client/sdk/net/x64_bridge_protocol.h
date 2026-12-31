@@ -30,7 +30,8 @@ typedef enum MtaNetBridgeMessageType
     MTA_NET_BRIDGE_PACKET_RECEIVED = 19,
     MTA_NET_BRIDGE_RESULT = 20,
     MTA_NET_BRIDGE_ERROR = 21,
-    MTA_NET_BRIDGE_SET_FAKE_LAG = 22
+    MTA_NET_BRIDGE_SET_FAKE_LAG = 22,
+    MTA_NET_BRIDGE_GET_NETWORK_STATE = 23
 } MtaNetBridgeMessageType;
 
 /*
@@ -53,7 +54,7 @@ static inline int MtaNetBridgeIsKnownMessageType(uint16_t message_type)
     return (message_type >= MTA_NET_BRIDGE_HELLO &&
             message_type <= MTA_NET_BRIDGE_PONG) ||
            (message_type >= MTA_NET_BRIDGE_START_NETWORK &&
-            message_type <= MTA_NET_BRIDGE_SET_FAKE_LAG);
+            message_type <= MTA_NET_BRIDGE_GET_NETWORK_STATE);
 }
 
 /* Returns nonzero only for a structurally valid header. */
