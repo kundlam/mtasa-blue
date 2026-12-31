@@ -70,6 +70,7 @@ deliberately retained in both endpoints.
 - `reliability`: u8, validated against the source enum range.
 - `ordering_channel`: u8.
 - `bit_count`: u32.
+- `bitstream_version`: u16, copied from `NetBitStreamInterface::Version()`.
 - `packet_data`: exactly ceil(bit_count / 8) bytes.
 
 Reject bit counts that exceed the payload cap, nonzero unused high bits in the
