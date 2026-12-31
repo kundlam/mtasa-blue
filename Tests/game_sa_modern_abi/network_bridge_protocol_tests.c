@@ -79,6 +79,9 @@ int main(void)
     assert(decoded.payload_size == header.payload_size);
     assert(!MtaNetBridgeEncodeHeader(wire, 23, &header));
     assert(!MtaNetBridgeDecodeHeader(&decoded, wire, 23));
+    header.flags = 1;
+    assert(!MtaNetBridgeEncodeHeader(wire, sizeof(wire), &header));
+    header.flags = 0;
 
     memset(&stream, 0, sizeof(stream));
     stream.max_chunk = 3;
