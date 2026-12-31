@@ -108,6 +108,7 @@ int main(void)
         start_payload, start_payload_size));
     assert(strcmp(decoded_start.host, "127.0.0.1") == 0);
     assert(decoded_start.port == 22003 && decoded_start.packet_tag == 1);
+    memset(&decoded_start, 0x5a, sizeof(decoded_start));
     assert(!MtaNetBridgeEncodeStartNetwork(start_payload,
         sizeof(start_payload), "bad host", 22003, 0, &start_payload_size));
     assert(!MtaNetBridgeEncodeStartNetwork(start_payload,
@@ -115,6 +116,8 @@ int main(void)
     start_payload[ start_payload_size - 1 ] = 2;
     assert(!MtaNetBridgeDecodeStartNetwork(&decoded_start,
         start_payload, start_payload_size));
+    assert((unsigned char)decoded_start.host[0] == 0x5a);
+    assert(decoded_start.host_length == 0x5a5a);
 
     assert(MtaNetBridgeEncodePacketMetadata(packet_payload,
         sizeof(packet_payload), &packet_metadata));
