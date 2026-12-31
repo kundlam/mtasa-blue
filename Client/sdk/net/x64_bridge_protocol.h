@@ -53,7 +53,7 @@ static inline int MtaNetBridgeIsKnownMessageType(uint16_t message_type)
     return (message_type >= MTA_NET_BRIDGE_HELLO &&
             message_type <= MTA_NET_BRIDGE_PONG) ||
            (message_type >= MTA_NET_BRIDGE_START_NETWORK &&
-            message_type <= MTA_NET_BRIDGE_ERROR);
+            message_type <= MTA_NET_BRIDGE_SET_FAKE_LAG);
 }
 
 /* Returns nonzero only for a structurally valid header. */
