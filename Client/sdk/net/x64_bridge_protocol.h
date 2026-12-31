@@ -170,6 +170,7 @@ static inline int MtaNetBridgeDecodeStartNetwork(
     const uint8_t* payload,
     uint32_t payload_size)
 {
+    MtaNetBridgeStartNetwork value;
     uint16_t host_length;
     uint32_t i;
     if (decoded == 0 || payload == 0 ||
@@ -182,12 +183,15 @@ static inline int MtaNetBridgeDecodeStartNetwork(
     for (i = 0; i < host_length; ++i)
         if (payload[2 + i] < 0x21u || payload[2 + i] > 0x7eu)
             return 0;
-    decoded->host_length = host_length;
-    memcpy(decoded->host, payload + 2, host_length);
-    decoded->host[host_length] = '\0';
-    decoded->port = MtaNetBridgeReadU16LE(payload + 2 + host_length);
-    decoded->packet_tag = payload[4 + host_length];
-    return decoded->port != 0 && decoded->packet_tag <= 1;
+    value.host_length = host_length;
+    memcpy(value.host, payload + 2, host_length);
+    value.host[host_length] = '\0';
+    value.port = MtaNetBridgeReadU16LE(payload + 2 + host_length);
+    value.packet_tag = payload[4 + host_length];
+    if (value.port == 0 || value.packet_tag > 1)
+        return 0;
+    *decoded = value;
+    return 1;
 }
 
 /*
