@@ -475,7 +475,8 @@ static inline int MtaNetBridgeWin32FakeSendPacketWithMetadata(
         echoed.priority != metadata->priority ||
         echoed.reliability != metadata->reliability ||
         echoed.ordering != metadata->ordering ||
-        echoed.bit_count != metadata->bit_count)
+        echoed.bit_count != metadata->bit_count ||
+        echoed.bitstream_version != metadata->bitstream_version)
         goto cleanup;
 
     memcpy(received_data,
