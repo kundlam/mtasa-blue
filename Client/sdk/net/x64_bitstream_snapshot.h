@@ -133,7 +133,9 @@ struct MtaNetBridgeBitStreamSnapshot
             return false;
 
         *metadata_out = decoded;
-        *snapshot_out = std::move(snapshot);
+        snapshot_out->bytes.swap(snapshot.bytes);
+        snapshot_out->bit_count = snapshot.bit_count;
+        snapshot_out->bitstream_version = snapshot.bitstream_version;
         return true;
     }
 
