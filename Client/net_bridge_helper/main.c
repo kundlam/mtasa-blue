@@ -28,6 +28,85 @@ static int ParsePipeArgument(int argc, wchar_t** argv, const wchar_t** pipe_name
     return 0;
 }
 
+
+/*
+ * Optional netc.dll preflight. This is deliberately not an initialization
+ * path: InitNetInterface requires the real x86 Core/module ABI and must not
+ * be called with a fabricated context. Setting MTA_NET_BRIDGE_NETC_PATH opts
+ * into validating the exact DLL image and the two exports needed by Core.
+ */
+static int IsX86PeFile(const wchar_t* path)
+{
+    HANDLE file;
+    IMAGE_DOS_HEADER dos;
+    IMAGE_FILE_HEADER file_header;
+    DWORD read_bytes = 0;
+    DWORD signature = 0;
+    LARGE_INTEGER offset;
+    int valid;
+
+    file = CreateFileW(path, GENERIC_READ,
+        FILE_SHARE_READ | FILE_SHARE_DELETE, 0, OPEN_EXISTING,
+        FILE_ATTRIBUTE_NORMAL, 0);
+    if (file == INVALID_HANDLE_VALUE)
+        return 0;
+
+    valid = ReadFile(file, &dos, sizeof(dos), &read_bytes, 0) &&
+        read_bytes == sizeof(dos) && dos.e_magic == IMAGE_DOS_SIGNATURE &&
+        dos.e_lfanew > 0;
+    if (valid)
+    {
+        offset.QuadPart = dos.e_lfanew;
+        valid = SetFilePointerEx(file, offset, 0, FILE_BEGIN) != FALSE;
+    }
+    if (valid)
+        valid = ReadFile(file, &signature, sizeof(signature), &read_bytes, 0) &&
+            read_bytes == sizeof(signature) && signature == IMAGE_NT_SIGNATURE;
+    if (valid)
+        valid = ReadFile(file, &file_header, sizeof(file_header), &read_bytes, 0) &&
+            read_bytes == sizeof(file_header) &&
+            file_header.Machine == IMAGE_FILE_MACHINE_I386;
+
+    CloseHandle(file);
+    return valid;
+}
+
+/* 1 = no opt-in or valid probe, 0 = explicit opt-in failed validation. */
+static int ProbeOptionalNetcModule(HMODULE* module_out)
+{
+    wchar_t configured_path[32768];
+    DWORD length;
+    HMODULE module;
+
+    *module_out = 0;
+    SetLastError(ERROR_SUCCESS);
+    length = GetEnvironmentVariableW(
+        L"MTA_NET_BRIDGE_NETC_PATH", configured_path,
+        (DWORD)(sizeof(configured_path) / sizeof(configured_path[0])));
+    if (length == 0 && GetLastError() == ERROR_ENVVAR_NOT_FOUND)
+        return 1;
+    if (length == 0 || length >=
+        (DWORD)(sizeof(configured_path) / sizeof(configured_path[0])))
+        return 0;
+
+    if (!IsX86PeFile(configured_path))
+        return 0;
+
+    module = LoadLibraryW(configured_path);
+    if (module == 0)
+        return 0;
+
+    if (GetProcAddress(module, "CheckCompatibility") == 0 ||
+        GetProcAddress(module, "InitNetInterface") == 0)
+    {
+        FreeLibrary(module);
+        return 0;
+    }
+
+    *module_out = module;
+    return 1;
+}
+
 int wmain(int argc, wchar_t** argv)
 {
     const wchar_t* pipe_name = 0;
@@ -38,6 +117,7 @@ int wmain(int argc, wchar_t** argv)
     uint8_t reply_payload[16];
     uint64_t session_nonce;
     uint64_t last_sequence = 1;
+    HMODULE probed_netc_module = 0;
 
     pipe.handle = INVALID_HANDLE_VALUE;
     if (!ParsePipeArgument(argc, argv, &pipe_name))
@@ -75,6 +155,12 @@ int wmain(int argc, wchar_t** argv)
     }
 
     session_nonce = MtaNetBridgeReadU64LE(reply_payload + 8);
+
+    if (!ProbeOptionalNetcModule(&probed_netc_module))
+    {
+        MtaNetBridgeWin32Close(&pipe);
+        return 8;
+    }
 
     /*
      * Fake backend state. This deliberately does not load netc.dll: it proves
@@ -202,5 +288,7 @@ int wmain(int argc, wchar_t** argv)
     }
 
     MtaNetBridgeWin32Close(&pipe);
+    if (probed_netc_module != 0)
+        FreeLibrary(probed_netc_module);
     return 0;
 }
