@@ -126,12 +126,16 @@ int main(void)
     assert(decoded_fake_lag.extra_ping_variance == fake_lag.extra_ping_variance);
     assert(decoded_fake_lag.kbps_limit == fake_lag.kbps_limit);
     fake_lag.kbps_limit = -1;
-    assert(!MtaNetBridgeEncodeFakeLag(fake_lag_payload,
+    assert(MtaNetBridgeEncodeFakeLag(fake_lag_payload,
         sizeof(fake_lag_payload), &fake_lag));
+    assert(MtaNetBridgeDecodeFakeLag(&decoded_fake_lag,
+        fake_lag_payload, sizeof(fake_lag_payload)));
+    assert(decoded_fake_lag.kbps_limit == -1);
     fake_lag.kbps_limit = 512;
     MtaNetBridgeWriteU32LE(fake_lag_payload + 6, UINT32_MAX);
-    assert(!MtaNetBridgeDecodeFakeLag(&decoded_fake_lag,
+    assert(MtaNetBridgeDecodeFakeLag(&decoded_fake_lag,
         fake_lag_payload, sizeof(fake_lag_payload)));
+    assert(decoded_fake_lag.kbps_limit == -1);
 
     assert(MtaNetBridgeEncodeStartNetwork(start_payload,
         sizeof(start_payload), "127.0.0.1", 22003, 1, &start_payload_size));
