@@ -4,6 +4,16 @@
 #include <cstdint>
 #include <vector>
 
+struct FakeBitStream
+{
+    const std::uint8_t* data;
+    int bits;
+    unsigned short version;
+    int GetNumberOfBitsUsed() const { return bits; }
+    unsigned short Version() const { return version; }
+    unsigned char* GetData() const { return const_cast<unsigned char*>(data); }
+};
+
 int main()
 {
     MtaNetBridgeBitStreamSnapshot snapshot;
@@ -33,6 +43,21 @@ int main()
 
     assert(!snapshot.CaptureRaw(source, (MtaNetBridgeBitStreamSnapshot::kMaxDataBytes + 1u) * 8u, 0x31));
     assert(snapshot.IsValid());
+
+    const std::uint8_t fake_data[] = {0x5A, 0xFE};
+    FakeBitStream fake{fake_data, 9, 0x32};
+    assert(snapshot.Capture(&fake));
+    assert(snapshot.IsValid());
+    assert(snapshot.bit_count == 9);
+    assert(snapshot.bitstream_version == 0x32);
+    assert(snapshot.bytes.size() == 2);
+    assert(snapshot.bytes[0] == 0x5A);
+    assert(snapshot.bytes[1] == 0x00);
+
+    FakeBitStream invalid{fake_data, -1, 0x32};
+    assert(!snapshot.Capture(&invalid));
+    assert(snapshot.IsValid());
+    assert(snapshot.bit_count == 9);
 
     snapshot.Clear();
     assert(!snapshot.IsValid());
