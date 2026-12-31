@@ -68,6 +68,9 @@ int main(void)
     uint8_t start_payload[MTA_NET_BRIDGE_START_FIXED_SIZE + 32];
     uint32_t start_payload_size = 0;
     MtaNetBridgeStartNetwork decoded_start;
+    MtaNetBridgeFakeLag fake_lag = { 25, 80, 20, 512 };
+    MtaNetBridgeFakeLag decoded_fake_lag;
+    uint8_t fake_lag_payload[MTA_NET_BRIDGE_FAKE_LAG_PAYLOAD_SIZE];
 
     assert(sizeof(MtaNetBridgeFrameHeader) == 24);
     assert(MtaNetBridgeEncodeHeader(wire, sizeof(wire), &header));
@@ -104,6 +107,22 @@ int main(void)
     assert(!MtaNetBridgeValidateHeader(NULL));
     assert(MtaNetBridgeWriteFrame(TestWrite, &stream, &header,
                                   payload, 4) == MTA_NET_BRIDGE_IO_INVALID_ARGUMENT);
+
+    assert(MtaNetBridgeEncodeFakeLag(fake_lag_payload,
+        sizeof(fake_lag_payload), &fake_lag));
+    assert(MtaNetBridgeDecodeFakeLag(&decoded_fake_lag,
+        fake_lag_payload, sizeof(fake_lag_payload)));
+    assert(decoded_fake_lag.packet_loss == fake_lag.packet_loss);
+    assert(decoded_fake_lag.min_extra_ping == fake_lag.min_extra_ping);
+    assert(decoded_fake_lag.extra_ping_variance == fake_lag.extra_ping_variance);
+    assert(decoded_fake_lag.kbps_limit == fake_lag.kbps_limit);
+    fake_lag.kbps_limit = -1;
+    assert(!MtaNetBridgeEncodeFakeLag(fake_lag_payload,
+        sizeof(fake_lag_payload), &fake_lag));
+    fake_lag.kbps_limit = 512;
+    MtaNetBridgeWriteU32LE(fake_lag_payload + 6, UINT32_MAX);
+    assert(!MtaNetBridgeDecodeFakeLag(&decoded_fake_lag,
+        fake_lag_payload, sizeof(fake_lag_payload)));
 
     assert(MtaNetBridgeEncodeStartNetwork(start_payload,
         sizeof(start_payload), "127.0.0.1", 22003, 1, &start_payload_size));
