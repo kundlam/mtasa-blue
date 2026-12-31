@@ -34,7 +34,7 @@ int wmain(int argc, wchar_t** argv)
         uint8_t received[sizeof(packet)];
         uint8_t too_small[sizeof(packet) - 1];
         MtaNetBridgePacketMetadata metadata = { 73, 0, 3, 2, 128 };
-        if (!MtaNetBridgeWin32FakeNetworkStart(&helper))
+        if (!MtaNetBridgeWin32FakeNetworkStartAt(&helper, "127.0.0.1", 22003, 1))
         {
             MtaNetBridgeWin32StopHelper(&helper, 1000);
             return 5;
