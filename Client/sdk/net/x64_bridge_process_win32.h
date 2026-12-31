@@ -15,6 +15,7 @@
 #include <windows.h>
 #include <bcrypt.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <stdio.h>
 #include <wchar.h>
 #include <string.h>
