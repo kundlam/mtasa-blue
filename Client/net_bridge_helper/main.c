@@ -172,6 +172,8 @@ int wmain(int argc, wchar_t** argv)
         if (payload == 0)
         {
             MtaNetBridgeWin32Close(&pipe);
+            if (probed_netc_module != 0)
+                FreeLibrary(probed_netc_module);
             return 7;
         }
         for (;;)
