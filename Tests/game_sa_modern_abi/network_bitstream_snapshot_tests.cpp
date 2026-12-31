@@ -1,6 +1,7 @@
 #include "../../Client/sdk/net/x64_bitstream_snapshot.h"
 
 #include <cassert>
+#include <cstring>
 #include <cstdint>
 #include <vector>
 
