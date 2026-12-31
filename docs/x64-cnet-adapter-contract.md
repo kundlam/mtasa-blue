@@ -120,3 +120,14 @@ restart.
 Until these gates pass, the x64 client must not be described as multiplayer
 playable. The working Vulkan renderer and fixed server endpoint remain
 independent of this network bridge work.
+
+
+## START_NETWORK wire payload
+
+The fake backend's START_NETWORK request now carries a validated endpoint
+payload: a 16-bit host byte length, printable ASCII host bytes, a nonzero
+16-bit port and a one-byte packet-tag flag. The portable codec rejects empty
+or overlong host names, whitespace/control bytes, port zero, invalid flags
+and inconsistent payload lengths. The integration test exercises the fixed
+test endpoint `127.0.0.1:22003`; this only validates serialization and does
+not open a real network socket.
