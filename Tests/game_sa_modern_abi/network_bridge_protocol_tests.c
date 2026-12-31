@@ -89,6 +89,10 @@ int main(void)
     assert(MtaNetBridgeEncodeHeader(wire, sizeof(wire), &header));
     assert(MtaNetBridgeDecodeHeader(&decoded, wire, sizeof(wire)));
     assert(decoded.message_type == MTA_NET_BRIDGE_SET_FAKE_LAG);
+    header.message_type = MTA_NET_BRIDGE_GET_NETWORK_STATE;
+    assert(MtaNetBridgeEncodeHeader(wire, sizeof(wire), &header));
+    assert(MtaNetBridgeDecodeHeader(&decoded, wire, sizeof(wire)));
+    assert(decoded.message_type == MTA_NET_BRIDGE_GET_NETWORK_STATE);
     header.message_type = MTA_NET_BRIDGE_SEND_PACKET;
 
     memset(&stream, 0, sizeof(stream));
