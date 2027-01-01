@@ -169,6 +169,30 @@ int main(void)
     assert(decoded_metadata.bit_count == packet_metadata.bit_count);
     assert(decoded_metadata.bitstream_version == packet_metadata.bitstream_version);
 
+    /* Invalid receive metadata must not partially overwrite the last result. */
+    {
+        MtaNetBridgePacketMetadata preserved = decoded_metadata;
+        uint8_t invalid_values[4] = { 255, 3, 5, 4 };
+        unsigned int i;
+        for (i = 0; i < 4; ++i)
+        {
+            uint8_t saved = packet_payload[i];
+            packet_payload[i] = invalid_values[i];
+            assert(!MtaNetBridgeDecodePacketMetadata(&decoded_metadata,
+                packet_payload, sizeof(packet_payload)));
+            assert(decoded_metadata.packet_id == preserved.packet_id);
+            assert(decoded_metadata.priority == preserved.priority);
+            assert(decoded_metadata.reliability == preserved.reliability);
+            assert(decoded_metadata.ordering == preserved.ordering);
+            packet_payload[i] = saved;
+        }
+        packet_payload[8] = 0;
+        packet_payload[9] = 0;
+        assert(!MtaNetBridgeDecodePacketMetadata(&decoded_metadata,
+            packet_payload, sizeof(packet_payload)));
+        assert(decoded_metadata.bitstream_version == preserved.bitstream_version);
+    }
+
     packet_payload[11] = 0x87; /* Non-canonical unused high bits. */
     assert(!MtaNetBridgeDecodePacketMetadata(&decoded_metadata,
         packet_payload, sizeof(packet_payload)));
