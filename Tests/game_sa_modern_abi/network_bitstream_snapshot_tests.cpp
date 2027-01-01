@@ -103,6 +103,34 @@ int main()
     assert(!MtaNetBridgeBitStreamSnapshot::DecodePacketPayload(
         wire_payload, wire_size - 1, &received_metadata, &received_snapshot));
     assert(received_snapshot.bit_count == 9);
+
+    // Every metadata field is validated by the receive decoder. Failed
+    // decodes must leave both the last metadata and owned bytes untouched.
+    const std::uint8_t invalid_metadata_offsets[] = {0, 1, 2, 3, 8, 9};
+    const std::uint8_t invalid_metadata_values[] = {255, 3, 5, 4, 0, 0};
+    for (std::size_t i = 0; i < sizeof(invalid_metadata_offsets); ++i)
+    {
+        std::uint8_t invalid[32]{};
+        std::memcpy(invalid, wire_payload, wire_size);
+        invalid[invalid_metadata_offsets[i]] = invalid_metadata_values[i];
+        assert(!MtaNetBridgeBitStreamSnapshot::DecodePacketPayload(
+            invalid, wire_size, &received_metadata, &received_snapshot));
+        assert(received_metadata.packet_id == preserved_metadata.packet_id);
+        assert(received_metadata.bit_count == preserved_metadata.bit_count);
+        assert(received_snapshot.bit_count == 9);
+        assert(received_snapshot.bytes.size() == 2);
+        assert(received_snapshot.bytes[0] == preserved_byte);
+    }
+
+    // Extra trailing bytes are rejected even when the metadata itself is valid.
+    std::uint8_t oversized_payload[32]{};
+    std::memcpy(oversized_payload, wire_payload, wire_size);
+    oversized_payload[wire_size] = 0x7F;
+    assert(!MtaNetBridgeBitStreamSnapshot::DecodePacketPayload(
+        oversized_payload, wire_size + 1, &received_metadata, &received_snapshot));
+    assert(received_metadata.packet_id == preserved_metadata.packet_id);
+    assert(received_snapshot.bit_count == 9);
+
     assert(!snapshot.EncodePacketPayload(wire_payload, 11, 42, 1, 2, 0, &wire_size));
     assert(!snapshot.EncodePacketPayload(wire_payload, sizeof(wire_payload),
                                          255, 1, 2, 0, &wire_size));
