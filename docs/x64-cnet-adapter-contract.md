@@ -289,3 +289,15 @@ directions for packet payloads. It still does not instantiate a concrete
 connection. The future Core-thread adapter must reconstruct a real local
 bitstream object from the validated snapshot before invoking a registered
 packet handler.
+
+
+## Receive decoder negative-test coverage
+
+The receive snapshot test now exercises the complete packet metadata validation
+surface in addition to malformed payload lengths and non-canonical tail bits.
+It independently rejects the reserved packet ID, out-of-range priority,
+reliability and ordering values, and a zero bitstream version. It also rejects
+otherwise-valid metadata followed by an unexpected trailing byte. Each failure
+asserts that both the previously published metadata and the owned snapshot
+remain unchanged. These tests cover the portable decoder contract only; they
+do not establish RakNet wire compatibility or a live netc.dll connection.
