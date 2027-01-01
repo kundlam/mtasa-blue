@@ -301,3 +301,24 @@ otherwise-valid metadata followed by an unexpected trailing byte. Each failure
 asserts that both the previously published metadata and the owned snapshot
 remain unchanged. These tests cover the portable decoder contract only; they
 do not establish RakNet wire compatibility or a live netc.dll connection.
+
+
+## Packet enum and implementation-source audit
+
+The wire metadata ranges are tied to the checked-in client SDK declarations in
+`Client/sdk/net/net_common.h`: `NetPacketPriority` is HIGH=0, MEDIUM=1,
+LOW=2; `NetPacketReliability` occupies values 0 through 4; and
+`ePacketOrdering` is DEFAULT=0, CHAT=1, DATA_TRANSFER=2, VOICE=3. The
+bridge's three/five/four value bounds therefore match the declared public
+client enums rather than guessed numeric ranges. Keep these values in sync if
+the SDK enums ever change.
+
+A source-tree audit of this branch found the public `NetBitStreamInterface`
+contract and test-only `MockBitStream`, but no production RakNet `BitStream`
+implementation or `CRefCountable` implementation source available to the x64
+client target. The test mock explicitly documents incompatible bit ordering,
+compressed integer encoding and vector encoding. It must not be promoted to
+production. Before implementing the x64 adapter, the exact RakNet revision and
+its allocation/reference-counting dependencies must be identified from the
+network module build inputs or an authoritative source package. A generic
+RakNet release is not sufficient evidence of wire compatibility.
