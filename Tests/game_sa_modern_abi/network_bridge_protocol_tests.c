@@ -191,6 +191,8 @@ int main(void)
         assert(!MtaNetBridgeDecodePacketMetadata(&decoded_metadata,
             packet_payload, sizeof(packet_payload)));
         assert(decoded_metadata.bitstream_version == preserved.bitstream_version);
+        packet_payload[8] = 0x30;
+        packet_payload[9] = 0x00;
     }
 
     packet_payload[11] = 0x87; /* Non-canonical unused high bits. */
