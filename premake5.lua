@@ -132,9 +132,13 @@ workspace "MTASA"
 		includedirs {
 			path.join(dxdir, "Include")
 		}
-		libdirs {
-			path.join(dxdir, "Lib/x86")
-		}
+		filter "platforms:x64"
+			libdirs { path.join(dxdir, "Lib/x64") }
+
+		filter "platforms:not x64"
+			libdirs { path.join(dxdir, "Lib/x86") }
+
+		filter {}
 
 		if MTA_MAETRO then
 			flags { "NoImplicitLink" }
@@ -165,6 +169,8 @@ workspace "MTASA"
 		include "Client/cefweb"
 		include "Client/core"
 		include "Client/game_sa"
+		include "Client/sdk/game_sa_modern"
+		include "Client/game_sa_modern"
 		include "Client/sdk"
 		include "Client/gui"
 		include "Client/launch"

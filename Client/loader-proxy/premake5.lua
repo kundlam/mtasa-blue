@@ -30,8 +30,5 @@ project "Loader Proxy"
 		"../../Shared/sdk",
 	}
 
-	filter "architecture:not x86"
-		flags { "ExcludeFromBuild" }
-
 	filter "system:not windows"
 		flags { "ExcludeFromBuild" }

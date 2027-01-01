@@ -1,7 +1,7 @@
 project "libpng"
     kind "StaticLib"
     language "C"
-    architecture "x86"
+    -- Inherit the workspace architecture so x64 client targets link an AMD64 library.
     systemversion "latest"
 	warnings "Off"
 

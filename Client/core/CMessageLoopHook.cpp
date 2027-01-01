@@ -10,10 +10,45 @@
  *****************************************************************************/
 
 #include "StdInc.h"
+#if !defined(MTA_SAMODERN_CORE_INPUT)
 #include <game/CGame.h>
+#endif
 #include <dbt.h>
 
 extern CCore* g_pCore;
+
+namespace
+{
+    bool IsGameStateInteractiveForMtaUi()
+    {
+#if defined(MTA_SAMODERN_CORE_INPUT)
+        uint32_t flags = 0;
+        if (!CCore::GetSingleton().GetModernGameState(&flags))
+            return false;
+        return (flags & (MTA_SAMODERN_GAME_STATE_FRONTEND | MTA_SAMODERN_GAME_STATE_GAMEPLAY_ACTIVE)) != 0;
+#else
+        CGame* pGame = CCore::GetSingleton().GetGame();
+        if (!pGame)
+            return false;
+        const SystemState::Enum state = pGame->GetSystemState();
+        return state == SystemState::GS_FRONTEND ||
+               state == SystemState::GS_INIT_PLAYING_GAME ||
+               state == SystemState::GS_PLAYING_GAME;
+#endif
+    }
+
+    bool IsModernOrLegacyGameplayActiveForClientMessage()
+    {
+#if defined(MTA_SAMODERN_CORE_INPUT)
+        uint32_t flags = 0;
+        return CCore::GetSingleton().GetModernGameState(&flags) &&
+               (flags & MTA_SAMODERN_GAME_STATE_GAMEPLAY_ACTIVE) != 0;
+#else
+        CGame* pGame = CCore::GetSingleton().GetGame();
+        return pGame && !pGame->IsAtMenu();
+#endif
+    }
+}  // namespace
 
 // GUID_DEVINTERFACE_HID, used to get notified when a HID device (e.g. a joystick) is plugged in or removed
 DEFINE_GUID(GUID_DevInterfaceHID, 0x4D1E55B2, 0xF16F, 0x11CF, 0x88, 0xCB, 0x00, 0x11, 0x11, 0x00, 0x00, 0x30);
@@ -187,7 +222,7 @@ LRESULT CALLBACK CMessageLoopHook::ProcessMessage(HWND hwnd, UINT uMsg, WPARAM w
             }
         }
 
-        // When updating m_bFocused in CClientGame from CPacketHandler (to fix another bug — see the note there),
+        // When updating m_bFocused in CClientGame from CPacketHandler (to fix another bug â€” see the note there),
         // the window might not actually have focus at that moment (even though Windows reports it as focused).
         // In this case, isMTAWindowFocused returns false even though the window has focus.
         // Therefore, we need to intercept the window return operation and manually set the focus in CClientGame.
@@ -386,9 +421,7 @@ LRESULT CALLBACK CMessageLoopHook::ProcessMessage(HWND hwnd, UINT uMsg, WPARAM w
                     // If CTRL and Tab are pressed, Trigger a skip
                     if ((uMsg == WM_KEYDOWN && wParam == VK_TAB))
                     {
-                        SystemState::Enum systemState = g_pCore->GetGame()->GetSystemState();
-                        if (systemState == SystemState::GS_FRONTEND || systemState == SystemState::GS_INIT_PLAYING_GAME ||
-                            systemState == SystemState::GS_PLAYING_GAME)
+                        if (IsGameStateInteractiveForMtaUi())
                         {
                             short sCtrlState = GetKeyState(VK_CONTROL);
                             short sShiftState = GetKeyState(VK_SHIFT);
@@ -410,9 +443,7 @@ LRESULT CALLBACK CMessageLoopHook::ProcessMessage(HWND hwnd, UINT uMsg, WPARAM w
                     }
                     if ((uMsg == WM_KEYDOWN && (wParam >= VK_1 && wParam <= VK_9)))
                     {
-                        SystemState::Enum systemState = g_pCore->GetGame()->GetSystemState();
-                        if (systemState == SystemState::GS_FRONTEND || systemState == SystemState::GS_INIT_PLAYING_GAME ||
-                            systemState == SystemState::GS_PLAYING_GAME)
+                        if (IsGameStateInteractiveForMtaUi())
                         {
                             short sCtrlState = GetKeyState(VK_CONTROL);
                             if (sCtrlState & 0x8000)
@@ -435,9 +466,7 @@ LRESULT CALLBACK CMessageLoopHook::ProcessMessage(HWND hwnd, UINT uMsg, WPARAM w
                     // If F8 is pressed, we show/hide the console
                     if ((uMsg == WM_KEYDOWN && wParam == VK_F8) || (uMsg == WM_CHAR && wParam == '`'))
                     {
-                        SystemState::Enum systemState = g_pCore->GetGame()->GetSystemState();
-                        if (CLocalGUI::GetSingleton().IsConsoleVisible() || systemState == SystemState::GS_FRONTEND ||
-                            systemState == SystemState::GS_INIT_PLAYING_GAME || systemState == SystemState::GS_PLAYING_GAME)
+                        if (CLocalGUI::GetSingleton().IsConsoleVisible() || IsGameStateInteractiveForMtaUi())
                         {
                             CLocalGUI::GetSingleton().SetConsoleVisible(!CLocalGUI::GetSingleton().IsConsoleVisible());
                         }
@@ -533,7 +562,7 @@ LRESULT CALLBACK CMessageLoopHook::ProcessMessage(HWND hwnd, UINT uMsg, WPARAM w
             bProcessed = CLocalGUI::GetSingleton().ProcessMessage(hwnd, uMsg, wParam, lParam);
 
             // Check and see if the Core/mod should process this message
-            if (g_pCore->GetGame() && !g_pCore->GetGame()->IsAtMenu())
+            if (IsModernOrLegacyGameplayActiveForClientMessage())
             {
                 pfnProcessMessage pfnClientMessageProcessor = CCore::GetSingleton().GetClientMessageProcessor();
                 if (pfnClientMessageProcessor)

@@ -12,12 +12,14 @@
 #include "StdInc.h"
 #include "CMouseControl.h"
 #include <windowsx.h>
+#if !defined(MTA_SAMODERN_CORE_INPUT)
 #include <game/CGame.h>
 #include <game/CModelInfo.h>
 #include <game/CPed.h>
 #include <game/CPools.h>
 #include <game/CSettings.h>
 #include <game/CVehicle.h>
+#endif
 
 #define MOUSE_CONTROL_MULTIPLIER 35
 
@@ -59,6 +61,15 @@ bool CMouseControl::ProcessMouseMove(UINT uMsg, WPARAM wParam, LPARAM lParam)
     if (uMsg != WM_MOUSEMOVE)
         return false;
 
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    // The modern host currently reports only the local player's in-vehicle
+    // flag, not the current vehicle model class or mouse sensitivity. Do not
+    // fall back to the legacy CPed/CModelInfo/CGameSettings pointers here.
+    (void)wParam;
+    (void)lParam;
+    Reset();
+    return false;
+#else
     if (g_pCore->GetGame()->GetSystemState() != SystemState::GS_PLAYING_GAME)
         return false;
 
@@ -110,6 +121,7 @@ bool CMouseControl::ProcessMouseMove(UINT uMsg, WPARAM wParam, LPARAM lParam)
     }
 
     return true;
+#endif
 }
 
 ////////////////////////////////////////////////////
@@ -132,6 +144,7 @@ void CMouseControl::Reset()
 // Map physical axes into CControllerState
 //
 ///////////////////////////////////////////////////////////////
+#if !defined(MTA_SAMODERN_CORE_INPUT)
 void CMouseControl::ApplyAxes(CControllerState& cs)
 {
     // If input was obtained from elsewhere, we reset
@@ -144,3 +157,4 @@ void CMouseControl::ApplyAxes(CControllerState& cs)
     cs.LeftStickX = m_usLeftStickX;
     cs.LeftStickY = m_usLeftStickY;
 }
+#endif

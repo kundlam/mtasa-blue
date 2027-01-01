@@ -3666,7 +3666,13 @@ int CVersionUpdater::DoSendDownloadRequestToNextServer()
     // Compile some system stats
     SDxStatus dxStatus;
     g_pGraphics->GetRenderItemManager()->GetDxStatus(dxStatus);
+    int iCurrentVideoMode = -1;
+    int iFXQuality = -1;
+#if !defined(MTA_SAMODERN_CORE_INPUT)
     CGameSettings* gameSettings = CCore::GetSingleton().GetGame()->GetSettings();
+    iCurrentVideoMode = gameSettings->GetCurrentVideoMode();
+    iFXQuality = gameSettings->GetFXQuality();
+#endif
     SString        strVideoCard = SStringX(g_pDeviceState->AdapterState.Name).Left(30);
     std::replace_if(strVideoCard.begin(), strVideoCard.end(), [](int c) { return !isalnum(c); }, '_');
     SString strSystemStats(
@@ -3675,8 +3681,8 @@ int CVersionUpdater::DoSendDownloadRequestToNextServer()
         "_%s",
         static_cast<int>(GetWMITotalPhysicalMemory() / 1024LL / 1024LL),  //
         g_pDeviceState->AdapterState.InstalledMemoryKB / 1024,            //
-        gameSettings->GetCurrentVideoMode(),                              //
-        gameSettings->GetFXQuality(),                                     //
+        iCurrentVideoMode,                                                // -1 when the modern host has no legacy video-mode metadata
+        iFXQuality,                                                       // -1 when the modern host has no legacy FX-quality metadata
         dxStatus.settings.iDrawDistance,                                  //
 
         GetVideoModeManager()->IsWindowed(),      //

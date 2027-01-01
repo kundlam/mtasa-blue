@@ -1216,11 +1216,14 @@ SString CInstallManager::_PrepareLaunchLocation()
     // Ensure GTA exe is not running
     TerminateGTAIfRunning();
 
+#if !defined(_WIN64)
     const fs::path gtaDir = GetGameBaseDirectory();
+#endif
     const fs::path mtaDir = GetMTARootDirectory() / "MTA";
     const fs::path launchDir = GetGameLaunchDirectory();
 
-    // Copy GTA dependencies to our launch directory.
+    // The retail GTA audio dependencies are 32-bit and belong only to the legacy host.
+#if !defined(_WIN64)
     for (const char* fileName : {"eax.dll", "ogg.dll", "vorbis.dll", "vorbisFile.dll"})
     {
         const fs::path sourcePath = gtaDir / fileName;
@@ -1237,6 +1240,7 @@ SString CInstallManager::_PrepareLaunchLocation()
             }
         }
     }
+#endif
 
     // Copy MTA dependencies to our launch directory.
 #ifdef MTA_MAETRO
@@ -1295,6 +1299,11 @@ SString CInstallManager::_PrepareLaunchLocation()
 //////////////////////////////////////////////////////////
 SString CInstallManager::_ProcessGtaPatchCheck()
 {
+#if defined(_WIN64)
+    // The x64 host is not a retail GTA executable and must never consume the legacy patch archive.
+    AddReportLog(2053, "_ProcessGtaPatchCheck: skipped for x64 modern host");
+    return "ok";
+#else
     const fs::path patchBasePath = FileGenerator::GetPatchBasePath();
     const fs::path patchDiffPath = FileGenerator::GetPatchDiffPath();
 
@@ -1317,6 +1326,7 @@ SString CInstallManager::_ProcessGtaPatchCheck()
     }
 
     return "ok";
+#endif
 }
 
 //////////////////////////////////////////////////////////
@@ -1328,6 +1338,11 @@ SString CInstallManager::_ProcessGtaPatchCheck()
 //////////////////////////////////////////////////////////
 SString CInstallManager::_ProcessGtaDllCheck()
 {
+#if defined(_WIN64)
+    // Retail EAX/Vorbis dependencies are x86-only; the modern host supplies its own runtime.
+    AddReportLog(2053, "_ProcessGtaDllCheck: skipped for x64 modern host");
+    return "ok";
+#else
     // Ensure GTA exe is not running
     TerminateGTAIfRunning();
 
@@ -1393,6 +1408,7 @@ SString CInstallManager::_ProcessGtaDllCheck()
     }
 
     return "ok";
+#endif
 }
 
 //////////////////////////////////////////////////////////
@@ -1404,6 +1420,11 @@ SString CInstallManager::_ProcessGtaDllCheck()
 //////////////////////////////////////////////////////////
 SString CInstallManager::_ProcessGtaVersionCheck()
 {
+#if defined(_WIN64)
+    // GameExecutablePatcher targets known 32-bit retail GTA offsets and is unsafe for the x64 host.
+    AddReportLog(2053, "_ProcessGtaVersionCheck: skipped for x64 modern host");
+    return "ok";
+#else
     const fs::path gtaExePath = GetGameExecutablePath();
     const bool     isAdmin = IsUserAdmin();
 
@@ -1497,6 +1518,7 @@ SString CInstallManager::_ProcessGtaVersionCheck()
 
     SetApplicationSetting("gta-exe-md5", patcher.GenerateMD5());
     return "ok";
+#endif
 }
 
 //////////////////////////////////////////////////////////

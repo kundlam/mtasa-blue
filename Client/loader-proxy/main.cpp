@@ -41,6 +41,7 @@ constexpr std::wstring_view NETC_DLL_NAME = L"netc.dll";
 namespace fs = std::filesystem;
 
 BOOL WINAPI MyGetVersionExA(LPOSVERSIONINFOA versionInfo);
+BOOL WINAPI MyGetVersionExW(LPOSVERSIONINFOW versionInfo);
 
 BOOL OnLibraryDetach();
 BOOL OnLibraryAttach();
@@ -64,6 +65,7 @@ HMODULE g_core = nullptr;
 HMODULE g_netc = nullptr;
 
 BOOL(WINAPI* Win32GetVersionExA)(LPOSVERSIONINFOA) = nullptr;
+BOOL(WINAPI* Win32GetVersionExW)(LPOSVERSIONINFOW) = nullptr;
 
 template <typename T>
 static T FarProcToFunctionPtr(FARPROC proc)
@@ -128,16 +130,27 @@ BOOL OnLibraryAttach()
     // Apply dpi awareness for our message boxes.
     ApplyDpiAwareness();
 
-    // Replace the first called imported procedure from the executable.
+    // Older retail GTA builds commonly import GetVersionExA, while modern
+    // Unicode hosts may import only GetVersionExW. Hook whichever entry exists.
     FARPROC procedure = SetImportProcAddress("kernel32.dll", "GetVersionExA", FunctionPtrToFarProc(&MyGetVersionExA));
-    if (!procedure)
+    if (procedure)
     {
-        DisplayErrorMessageBox(MakeLauncherError(L"Failed to redirect start procedure."), L"CL50");
-        return FALSE;
+        Win32GetVersionExA = FarProcToFunctionPtr<decltype(Win32GetVersionExA)>(procedure);
+        AddLaunchLog("Installed startup hook through GetVersionExA");
+        return TRUE;
     }
 
-    Win32GetVersionExA = FarProcToFunctionPtr<decltype(Win32GetVersionExA)>(procedure);
-    return TRUE;
+    procedure = SetImportProcAddress("kernel32.dll", "GetVersionExW", FunctionPtrToFarProc(&MyGetVersionExW));
+    if (procedure)
+    {
+        Win32GetVersionExW = FarProcToFunctionPtr<decltype(Win32GetVersionExW)>(procedure);
+        AddLaunchLog("Installed startup hook through GetVersionExW");
+        return TRUE;
+    }
+
+    AddLaunchLog("Startup hook failed: neither GetVersionExA nor GetVersionExW is imported");
+    DisplayErrorMessageBox(MakeLauncherError(L"Failed to redirect start procedure."), L"CL50");
+    return FALSE;
 }
 
 VOID OnGameLaunch()
@@ -371,7 +384,9 @@ VOID OnGameLaunch()
         }
     }
 
-    // Check if models/gta3.img exists because the process will lock indefinitely otherwise.
+#if !defined(_WIN64)
+    // The retail GTA client requires this archive; the modern x64 host owns
+    // its asset loading and does not use the legacy models/gta3.img layout.
     const fs::path gtaImage = gtaDirectory / "models" / "gta3.img";
 
     if (!fs::is_regular_file(gtaImage))
@@ -381,6 +396,9 @@ VOID OnGameLaunch()
         DisplayErrorMessageBox(MakeLauncherError(AppendSystemError(message, ec.value())), L"CL51");
         return;
     }
+#else
+    AddLaunchLog("Skipping legacy gta3.img check for x64 modern host");
+#endif
 
     // Check if the MTA subdirectory exists.
     // Use --mta-base-path from command-line if available,
@@ -544,6 +562,20 @@ BOOL WINAPI MyGetVersionExA(LPOSVERSIONINFOA versionInfo)
     return result;
 }
 
+BOOL WINAPI MyGetVersionExW(LPOSVERSIONINFOW versionInfo)
+{
+    // Execute the original function with the given parameter.
+    BOOL result = Win32GetVersionExW(versionInfo);
+
+    // Restore the function pointer we've overridden to get here.
+    SetImportProcAddress("kernel32.dll", "GetVersionExW", FunctionPtrToFarProc(Win32GetVersionExW));
+
+    // Run our startup code.
+    OnGameLaunch();
+
+    return result;
+}
+
 /**
  * @brief Replaces an import library procedure with the given replacement function.
  * @param moduleName Name of the import library (case-insensitive)
@@ -553,46 +585,59 @@ BOOL WINAPI MyGetVersionExA(LPOSVERSIONINFOA versionInfo)
  */
 auto SetImportProcAddress(const char* moduleName, const char* procedureName, FARPROC replacement) -> FARPROC
 {
-    auto base = reinterpret_cast<std::byte*>(g_exe);
-    auto dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
-    auto nt = reinterpret_cast<IMAGE_NT_HEADERS32*>(base + dos->e_lfanew);
-    auto descriptor = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(base + nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress);
+    auto* base = reinterpret_cast<std::byte*>(g_exe);
+    if (!base)
+        return nullptr;
+
+    auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE)
+        return nullptr;
+
+    // IMAGE_NT_HEADERS and IMAGE_THUNK_DATA follow the target process bitness.
+    // The old 32-bit-only types truncated RVAs and function pointers in an x64 GTA host.
+    auto* nt = reinterpret_cast<IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+    if (nt->Signature != IMAGE_NT_SIGNATURE)
+        return nullptr;
+
+    const auto& importDirectory = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    if (!importDirectory.VirtualAddress || !importDirectory.Size)
+        return nullptr;
+
+    auto* descriptor = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(base + importDirectory.VirtualAddress);
 
     for (; descriptor->Name; ++descriptor)
     {
-        auto name = reinterpret_cast<const char*>(base + descriptor->Name);
-
+        const auto* name = reinterpret_cast<const char*>(base + descriptor->Name);
         if (stricmp(moduleName, name))
             continue;
 
-        auto nameTableEntry = reinterpret_cast<DWORD*>(base + descriptor->FirstThunk);
-        auto addressTableEntry = reinterpret_cast<FARPROC*>(nameTableEntry);
+        // OriginalFirstThunk contains import names; FirstThunk contains the
+        // resolved addresses that must be replaced in the live import table.
+        if (!descriptor->OriginalFirstThunk || !descriptor->FirstThunk)
+            return nullptr;
 
-        if (descriptor->OriginalFirstThunk)
-            nameTableEntry = reinterpret_cast<DWORD*>(base + descriptor->OriginalFirstThunk);
+        auto* nameTableEntry = reinterpret_cast<IMAGE_THUNK_DATA*>(base + descriptor->OriginalFirstThunk);
+        auto* addressTableEntry = reinterpret_cast<IMAGE_THUNK_DATA*>(base + descriptor->FirstThunk);
 
-        for (; *nameTableEntry; ++nameTableEntry, ++addressTableEntry)
+        for (; nameTableEntry->u1.AddressOfData; ++nameTableEntry, ++addressTableEntry)
         {
-            if (IMAGE_SNAP_BY_ORDINAL(*nameTableEntry))
-            {
-                auto ordinal = reinterpret_cast<char const*>(IMAGE_ORDINAL(*nameTableEntry));
+            if (IMAGE_SNAP_BY_ORDINAL(nameTableEntry->u1.Ordinal))
+                continue;
 
-                if (procedureName != ordinal)
-                    continue;
-            }
-            else
-            {
-                const char* importName = reinterpret_cast<IMAGE_IMPORT_BY_NAME*>(base + *nameTableEntry)->Name;
+            const auto* import = reinterpret_cast<const IMAGE_IMPORT_BY_NAME*>(base + nameTableEntry->u1.AddressOfData);
+            if (stricmp(procedureName, reinterpret_cast<const char*>(import->Name)))
+                continue;
 
-                if (stricmp(procedureName, importName))
-                    continue;
-            }
+            auto* target = &addressTableEntry->u1.Function;
+            DWORD protection = 0;
+            if (!VirtualProtect(target, sizeof(target[0]), PAGE_READWRITE, &protection))
+                return nullptr;
 
-            DWORD protection;
-            VirtualProtect(addressTableEntry, sizeof(FARPROC), PAGE_READWRITE, &protection);
-            FARPROC old = *addressTableEntry;
-            *addressTableEntry = replacement;
-            VirtualProtect(addressTableEntry, sizeof(FARPROC), protection, &protection);
+            const auto old = reinterpret_cast<FARPROC>(static_cast<ULONG_PTR>(target[0]));
+            target[0] = reinterpret_cast<ULONG_PTR>(replacement);
+
+            DWORD ignored = 0;
+            VirtualProtect(target, sizeof(target[0]), protection, &ignored);
             return old;
         }
     }

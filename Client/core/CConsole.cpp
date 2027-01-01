@@ -150,8 +150,11 @@ void CConsole::SetVisible(bool bVisible)
     // It must be enabled
     if (m_bIsEnabled)
     {
+#if !defined(MTA_SAMODERN_CORE_INPUT)
         CMultiplayer* pMultiplayer = CCore::GetSingleton().GetMultiplayer();
-        pMultiplayer->DisablePadHandler(bVisible);
+        if (pMultiplayer)
+            pMultiplayer->DisablePadHandler(bVisible);
+#endif
 
         m_pWindow->SetVisible(bVisible);
 

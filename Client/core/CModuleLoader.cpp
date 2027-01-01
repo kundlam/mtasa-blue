@@ -59,6 +59,16 @@ void CModuleLoader::UnloadModule()
     m_strLastError = "";
 }
 
+void CModuleLoader::AbandonModule()
+{
+    // Deliberately leak the module reference. This is only for a failed
+    // shutdown where unloading could leave a registered callback pointing
+    // into unmapped code.
+    m_hLoadedModule = 0;
+    m_bStatus = false;
+    m_strLastError = "";
+}
+
 PVOID CModuleLoader::GetFunctionPointer(const string& FunctionName)
 {
     if (m_bStatus)

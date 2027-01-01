@@ -1043,172 +1043,39 @@ void CServerBrowser::StartRefresh(ServerBrowserType type)
 
 void CServerBrowser::Update()
 {
-    ServerBrowserType Type = GetCurrentServerBrowserType();
-    CServerList*      pList = GetServerList(Type);
-
-    if (IsVisible())
-    {
-        for (std::size_t i = 0; i < std::size(m_bPendingRefresh); ++i)
-        {
-            if (m_bPendingRefresh[i])
-                StartRefresh(static_cast<ServerBrowserType>(i));
-        }
-    }
-
-    if (m_bFocusTextEdit)
-    {
-        m_bFocusTextEdit = false;
-        // Focus the text edit
-        m_pEditAddress[Type]->Activate();
-        m_pEditAddress[Type]->SetCaretAtEnd();
-    }
-
-    // Update the current server list class
-    if (IsVisible())
-    {
-        pList->Pulse();
-        m_ServersHistory.Pulse();
-    }
-
-    // If an update is needed, the serverbrowser is visible and it has gone some time since last update
-    if (IsVisible() && !IsListRefreshInProgress(Type) && (pList->IsUpdated() || m_PrevServerBrowserType != Type) &&
-        m_ulLastUpdateTime < CClientTime::GetTime() - SERVER_BROWSER_UPDATE_INTERVAL)
-    {
-        // Update the GUI
-        UpdateServerList(Type, Type == ServerBrowserTypes::RECENTLY_PLAYED);
-
-        UpdateHistoryList();
-
-        // Set the status string
-        SetStatusText(pList->GetStatus());
-
-        // Update last time updated
-        m_ulLastUpdateTime = CClientTime::GetTime();
-
-        // Update last viewed tab
-        m_PrevServerBrowserType = Type;
-
-        UpdateSelectedServerPlayerList(Type);
-    }
-
-    // Flash searchbox if needed
-    if (m_FlashSearchBox[Type].uiCount)
-    {
-        if (m_FlashSearchBox[Type].uiNextTime < GetTickCount32())
-        {
-            m_pEditSearch[Type]->SetVisible((m_FlashSearchBox[Type].uiCount-- & (8 + 1)) ? true : false);
-            m_FlashSearchBox[Type].uiNextTime = GetTickCount32() + 100;
-        }
-    }
-
-    if (IsVisible())
-    {
-        unsigned long ulNow = CClientTime::GetTime();
-        for (std::size_t i = 0; i < std::size(m_bPendingFilterUpdate); ++i)
-        {
-            if (m_bPendingFilterUpdate[i] && ulNow >= m_ulNextFilterUpdateTime[i])
-            {
-                m_bPendingFilterUpdate[i] = false;
-                m_ulNextFilterUpdateTime[i] = 0;
-                ServerBrowserType queuedType = static_cast<ServerBrowserType>(i);
-                const auto        batchSize = GetListRefreshBatchSize();
-                BeginServerListRefresh(queuedType, true, true);
-                ProcessServerListRefreshBatch(queuedType, batchSize);
-            }
-        }
-
-        ProcessPendingListRefreshes();
-    }
-
+    // Do not refresh, poll, sort or rebuild any server lists in fixed-server
+    // mode. Retain only deferred config persistence for saved history/passwords.
     ProcessPendingConfigSave();
 }
 
 void CServerBrowser::SetVisible(bool bVisible)
 {
+    // The fixed-server client keeps this legacy object for password/history
+    // metadata, but the public server browser UI is permanently disabled.
+    if (bVisible)
+        return;
+
     if (m_uiIsUsingTempTab)
     {
-        // Stop using temp tab now
         m_pPanel->SetSelectedTab(m_pTab[GetCurrentServerBrowserTypeForSave()]);
         m_uiIsUsingTempTab = 0;
     }
 
     m_pTopWindow->SetZOrderingEnabled(true);
-    m_pTopWindow->SetVisible(bVisible);
+    m_pTopWindow->SetVisible(false);
     m_pTopWindow->BringToFront();
     m_pTopWindow->SetZOrderingEnabled(false);
 
-    // Are we making this window visible?
-    if (bVisible)
-    {
-        bool bAutoRefresh = false;
-        CVARS_GET("auto_refresh_browser", bAutoRefresh);
-        ServerBrowserType currentType = GetCurrentServerBrowserType();
+    m_pGeneralHelpWindow->SetVisible(false);
+    m_pQuickConnectHelpWindow->SetVisible(false);
+    CServerInfo::GetSingletonPtr()->Hide();
 
-        for (std::size_t i = 0; i < std::size(m_pTab); ++i)
-        {
-            const auto type = static_cast<ServerBrowserType>(i);
-            const bool bForceInitialRefresh = m_bFirstTimeBrowseServer && type == currentType;
-            EnsureRefreshFor(type, bAutoRefresh, bForceInitialRefresh);
-        }
+    for (std::size_t i = 0; i < std::size(m_FlashSearchBox); ++i)
+        m_FlashSearchBox[i].uiCount = 0;
 
-        // Start refresh for current tab immediately to avoid first-display timing issues
-        if (m_bPendingRefresh[currentType])
-            StartRefresh(currentType);
-
-        // Populate GUI immediately from available data (cache or fresh)
-        if (CServerList* pCurrentList = GetServerList(currentType))
-        {
-            if (pCurrentList->GetServerCount() > 0 || pCurrentList->IsUpdated())
-            {
-                UpdateServerList(currentType, currentType == ServerBrowserTypes::RECENTLY_PLAYED);
-                m_ulLastUpdateTime = CClientTime::GetTime();
-            }
-        }
-
-        if (m_bHistoryListDirty)
-            CreateHistoryList();
-
-        if (m_bFirstTimeBrowseServer)
-            m_bFirstTimeBrowseServer = false;
-
-        // Set the first item as our starting address
-        if (m_pComboAddressHistory[ServerBrowserTypes::INTERNET]->GetItemCount() > 0)
-        {
-            std::string strHistoryText = (const char*)m_pComboAddressHistory[ServerBrowserTypes::INTERNET]->GetItemByIndex(0)->GetData();
-            SetAddressBarText("mtasa://" + strHistoryText);
-        }
-
-        // Focus the address bar for power users
-        ServerBrowserType Type = GetCurrentServerBrowserType();
-        m_pEditAddress[Type]->Activate();
-        m_pEditAddress[Type]->SetCaretAtEnd();
-
-        // Flash search box if it is not empty
-        for (std::size_t i = 0; i < std::size(m_FlashSearchBox); ++i)
-        {
-            m_FlashSearchBox[i].uiCount = m_pEditSearch[i]->GetText().empty() ? 0U : 15U;
-        }
-        m_FlashSearchBox[Type].uiNextTime = 0;
-
-        m_ulHiddenRefreshBoostEnableTime = CClientTime::GetTime() + SERVER_BROWSER_HIDDEN_REFRESH_DELAY;
-    }
-    else
-    {
-        // Hide information windows.
-        m_pGeneralHelpWindow->SetVisible(false);
-        m_pQuickConnectHelpWindow->SetVisible(false);
-        CServerInfo::GetSingletonPtr()->Hide();
-
-        for (std::size_t i = 0; i < std::size(m_FlashSearchBox); ++i)
-        {
-            m_FlashSearchBox[i].uiCount = 0;
-        }
-
-        m_ulHiddenRefreshBoostEnableTime = CClientTime::GetTime() + SERVER_BROWSER_HIDDEN_REFRESH_DELAY;
-
-        SuspendServerLists();
-        ProcessPendingConfigSave();
-    }
+    m_ulHiddenRefreshBoostEnableTime = CClientTime::GetTime() + SERVER_BROWSER_HIDDEN_REFRESH_DELAY;
+    SuspendServerLists();
+    ProcessPendingConfigSave();
 }
 
 bool CServerBrowser::IsVisible() const
@@ -3224,22 +3091,7 @@ void CServerBrowser::SetNextHistoryText(bool bDown)
 
 void CServerBrowser::OnQuickConnectButtonClick()
 {
-    // Show help text
-    if (m_uiShownQuickConnectHelpCount < 1)
-    {
-        m_pQuickConnectHelpWindow->SetVisible(true);
-        m_pQuickConnectHelpWindow->BringToFront();
-        m_uiShownQuickConnectHelpCount++;
-    }
-
-    // Switch to LAN tab, but don't save it as selected
-    if (!m_uiIsUsingTempTab)
-        m_BeforeTempServerBrowserType = GetCurrentServerBrowserType();
-    m_uiIsUsingTempTab = 2;
-    m_pPanel->SetSelectedTab(m_pTab[ServerBrowserTypes::LAN]);
-
-    // Show history
-    m_pComboAddressHistory[ServerBrowserTypes::LAN]->ShowDropList();
+    // Fixed-server mode has no address history or browser quick-connect UI.
 }
 
 bool CServerBrowser::OnServerListChangeRow(CGUIKeyEventArgs Args)

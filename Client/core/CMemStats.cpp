@@ -10,9 +10,11 @@
 
 #include <StdInc.h>
 #include <Psapi.h>
+#include "CModelCacheManager.h"
+
+#if !defined(MTA_SAMODERN_CORE_INPUT)
 #include <game/CGame.h>
 #include <game/CPools.h>
-#include "CModelCacheManager.h"
 
 DECLARE_ENUM(ePools);
 IMPLEMENT_ENUM_BEGIN(ePools)
@@ -37,6 +39,7 @@ ADD_ENUM1(ENV_MAP_MATERIAL_POOL)
 ADD_ENUM1(ENV_MAP_ATOMIC_POOL)
 ADD_ENUM1(SPEC_MAP_MATERIAL_POOL)
 IMPLEMENT_ENUM_END("ePools")
+#endif
 
 namespace
 {
@@ -352,6 +355,12 @@ void CMemStats::Draw()
     if (!m_bEnabled)
         return;
 
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    // The existing overlay is tied to D3D9 resource counters and retail GTA
+    // streaming/pool layouts. Keep the optional diagnostic overlay inert until
+    // the modern renderer and host publish equivalent statistics.
+    return;
+#else
     UpdateFrameStats();
 
     // Time to update?
@@ -396,6 +405,7 @@ void CMemStats::Draw()
         if (fScrollHeight > 0)
             m_fPosY = std::min(fScrollHeight, m_fPosY + 10);
     }
+#endif
 }
 
 ///////////////////////////////////////////////////////////////
@@ -451,6 +461,20 @@ void CMemStats::SampleState(SMemStatsInfo& memStatsInfo)
 {
     MemStatsInfoClear(memStatsInfo);
 
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    // Process-wide memory is safe to query, but the rest of the current
+    // diagnostic snapshot depends on retail 32-bit streaming addresses, the
+    // CGame/CPools interfaces and the D3D9/RenderWare device.
+    PROCESS_MEMORY_COUNTERS psmemCounters{};
+    if (GetProcessMemoryInfo(GetCurrentProcess(), &psmemCounters, sizeof(psmemCounters)))
+        memStatsInfo.iProcessMemSizeKB = psmemCounters.WorkingSetSize / 1024ULL;
+
+    MEMORYSTATUSEX status{};
+    status.dwLength = sizeof(status);
+    if (GlobalMemoryStatusEx(&status))
+        memStatsInfo.iProcessTotalVirtualKB = status.ullTotalVirtual / 1024ULL;
+    return;
+#else
     //
     // Update 'now' state
     //
@@ -524,6 +548,7 @@ void CMemStats::SampleState(SMemStatsInfo& memStatsInfo)
     CCore::GetSingleton().GetMultiplayer()->GetClothesCacheStats(memStatsInfo.clothesCacheStats);
     CCore::GetSingleton().GetGame()->GetShaderReplacementStats(memStatsInfo.shaderReplacementStats);
     CCore::GetSingleton().GetModelCacheManager()->GetStats(memStatsInfo.modelCacheStats);
+#endif
 }
 
 ///////////////////////////////////////////////////////////////
@@ -666,8 +691,12 @@ void CMemStats::UpdateIntervalStats()
 ///////////////////////////////////////////////////////////////
 void CMemStats::CreateTables()
 {
-    CGame* pGame = g_pCore->GetGame();
     m_TableList.clear();
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    // No legacy GTA pool/model table is meaningful against host-owned entities.
+    return;
+#else
+    CGame* pGame = g_pCore->GetGame();
 
     //
     // Color setups
@@ -992,4 +1021,5 @@ void CMemStats::CreateTables()
             table.AddRow(SString("%s|%d|%d|%d%%", *strName, iCapacity, iUsedSpaces, iUsedPercent));
         }
     }
+#endif
 }

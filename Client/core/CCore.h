@@ -35,6 +35,9 @@ class CDiscordInterface;
 #include <DXHook/CDirect3DData.h>
 #include "CClientVariables.h"
 #include "CKeyBinds.h"
+#if defined(MTA_SAMODERN_CORE_INPUT)
+#include "MtaSaModernCoreInputRuntime.h"
+#endif
 #include "CMouseControl.h"
 #include "CScreenShot.h"
 #include <xml/CXML.h>
@@ -176,6 +179,24 @@ public:
     bool        CheckDiskSpace(uint uiResourcesPathMinMB = 10, uint uiDataPathMinMB = 10);
 
     // Subsystems
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    bool AttachModernGameModule(const char* modulePath);
+    bool ShutdownModernGameModule();
+    void SetModernGameplayActive(bool active);
+    bool GetModernControllerKey(unsigned int action, unsigned int controllerType, int& keyOut) const;
+    bool GetModernGameState(uint32_t* flagsOut) const;
+    bool SetModernGamePaused(bool paused) const;
+    bool IsModernGameplayActive() const;
+    bool IsModernFrontendActive() const;
+    bool IsModernGameMenuOpen() const;
+    bool GetModernPlayerInVehicle(bool& inVehicle) const;
+    MtaSaModernResult AcquireModernModelReference(
+        uint32_t modelId, uint32_t flags, MtaSaModernModelReferenceHandle* referenceOut) const;
+    MtaSaModernResult ReleaseModernModelReference(MtaSaModernModelReferenceHandle reference) const;
+    bool IsModernGameModuleAttached() const;
+    bool ShutdownModernInputRuntime();
+#endif
+
     void CreateGame();
     void CreateMultiplayer();
     void CreateNetwork();
@@ -356,6 +377,11 @@ private:
     CLocalization* m_pLocalization;
 
     CKeyBinds*     m_pKeyBinds;
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    CModuleLoader m_ModernGameModule;
+    MtaSaModernCoreInputRuntime* m_pModernInputRuntime = nullptr;
+    ULONGLONG m_uiNextModernAttachAttempt = 0;
+#endif
     CMouseControl* m_pMouseControl;
 
     unsigned short    m_menuFrame{};

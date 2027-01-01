@@ -32,6 +32,11 @@ project "pthread"
 			copy "mta"
 		}
 
+	filter {"system:windows", "platforms:x64"}
+		postbuildcommands {
+			copy "mta"
+		}
+
 	filter {"system:windows", "platforms:x86", "configurations:Debug"}
 		postbuildcommands {
 			-- Fix net(c).dll requiring the release build
@@ -59,6 +64,11 @@ project "pthread"
 
 	filter {"system:windows", "platforms:x64"}
 		targetdir(buildpath("server/x64"))
+
+	filter {"system:windows", "platforms:x64", "configurations:Debug"}
+		postbuildcommands {
+			"copy \"%{wks.location}..\\Bin\\server\\x64\\pthread_d.dll\" \"%{wks.location}..\\Bin\\mta\\pthread.dll\"",
+		}
 
 	filter {"system:windows", "platforms:arm"}
 		targetdir(buildpath("server/arm"))

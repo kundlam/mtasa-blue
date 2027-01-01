@@ -10,6 +10,7 @@
  *****************************************************************************/
 
 #include "StdInc.h"
+#include "MtaFixedServerConfig.h"
 #include <game/CGame.h>
 #include <game/CSettings.h>
 #include <Accctrl.h>
@@ -188,6 +189,16 @@ CCore::~CCore()
 {
     WriteDebugEvent("CCore::~CCore");
 
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    if (!ShutdownModernGameModule())
+    {
+        // Keep the module loaded if callback removal or module shutdown failed.
+        // CModuleLoader's destructor would otherwise unload it automatically.
+        WriteDebugEvent("Modern game module shutdown incomplete; abandoning loader ownership");
+        m_ModernGameModule.AbandonModule();
+    }
+#endif
+
     if constexpr (bFreezeWatchdogEnabled)
         StopWatchdogThread();
 
@@ -202,9 +213,15 @@ CCore::~CCore()
 
     m_pFPSLimiter.reset();
 
+#if !defined(MTA_SAMODERN_CORE_INPUT)
     // This will set the GTA volume to the GTA volume value in the settings,
-    // and is not affected by the master volume setting.
+    // and is not affected by the master volume setting. The modern host path
+    // does not expose the legacy GTA audio-settings service.
     m_pLocalGUI->GetMainMenu()->GetSettingsWindow()->ResetGTAVolume();
+#else
+    // Do not call through CGameSettings during modern-backend teardown.
+    WriteDebugEvent("Skipping legacy GTA volume restore on modern backend");
+#endif
 
     // Remove input hook
     CMessageLoopHook::GetSingleton().RemoveHook();
@@ -558,7 +575,13 @@ void CCore::EnableChatInput(char* szCommand, DWORD dwColor)
 {
     if (m_pLocalGUI)
     {
-        if (m_pGame->GetSystemState() == SystemState::GS_PLAYING_GAME && m_pModManager->IsLoaded() && !IsOfflineMod() && !m_pGame->IsAtMenu() &&
+#if defined(MTA_SAMODERN_CORE_INPUT)
+        const bool gameplayAvailable = IsModernGameplayActive() && !IsModernGameMenuOpen();
+#else
+        const bool gameplayAvailable =
+            m_pGame->GetSystemState() == SystemState::GS_PLAYING_GAME && !m_pGame->IsAtMenu();
+#endif
+        if (gameplayAvailable && m_pModManager->IsLoaded() && !IsOfflineMod() &&
             !m_pLocalGUI->GetMainMenu()->IsVisible() && !m_pLocalGUI->GetConsole()->IsVisible() && !m_pLocalGUI->IsChatBoxInputEnabled())
         {
             CChat* pChat = m_pLocalGUI->GetChat();
@@ -664,8 +687,10 @@ void CCore::ApplyConsoleSettings()
 
 void CCore::ApplyGameSettings()
 {
-    bool                      bVal;
-    int                       iVal;
+    bool bVal;
+    int  iVal;
+
+#if !defined(MTA_SAMODERN_CORE_INPUT)
     float                     fVal;
     CControllerConfigManager* pController = m_pGame->GetControllerConfigManager();
     CGameSettings*            pGameSettings = m_pGame->GetSettings();
@@ -684,12 +709,21 @@ void CCore::ApplyGameSettings()
     pGameSettings->SetAspectRatio((eAspectRatio)iVal, CVARS_GET_VALUE<bool>("hud_match_aspect_ratio"));
     CVARS_GET("grass", bVal);
     pGameSettings->SetGrassEnabled(bVal);
+#endif
+
+#if !defined(MTA_SAMODERN_CORE_INPUT)
+    // These operations are implemented by MultiplayerSA and patch retail
+    // GTA addresses. They are intentionally unavailable on the modern host
+    // until equivalent host-owned renderer/streaming services are exposed.
     CVARS_GET("heat_haze", bVal);
     m_pMultiplayer->SetHeatHazeEnabled(bVal);
     CVARS_GET("fast_clothes_loading", iVal);
     m_pMultiplayer->SetFastClothesLoading((CMultiplayer::EFastClothesLoading)iVal);
     CVARS_GET("tyre_smoke_enabled", bVal);
     m_pMultiplayer->SetTyreSmokeEnabled(bVal);
+#endif
+
+#if !defined(MTA_SAMODERN_CORE_INPUT)
     pGameSettings->UpdateFieldOfViewFromSettings();
     pGameSettings->ResetBlurEnabled();
     pGameSettings->ResetVehiclesLODDistance();
@@ -702,6 +736,7 @@ void CCore::ApplyGameSettings()
     CVARS_GET("mastervolume", fVal);
     pGameSettings->SetRadioVolume(CVARS_GET_VALUE<float>("radiovolume") * fVal * 64.0f);
     pGameSettings->SetSFXVolume(CVARS_GET_VALUE<float>("sfxvolume") * fVal * 64.0f);
+#endif
 }
 
 void CCore::SetConnected(bool bConnected)
@@ -910,8 +945,15 @@ void CCore::ApplyHooks2()
         {
             CCore::GetSingleton().SetModulesLoaded(true);
             CCore::GetSingleton().CreateNetwork();
+#if !defined(MTA_SAMODERN_CORE_INPUT)
             CCore::GetSingleton().CreateGame();
             CCore::GetSingleton().CreateMultiplayer();
+#else
+            // The modern backend is bootstrapped by sa_modern and attached
+            // independently by the Core pulse. Never load retail game_sa or
+            // MultiplayerSA from this delayed legacy D3D startup route.
+            WriteDebugEvent("Modern backend: skipping legacy game/multiplayer startup modules");
+#endif
             CCore::GetSingleton().CreateXML();
             CCore::GetSingleton().CreateGUI();
         }
@@ -1036,21 +1078,232 @@ T* CreateModule(CModuleLoader& m_Loader, const SString& strName, const SString& 
     return InitModule<T>(m_Loader, strName, strInitializer, pObj);
 }
 
+
+#if defined(MTA_SAMODERN_CORE_INPUT)
+bool CCore::AttachModernGameModule(const char* modulePath)
+{
+    if (!modulePath || !*modulePath || !m_pKeyBinds ||
+        m_ModernGameModule.IsOk() || m_pModernInputRuntime)
+        return false;
+
+    // The sa_modern host owns session startup. Loading the same DLL here only
+    // acquires a Core-owned module reference; never call the module Start()
+    // export from this path or the host session would be started twice.
+    if (!m_ModernGameModule.LoadModule(modulePath))
+    {
+        WriteDebugEvent(SString(
+            "Modern game module load failed: %s", m_ModernGameModule.GetLastErrorMessage().c_str()));
+        return false;
+    }
+
+    // The host may have loaded the DLL before its runtime is ready. Do
+    // not register a frame callback until the host reports READY or RUNNING;
+    // callers may retry this attachment after the next host state transition.
+    MtaSaModernGameModuleClient readinessProbe;
+    MtaSaModernGameModuleApiError apiError = MTA_SAMODERN_GAME_MODULE_API_ERROR_NONE;
+    constexpr uint64_t requiredCapabilities =
+        MTA_SAMODERN_CAP_LIFECYCLE |
+        MTA_SAMODERN_CAP_FRAME_CALLBACKS |
+        MTA_SAMODERN_CAP_LOCAL_PLAYER |
+        MTA_SAMODERN_CAP_STREAMING |
+        MTA_SAMODERN_CAP_MODEL_REFERENCES |
+        MTA_SAMODERN_CAP_LOCAL_PAD_INPUT |
+        MTA_SAMODERN_CAP_PAD_UPDATE_CALLBACK |
+        MTA_SAMODERN_CAP_CONTROLLER_CONFIG |
+        MTA_SAMODERN_CAP_GAME_STATE;
+    uint32_t runtimeState = MTA_SAMODERN_STATE_STOPPED;
+    uint32_t gameStateFlags = 0;
+    if (!readinessProbe.BindFromModule(
+            m_ModernGameModule.GetModuleHandle(), requiredCapabilities, &apiError) ||
+        readinessProbe.GetRuntimeState(&runtimeState) != MTA_SAMODERN_OK ||
+        (runtimeState != MTA_SAMODERN_STATE_READY &&
+         runtimeState != MTA_SAMODERN_STATE_RUNNING) ||
+        readinessProbe.GetGameState(&gameStateFlags) != MTA_SAMODERN_OK)
+    {
+        WriteDebugEvent("Modern game host is not ready; deferring Core input attachment");
+        readinessProbe.Reset();
+        m_ModernGameModule.UnloadModule();
+        return false;
+    }
+    readinessProbe.Reset();
+
+    // Start with gameplay input disabled. The first Core pulse will
+    // evaluate both host state and MTA-owned overlays before enabling it.
+    m_pModernInputRuntime = new MtaSaModernCoreInputRuntime();
+    if (!m_pModernInputRuntime->Attach(
+            m_ModernGameModule.GetModuleHandle(), *m_pKeyBinds, false))
+    {
+        WriteDebugEvent("Modern game module is not ready for Core input attachment");
+        if (!m_pModernInputRuntime->Shutdown())
+        {
+            // A registered host callback still references this runtime. Keep
+            // both the runtime and this DLL reference alive until process exit.
+            WriteDebugEvent("Modern input cleanup pending; retaining module reference");
+            m_ModernGameModule.AbandonModule();
+            return false;
+        }
+        delete m_pModernInputRuntime;
+        m_pModernInputRuntime = nullptr;
+        m_ModernGameModule.UnloadModule();
+        return false;
+    }
+
+    WriteDebugEvent("Modern game module attached to Core input runtime");
+    return true;
+}
+
+bool CCore::ShutdownModernGameModule()
+{
+    if (!ShutdownModernInputRuntime())
+        return false;
+
+    if (m_ModernGameModule.IsOk())
+        m_ModernGameModule.UnloadModule();
+    return true;
+}
+
+void CCore::SetModernGameplayActive(bool active)
+{
+    if (m_pModernInputRuntime)
+        m_pModernInputRuntime->SetGameplayActive(active);
+}
+
+bool CCore::GetModernGameState(uint32_t* flagsOut) const
+{
+    if (!flagsOut)
+        return false;
+    *flagsOut = 0;
+    if (!m_pModernInputRuntime || !m_pModernInputRuntime->IsAttached())
+        return false;
+    return m_pModernInputRuntime->GetGameState(flagsOut) == MTA_SAMODERN_OK;
+}
+
+bool CCore::SetModernGamePaused(bool paused) const
+{
+    return m_pModernInputRuntime &&
+           m_pModernInputRuntime->SetPaused(paused) == MTA_SAMODERN_OK;
+}
+
+bool CCore::IsModernGameplayActive() const
+{
+    uint32_t flags = 0;
+    if (!GetModernGameState(&flags) ||
+        (flags & MTA_SAMODERN_GAME_STATE_GAMEPLAY_ACTIVE) == 0)
+        return false;
+
+    // The host knows about GTA's own pause/menu state, but it does not know
+    // about MTA's CEGUI overlays. Suppress gameplay controls while an MTA
+    // menu, console or chat-entry field owns keyboard focus.
+    if (m_pLocalGUI)
+    {
+        if (m_pLocalGUI->GetMainMenu() && m_pLocalGUI->GetMainMenu()->IsGameplayInputBlocked())
+            return false;
+        if (m_pLocalGUI->GetConsole() && m_pLocalGUI->GetConsole()->IsVisible())
+            return false;
+        if (m_pLocalGUI->IsChatBoxInputEnabled())
+            return false;
+    }
+
+    return true;
+}
+
+bool CCore::IsModernFrontendActive() const
+{
+    uint32_t flags = 0;
+    return GetModernGameState(&flags) &&
+           (flags & MTA_SAMODERN_GAME_STATE_FRONTEND) != 0;
+}
+
+bool CCore::IsModernGameMenuOpen() const
+{
+    uint32_t flags = 0;
+    return GetModernGameState(&flags) &&
+           (flags & MTA_SAMODERN_GAME_STATE_MENU_OPEN) != 0;
+}
+
+bool CCore::GetModernControllerKey(
+    unsigned int action, unsigned int controllerType, int& keyOut) const
+{
+    if (!m_pModernInputRuntime || !m_pModernInputRuntime->IsAttached())
+        return false;
+    return m_pModernInputRuntime->GetControllerKey(
+        action, controllerType, &keyOut) == MTA_SAMODERN_OK;
+}
+
+bool CCore::GetModernPlayerInVehicle(bool& inVehicle) const
+{
+    if (!m_pModernInputRuntime || !m_pModernInputRuntime->IsAttached())
+        return false;
+
+    uint32_t flags = 0;
+    if (m_pModernInputRuntime->GetLocalPlayerFlags(&flags) != MTA_SAMODERN_OK)
+        return false;
+
+    inVehicle = (flags & MTA_SAMODERN_ENTITY_FLAG_IN_VEHICLE) != 0;
+    return true;
+}
+
+MtaSaModernResult CCore::AcquireModernModelReference(
+    uint32_t modelId, uint32_t flags, MtaSaModernModelReferenceHandle* referenceOut) const
+{
+    if (!m_pModernInputRuntime || !m_pModernInputRuntime->IsAttached())
+        return MTA_SAMODERN_NOT_READY;
+    return m_pModernInputRuntime->AcquireModelReference(modelId, flags, referenceOut);
+}
+
+MtaSaModernResult CCore::ReleaseModernModelReference(MtaSaModernModelReferenceHandle reference) const
+{
+    if (!m_pModernInputRuntime)
+        return MTA_SAMODERN_NOT_READY;
+    return m_pModernInputRuntime->ReleaseModelReference(reference);
+}
+
+bool CCore::IsModernGameModuleAttached() const
+{
+    return m_pModernInputRuntime && m_pModernInputRuntime->IsAttached();
+}
+
+bool CCore::ShutdownModernInputRuntime()
+{
+    if (!m_pModernInputRuntime)
+        return true;
+    if (!m_pModernInputRuntime->Shutdown())
+        return false;
+
+    delete m_pModernInputRuntime;
+    m_pModernInputRuntime = nullptr;
+    return true;
+}
+#endif
+
 void CCore::CreateGame()
 {
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    // Keep every modern startup route away from the 32-bit retail game_sa
+    // module, even if a future caller reaches this legacy factory.
+    WriteDebugEvent("Modern backend: refusing legacy game_sa module creation");
+    return;
+#else
     m_pGame = CreateModule<CGame>(m_GameModule, "Game", "game_sa", "GetGameInterface", this);
     if (m_pGame->GetGameVersion() >= VERSION_11)
     {
         BrowseToSolution("downgrade", TERMINATE_PROCESS,
                          "Only GTA:SA version 1.0 is supported!\n\nYou are now being redirected to a page where you can patch your version.");
     }
+#endif
 }
 
 void CCore::CreateMultiplayer()
 {
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    // MultiplayerSA depends on the same legacy 32-bit game interface.
+    WriteDebugEvent("Modern backend: refusing legacy multiplayer_sa module creation");
+    return;
+#else
     m_pMultiplayer = CreateModule<CMultiplayer>(m_MultiplayerModule, "Multiplayer", "multiplayer_sa", "InitMultiplayerInterface", this);
     if (m_pMultiplayer)
         m_pMultiplayer->SetIdleHandler(CCore::StaticIdleHandler);
+#endif
 }
 
 void CCore::DeinitGUI()
@@ -1097,7 +1350,18 @@ void CCore::CreateNetwork()
     // Network module compatibility check
     typedef unsigned long (*PFNCHECKCOMPATIBILITY)(unsigned long, unsigned long*);
     PFNCHECKCOMPATIBILITY pfnCheckCompatibility = static_cast<PFNCHECKCOMPATIBILITY>(m_NetModule.GetFunctionPointer("CheckCompatibility"));
-    if (!pfnCheckCompatibility || !pfnCheckCompatibility(MTA_DM_CLIENT_NET_MODULE_VERSION, NULL))
+    if (!pfnCheckCompatibility)
+    {
+        // A missing compatibility export is a hard module ABI failure. Do not
+        // call through a null function pointer while trying to report it.
+        BrowseToSolution(
+            "netc-not-compatible",
+            ASK_GO_ONLINE | TERMINATE_PROCESS,
+            "Network module not compatible! (Missing CheckCompatibility export)");
+        return;
+    }
+
+    if (!pfnCheckCompatibility(MTA_DM_CLIENT_NET_MODULE_VERSION, NULL))
     {
         // net.dll doesn't like our version number
         ulong ulNetModuleVersion = 0;
@@ -1282,9 +1546,15 @@ void CCore::DestroyWeb()
 void CCore::UpdateIsWindowMinimized()
 {
     m_bIsWindowMinimized = IsIconic(GetHookedWindow()) ? true : false;
-    // Update CPU saver for when minimized and not connected
+#if !defined(MTA_SAMODERN_CORE_INPUT)
+    // Update the legacy multiplayer CPU saver and mirror policy. The modern
+    // host currently owns presentation and does not expose these controls.
     g_pCore->GetMultiplayer()->SetIsMinimizedAndNotConnected(m_bIsWindowMinimized && !IsConnected());
     g_pCore->GetMultiplayer()->SetMirrorsEnabled(!m_bIsWindowMinimized);
+#else
+    // Do not dereference or invoke MultiplayerSA from the modern Core path.
+    // A host-side minimized/presentation capability can replace this later.
+#endif
 
     // Enable timer if not connected at least once
     bool bEnableTimer = !m_bGettingIdleCallsFromMultiplayer;
@@ -1334,6 +1604,35 @@ void CCore::DoPostFramePulse()
         m_bDestroyMessageBox = false;
     }
 
+    // Attach before evaluating the frontend state. The first Core frame
+    // must not miss frontend startup bookkeeping while sa_modern is becoming
+    // ready; otherwise m_menuFrame never reaches the network initialization.
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    // The sa_modern bootstrap supplies the module path to this process.
+    // Retry while the host is starting; AttachModernGameModule verifies that
+    // the host has reached READY/RUNNING before registering any callbacks.
+    if (!m_pModernInputRuntime && !m_ModernGameModule.IsOk())
+    {
+        const ULONGLONG now = GetTickCount64_();
+        if (now >= m_uiNextModernAttachAttempt)
+        {
+            m_uiNextModernAttachAttempt = now + 1000;
+
+            char modulePath[MAX_PATH] = {};
+            const DWORD pathLength = GetEnvironmentVariableA(
+                "MTA_SAMODERN_MODULE", modulePath, static_cast<DWORD>(sizeof(modulePath)));
+            if (pathLength > 0 && pathLength < static_cast<DWORD>(sizeof(modulePath)))
+            {
+                AttachModernGameModule(modulePath);
+            }
+        }
+    }
+    else if (m_pModernInputRuntime && m_pModernInputRuntime->IsAttached())
+    {
+        SetModernGameplayActive(IsModernGameplayActive());
+    }
+#endif
+
     static bool bFirstPulse = true;
     if (bFirstPulse)
     {
@@ -1356,7 +1655,12 @@ void CCore::DoPostFramePulse()
     }
 
     // This is the first frame in the menu?
-    if (m_pGame->GetSystemState() == SystemState::GS_FRONTEND)
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    const bool isFrontend = IsModernFrontendActive();
+#else
+    const bool isFrontend = m_pGame->GetSystemState() == SystemState::GS_FRONTEND;
+#endif
+    if (isFrontend)
     {
         if (m_menuFrame < 255)
             ++m_menuFrame;
@@ -1375,8 +1679,11 @@ void CCore::DoPostFramePulse()
                 }
             }
 
-            // Disable vsync while it's all dark
+            // Disable vsync while it's all dark. The modern renderer owns
+            // presentation policy and has no legacy CGame interface.
+#if !defined(MTA_SAMODERN_CORE_INPUT)
             m_pGame->DisableVSync();
+#endif
         }
 
         if (!m_bCrashDumpEncryptionDone && m_menuFrame >= 5 && m_pNet && m_pNet->IsReady())
@@ -1438,6 +1745,7 @@ void CCore::DoPostFramePulse()
 
     GetJoystickManager()->DoPulse();  // Note: This may indirectly call CMessageLoopHook::ProcessMessage
     m_pKeyBinds->DoPostFramePulse();
+
 
     if (m_pWebCore)
         m_pWebCore->DoPulse();
@@ -1858,7 +2166,7 @@ void CCore::GetConnectParametersFromURI(const char* szURI, std::string& strHost,
     }
 
     // If we got any port, convert it to an integral type
-    usPort = 22003;
+    usPort = MtaFixedServer::kServerPort;
     if (strlen(szPort) > 0)
     {
         usPort = static_cast<unsigned short>(atoi(szPort));

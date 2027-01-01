@@ -37,6 +37,15 @@ project "Client Core"
 
 	filter {}
 
+	-- The x64 Core consumes the versioned sa_modern module API through this
+	-- SDK. Legacy CGame and multiplayer paths are guarded in modern mode;
+	-- the x64 target remains under build and runtime validation.
+	filter "platforms:x64"
+		includedirs { "../sdk/game_sa_modern" }
+		links { "game_sa_modern_bridge" }
+		defines { "MTA_SAMODERN_CORE_INPUT" }
+	filter {}
+
 	vpaths {
 		["Headers/*"] = {"**.h", "**.hpp"},
 		["Sources/*"] = "**.cpp",
@@ -71,8 +80,7 @@ project "Client Core"
 		"%[%{!wks.location}/../utils/gen_language_list.exe] %[%{!wks.location}/../Shared/data/MTA San Andreas/MTA/locale] %[languages.generated.h]"
 	}
 
-	filter "architecture:not x86"
-		flags { "ExcludeFromBuild" }
-
+	-- The modern x64 Core no longer loads the retail x86 game or multiplayer
+	-- modules. Keep non-Windows targets excluded; x86 remains the legacy path.
 	filter "system:not windows"
 		flags { "ExcludeFromBuild" }

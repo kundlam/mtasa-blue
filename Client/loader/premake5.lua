@@ -19,9 +19,16 @@ project "Loader"
 		"unrar", "d3d9",
 		"detours", "Imagehlp",
 		"DbgHelp", "Psapi",
-		"../../vendor/nvapi/x86/nvapi.lib",
 		"cryptopp",
 	}
+
+	filter "architecture:x86"
+		links { "../../vendor/nvapi/x86/nvapi.lib" }
+
+	filter "architecture:x64"
+		links { "../../vendor/nvapi/amd64/nvapi64.lib" }
+
+	filter {}
 
 	pchheader "StdInc.h"
 	pchsource "StdInc.cpp"
@@ -47,9 +54,6 @@ project "Loader"
 			"loader.rc",
 			"resource/splash.bmp"
 		}
-
-	filter "architecture:not x86"
-		flags { "ExcludeFromBuild" }
 
 	filter "system:not windows"
 		flags { "ExcludeFromBuild" }

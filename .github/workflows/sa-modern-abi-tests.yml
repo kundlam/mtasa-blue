@@ -1,0 +1,60 @@
+name: sa_modern ABI consumer tests
+
+on:
+  push:
+    branches:
+      - dev/x64-client-port
+    paths:
+      - "Client/sdk/net/**"
+      - "Client/net_bridge_helper/**"
+      - "Client/sdk/game_sa_modern/**"
+      - "Client/game_sa_modern/**"
+      - "Client/core/**"
+      - "Client/sdk/game/**"
+      - "Tests/game_sa_modern_abi/**"
+      - "premake5.lua"
+      - ".github/workflows/sa-modern-abi-tests.yml"
+  pull_request:
+    paths:
+      - "Client/sdk/net/**"
+      - "Client/net_bridge_helper/**"
+      - "Client/sdk/game_sa_modern/**"
+      - "Client/game_sa_modern/**"
+      - "Tests/game_sa_modern_abi/**"
+      - "premake5.lua"
+      - ".github/workflows/sa-modern-abi-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sa-modern-abi-tests-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  abi-tests:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure x64 tests
+        run: cmake -S Tests/game_sa_modern_abi -B build/sa-modern-abi -A x64
+      - name: Build tests
+        run: cmake --build build/sa-modern-abi --config Release
+      - name: Configure x86 network bridge helper
+        run: cmake -S Client/net_bridge_helper -B build/net-bridge-helper-win32 -A Win32
+      - name: Build x86 network bridge helper
+        run: cmake --build build/net-bridge-helper-win32 --config Release
+      - name: List configured tests
+        run: ctest --test-dir build/sa-modern-abi -C Release -N
+      - name: Run tests
+        run: ctest --test-dir build/sa-modern-abi -C Release --output-on-failure
+      - name: Upload CTest diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sa-modern-abi-ctest-logs
+          path: build/sa-modern-abi/Testing/Temporary/LastTest.log
+          if-no-files-found: warn
+          retention-days: 7

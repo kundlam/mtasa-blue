@@ -465,10 +465,19 @@ void CLocalGUI::SetFaultDialogOpen(bool bOpen) noexcept
 // CEGUI faults are caught in CGUI_Impl::Draw; anything else goes to the crash handler.
 void CLocalGUI::Draw()
 {
-    // Get the game interface
-    CGame*            pGame = CCore::GetSingleton().GetGame();
+    CCore& core = CCore::GetSingleton();
+    CGUI*  pGUI = core.GetGUI();
+    bool   gameplayActive = false;
+
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    uint32_t gameStateFlags = 0;
+    gameplayActive = core.GetModernGameState(&gameStateFlags) &&
+                     (gameStateFlags & MTA_SAMODERN_GAME_STATE_GAMEPLAY_ACTIVE) != 0;
+#else
+    CGame*            pGame = core.GetGame();
     SystemState::Enum systemState = pGame->GetSystemState();
-    CGUI*             pGUI = CCore::GetSingleton().GetGUI();
+    gameplayActive = systemState == SystemState::GS_PLAYING_GAME;
+#endif
 
     // Windows are gone mid-rebuild; skip drawing until they are back.
     if (!m_pMainMenu) [[unlikely]]
@@ -484,11 +493,11 @@ void CLocalGUI::Draw()
 
     // If we're ingame, make sure the chatbox is drawn
     bool bChatVisible =
-        (systemState == SystemState::GS_PLAYING_GAME && m_pMainMenu->GetIsIngame() && m_bChatboxVisible && !CCore::GetSingleton().IsOfflineMod());
+        (gameplayActive && m_pMainMenu->GetIsIngame() && m_bChatboxVisible && !core.IsOfflineMod());
     if (m_pChat->IsVisible() != bChatVisible)
         m_pChat->SetVisible(bChatVisible, !bChatVisible);
     bool bDebugVisible =
-        (systemState == SystemState::GS_PLAYING_GAME && m_pMainMenu->GetIsIngame() && m_pDebugViewVisible && !CCore::GetSingleton().IsOfflineMod());
+        (gameplayActive && m_pMainMenu->GetIsIngame() && m_pDebugViewVisible && !core.IsOfflineMod());
     if (m_pDebugView->IsVisible() != bDebugVisible)
         m_pDebugView->SetVisible(bDebugVisible, true);
 
@@ -500,22 +509,23 @@ void CLocalGUI::Draw()
     // Draw the debugger
     m_pDebugView->Draw(true, false);
 
-    // If we're not at the loadingscreen
+    // The modern host does not expose a transient "initial gameplay" state.
+    // Keep the frontend and CEGUI available; the legacy backend retains its
+    // one-frame loading-screen delay below.
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    if (pGUI)
+        pGUI->Draw();
+#else
     static bool bDelayedFrame = false;
     if (systemState != SystemState::GS_INIT_PLAYING_GAME || !bDelayedFrame)
     {
-        // If we have a GUI manager, draw the GUI
         if (pGUI)
-        {
             pGUI->Draw();
-        }
 
-        // If the system state was 8, make sure we don't do another delayed frame
         if (systemState == SystemState::GS_INIT_PLAYING_GAME)
-        {
             bDelayedFrame = true;
-        }
     }
+#endif
 }
 
 void CLocalGUI::Invalidate()

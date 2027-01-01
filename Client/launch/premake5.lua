@@ -40,8 +40,6 @@ project "Client Launcher"
 			"resource/mtaicon.ico"
 		}
 
-	filter "architecture:not x86"
-		flags { "ExcludeFromBuild" }
 
 	filter "system:not windows"
 		flags { "ExcludeFromBuild" }

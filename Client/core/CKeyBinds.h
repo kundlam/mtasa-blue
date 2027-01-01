@@ -20,6 +20,10 @@ class CKeyBinds;
 #include <core/CCoreInterface.h>
 #include <core/CCommandsInterface.h>
 
+#if defined(MTA_SAMODERN_CORE_INPUT)
+#include "MtaSaModernCoreKeyBindAdapter.h"
+#endif
+
 struct SDefaultCommandBind
 {
     char szKey[20];
@@ -32,6 +36,12 @@ class CKeyBinds final : public CKeyBindsInterface
 {
 public:
     CKeyBinds(class CCore* pCore) : m_pCore(pCore) {}
+
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    // The owner retains the adapter/controller and detaches before destruction.
+    bool AttachModernInputAdapter(MtaSaModernCoreKeyBindAdapter* adapter);
+    void DetachModernInputAdapter();
+#endif
 
     bool ProcessMessage(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
     void OnLoseFocus() override;
@@ -145,8 +155,10 @@ public:
 
     unsigned int Count(KeyBindType bindType = KeyBindType::UNDEFINED);
 
+#if !defined(MTA_SAMODERN_CORE_INPUT)
     bool ControlForwardsBackWards(CControllerState& cs);
     bool ControlLeftAndRight(CControllerState& cs);
+#endif
 
     void DoPreFramePulse();
     void DoPostFramePulse();
@@ -155,7 +167,7 @@ public:
     bool SaveToXML(CXMLNode* pMainNode);
     void LoadDefaultBinds();
     void LoadDefaultCommands(bool bForce);
-    void LoadControlsFromGTA();
+    bool LoadControlsFromGTA();
 
     void BindCommand(const char* szCmdLine);
     void UnbindCommand(const char* szCmdLine);
@@ -166,6 +178,12 @@ public:
     bool TriggerKeyStrokeHandler(const SString& strKey, bool bState, bool bIsConsoleInputKey);
 
 private:
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    bool RegisterModernControlBind(CGTAControlBind* bind);
+    void UnregisterModernControlBind(const CKeyBind* bind);
+    MtaSaModernCoreKeyBindAdapter* m_pModernInputAdapter = nullptr;
+#endif
+
     CCore* m_pCore;
 
     std::list<std::unique_ptr<CKeyBind>> m_binds;
@@ -178,6 +196,11 @@ private:
     KeyStrokeHandler       m_KeyStrokeHandler{nullptr};
     CharacterKeyHandler    m_CharacterKeyHandler{nullptr};
     bool                   m_bWaitingToLoadDefaults{false};
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    bool                   m_bModernDefaultBindResetPending{false};
+    bool                   m_bModernControllerMappingWarningLogged{false};
+    ULONGLONG              m_uiNextModernControlMappingAttempt{0};
+#endif
     bool                   m_bLastStateForwards{false};
     bool                   m_bLastStateBackwards{false};
     bool                   m_bMoveForwards{false};

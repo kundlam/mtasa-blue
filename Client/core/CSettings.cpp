@@ -438,7 +438,9 @@ CSettings::CSettings()
     ResetGuiPointers();
 
     CClientVariables& clientVars = CClientVariables::GetSingleton();
-    CGameSettings*    gameSettings = CCore::GetSingleton().GetGame()->GetSettings();
+#if !defined(MTA_SAMODERN_CORE_INPUT)
+    CGameSettings* gameSettings = CCore::GetSingleton().GetGame()->GetSettings();
+#endif
 
     float fRadioVolume = 0.0f;
     float fSFXVolume = 0.0f;
@@ -451,7 +453,12 @@ CSettings::CSettings()
     }
     else
     {
+#if defined(MTA_SAMODERN_CORE_INPUT)
+        // No legacy GTA audio settings service is exposed by the modern host.
+        fRadioVolume = 1.0f;
+#else
         fRadioVolume = (float)gameSettings->GetRadioVolume() / 64.0f;
+#endif
         CVARS_SET("radiovolume", fRadioVolume);
     }
 
@@ -461,7 +468,11 @@ CSettings::CSettings()
     }
     else
     {
+#if defined(MTA_SAMODERN_CORE_INPUT)
+        fSFXVolume = 1.0f;
+#else
         fSFXVolume = (float)gameSettings->GetSFXVolume() / 64.0f;
+#endif
         CVARS_SET("sfxvolume", fSFXVolume);
     }
 
@@ -1456,11 +1467,17 @@ void CSettings::CreateGUI()
     m_pCheckBoxShowUnsafeResolutions->AutoSize(NULL, 20.0f);
 
 #ifndef SHOWALLSETTINGS
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    // Resolution safety metadata belongs to the host renderer, not game_sa.
+    m_pCheckBoxShowUnsafeResolutions->SetVisible(false);
+    fPosY -= 20.0f;
+#else
     if (!CCore::GetSingleton().GetGame()->GetSettings()->HasUnsafeResolutions())
     {
         m_pCheckBoxShowUnsafeResolutions->SetVisible(false);
         fPosY -= 20.0f;
     }
+#endif
 #endif
 
     m_pCheckBoxHighDetailVehicles = reinterpret_cast<CGUICheckBox*>(pManager->CreateCheckBox(pTabVideo, _("Render vehicles always in high detail"), true));
@@ -2827,12 +2844,18 @@ void CSettings::UpdateBorderlessAdjustmentControls()
 
 void CSettings::ResetGTAVolume()
 {
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    // The host currently has no GTA audio-settings bridge. Keep the saved MTA
+    // CVAR values, but never dereference the legacy game settings interface.
+    return;
+#else
     // This will set the GTA volume to the GTA volume value in the settings,
     // and is not affected by the master volume setting.
     CGameSettings* gameSettings = CCore::GetSingleton().GetGame()->GetSettings();
     gameSettings->SetRadioVolume(m_fRadioVolume * 64.0f);
     gameSettings->SetSFXVolume(m_fSFXVolume * 64.0f);
     gameSettings->Save();
+#endif
 }
 
 void CSettings::SetRadioVolume(float fVolume)
@@ -2842,7 +2865,9 @@ void CSettings::SetRadioVolume(float fVolume)
     m_fRadioVolume = fVolume;
     CVARS_SET("radiovolume", fVolume);
 
+#if !defined(MTA_SAMODERN_CORE_INPUT)
     CCore::GetSingleton().GetGame()->GetSettings()->SetRadioVolume(m_fRadioVolume * CVARS_GET_VALUE<float>("mastervolume") * 64.0f);
+#endif
 }
 
 void CSettings::SetSFXVolume(float fVolume)
@@ -2852,7 +2877,9 @@ void CSettings::SetSFXVolume(float fVolume)
     m_fSFXVolume = fVolume;
     CVARS_SET("sfxvolume", fVolume);
 
+#if !defined(MTA_SAMODERN_CORE_INPUT)
     CCore::GetSingleton().GetGame()->GetSettings()->SetSFXVolume(m_fSFXVolume * CVARS_GET_VALUE<float>("mastervolume") * 64.0f);
+#endif
 }
 
 //
@@ -3862,6 +3889,23 @@ void CSettings::Initialize()
 
 void CSettings::SetVisible(bool bVisible)
 {
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    if (bVisible)
+    {
+        CCore::GetSingleton().ShowMessageBox(
+            _("Settings unavailable"),
+            _("The modern game backend does not expose the legacy GTA settings services yet."),
+            MB_BUTTON_OK | MB_ICON_INFO);
+    }
+    else
+    {
+        // Keep the blocked legacy settings page out of every modern lifecycle
+        // path, including menu teardown and repeated close notifications.
+        m_pWindow->SetVisible(false);
+        m_pWindow->SetZOrderingEnabled(true);
+    }
+    return;
+#endif
     // Hide / show the form
     m_pWindow->SetVisible(bVisible);
 

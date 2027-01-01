@@ -39,6 +39,49 @@ namespace
         // Placeholder
         return true;
     }
+
+#if defined(_WIN64)
+    bool Is64BitPeImage(const WString& path)
+    {
+        HANDLE file = CreateFileW(
+            path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+            nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (file == INVALID_HANDLE_VALUE)
+            return false;
+
+        IMAGE_DOS_HEADER dosHeader{};
+        DWORD bytesRead = 0;
+        bool valid = ReadFile(file, &dosHeader, sizeof(dosHeader), &bytesRead, nullptr) &&
+                     bytesRead == sizeof(dosHeader) &&
+                     dosHeader.e_magic == IMAGE_DOS_SIGNATURE &&
+                     dosHeader.e_lfanew > 0;
+
+        if (valid)
+        {
+            LARGE_INTEGER offset{};
+            offset.QuadPart = dosHeader.e_lfanew;
+            valid = SetFilePointerEx(file, offset, nullptr, FILE_BEGIN) != FALSE;
+        }
+
+        DWORD signature = 0;
+        IMAGE_FILE_HEADER fileHeader{};
+        if (valid)
+        {
+            valid = ReadFile(file, &signature, sizeof(signature), &bytesRead, nullptr) &&
+                    bytesRead == sizeof(signature) &&
+                    signature == IMAGE_NT_SIGNATURE;
+        }
+        if (valid)
+        {
+            valid = ReadFile(file, &fileHeader, sizeof(fileHeader), &bytesRead, nullptr) &&
+                    bytesRead == sizeof(fileHeader) &&
+                    fileHeader.Machine == IMAGE_FILE_MACHINE_AMD64;
+        }
+
+        CloseHandle(file);
+        return valid;
+    }
+#endif
 }
 
 [[nodiscard]] static bool IsCrashExitCode(DWORD exitCode) noexcept
@@ -1865,7 +1908,63 @@ int LaunchGame(SString strCmdLine)
         return 5;
     }
 
+#if defined(_WIN64)
+    // An x64 loader must only start the matching x64 modern host. Starting the
+    // retail x86 executable would make the x64 winmm proxy impossible to load.
+    const WString executablePath = FromUTF8(strGTAEXEPath);
+    if (!Is64BitPeImage(executablePath))
+    {
+        WriteDebugEvent(SString("Loader - Refusing non-x64 modern host executable: %s", strGTAEXEPath.c_str()));
+        DisplayErrorMessageBox(
+            _("The selected game executable is not a 64-bit MTA host. Install the matching sa_modern x64 host as gta_sa.exe in the game launch directory."),
+            _E("CL50"), "modern-host-architecture");
+        return 5;
+    }
+    const SString mtaBinaryDirectory = PathJoin(strMTASAPath, "mta");
+    for (const char* libraryName : {"netc.dll", "core.dll"})
+    {
+        const WString libraryPath = FromUTF8(PathJoin(mtaBinaryDirectory, libraryName));
+        if (!Is64BitPeImage(libraryPath))
+        {
+            WriteDebugEvent(SString("Loader - Missing or non-x64 MTA runtime library: %s", libraryName));
+            DisplayErrorMessageBox(
+                SString(_("The MTA x64 runtime library is missing or has the wrong architecture: %s"), libraryName),
+                _E("CL50"), "modern-runtime-architecture");
+            return 5;
+        }
+    }
+#endif
+
     SetDllDirectory(PathJoin(strMTASAPath, "mta"));
+
+#if defined(_WIN64)
+    // sa_modern loads this module during host startup. Propagate the exact
+    // installed path before CreateProcess so both the host and the MTA Core
+    // resolve the same x64 module instance.
+    const SString modernModulePath = PathJoin(strMTASAPath, "mta\\game_sa_modern.dll");
+    const WString modernModulePathWide = FromUTF8(modernModulePath);
+    const DWORD modernModuleAttributes = GetFileAttributesW(modernModulePathWide.c_str());
+    if (modernModuleAttributes == INVALID_FILE_ATTRIBUTES ||
+        (modernModuleAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0)
+    {
+        WriteDebugEvent(SString("Loader - Missing x64 modern game module: %s", modernModulePath.c_str()));
+        DisplayErrorMessageBox(
+            _("The MTA x64 game module is missing. Build or install game_sa_modern.dll in the MTA\\mta directory."),
+            _E("CL50"), "modern-module-missing");
+        return 5;
+    }
+
+    if (!SetEnvironmentVariableW(L"MTA_SAMODERN_MODULE", modernModulePathWide.c_str()))
+    {
+        const DWORD error = GetLastError();
+        WriteDebugEvent(SString("Loader - Failed to configure MTA_SAMODERN_MODULE (error %lu)", error));
+        DisplayErrorMessageBox(
+            SString(_("Could not configure the MTA x64 game module path. Windows error: %lu"), error),
+            _E("CL50"), "modern-module-environment");
+        return 5;
+    }
+    WriteDebugEvent(SString("Loader - MTA_SAMODERN_MODULE=%s", modernModulePath.c_str()));
+#endif
 
 #if MTASA_VERSION_TYPE != VERSION_TYPE_CUSTOM
     if (!CheckService(CHECK_SERVICE_PRE_CREATE) && !IsUserAdmin())

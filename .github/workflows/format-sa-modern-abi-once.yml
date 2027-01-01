@@ -1,0 +1,70 @@
+name: format sa_modern ABI consumer sources
+
+on:
+  push:
+    branches:
+      - dev/x64-client-port
+    paths:
+      - "Client/sdk/game_sa_modern/**"
+      - "Tests/game_sa_modern_abi/**"
+      - "utils/clang-format-sa-modern-abi.ps1"
+      - ".github/workflows/format-sa-modern-abi-once.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sa-modern-abi-format-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  format:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dev/x64-client-port
+          fetch-depth: 0
+
+      - name: Format and verify only bridge sources
+        shell: pwsh
+        run: ./utils/clang-format-sa-modern-abi.ps1
+
+      - name: Commit bridge formatting changes
+        shell: bash
+        run: |
+          git add Client/sdk/game_sa_modern/MtaSaModernApi.h
+          git add Client/sdk/game_sa_modern/MtaSaModernApiClient.h
+          git add Client/sdk/game_sa_modern/MtaSaModernApiClient.cpp
+          git add Client/sdk/game_sa_modern/MtaSaModernGameApi.h
+          git add Client/sdk/game_sa_modern/MtaSaModernGameApi.cpp
+          git add Client/sdk/game_sa_modern/MtaSaModernGameSession.h
+          git add Client/sdk/game_sa_modern/MtaSaModernGameSession.cpp
+          git add Client/sdk/game_sa_modern/MtaSaModernGameModuleApi.h
+          git add Client/sdk/game_sa_modern/MtaSaModernGameModuleClient.h
+          git add Client/sdk/game_sa_modern/MtaSaModernGameModuleClient.cpp
+          git add Client/sdk/game_sa_modern/MtaSaModernPadAdapter.h
+          git add Client/sdk/game_sa_modern/MtaSaModernPadAdapter.cpp
+          git add Client/sdk/game_sa_modern/MtaSaModernInputBridge.h
+          git add Client/sdk/game_sa_modern/MtaSaModernInputBridge.cpp
+          git add Tests/game_sa_modern_abi/api_client_tests.cpp
+          git add Tests/game_sa_modern_abi/game_module_api_c_smoke.c
+          git add Tests/game_sa_modern_abi/game_module_client_tests.cpp
+          git add Tests/game_sa_modern_abi/game_module_smoke.cpp
+          git add Tests/game_sa_modern_abi/pad_adapter_tests.cpp
+          git add Tests/game_sa_modern_abi/input_bridge_tests.cpp
+
+          if git diff --cached --quiet; then
+            echo "No bridge formatting changes."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Apply clang-format to sa_modern bridge sources"
+
+          git fetch origin dev/x64-client-port
+          git rebase origin/dev/x64-client-port
+          git push origin HEAD:dev/x64-client-port

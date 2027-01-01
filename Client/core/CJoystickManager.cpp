@@ -1985,12 +1985,18 @@ void CJoystickManager::StopVibration()
 
 void CJoystickManager::SyncGtaVibrationPref()
 {
+#if defined(_M_IX86) || defined(__i386__)
     // CPad::StartShake (0x53F920) returns immediately unless this frontend pref is set.
     // PC SA never exposes it, so our checkbox has to drive it or rumble never starts.
     if (!g_pCore->GetGame())
         return;
 
     *reinterpret_cast<bool*>(0xBA6748 + 0x20) = m_bVibrationEnabled;
+#else
+    // This address belongs to the 32-bit retail GTA:SA process. Never dereference
+    // it from an x64 Core; the modern host needs an explicit vibration API.
+    (void)m_bVibrationEnabled;
+#endif
 }
 
 void CJoystickManager::ApplyVibration()
@@ -2000,6 +2006,15 @@ void CJoystickManager::ApplyVibration()
     const int iElapsedMs = static_cast<int>(std::min<unsigned long long>(m_VibrationTimer.Get(), 50));
     m_VibrationTimer.Reset();
 
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    // The current host ABI has no GTA shake-duration/frequency query. Do not
+    // dereference legacy CGame/CPad here, and release a motor that was active
+    // before entering this backend.
+    (void)iElapsedMs;
+    if (m_bVibrationWasActive)
+        StopVibration();
+    return;
+#else
     if (!m_bUseXInput)
         return;
 
@@ -2038,6 +2053,7 @@ void CJoystickManager::ApplyVibration()
         XInputSetState(m_iXInputUserIndex, &vibration);
 
     m_bVibrationWasActive = bShouldRumble;
+#endif
 }
 
 void CJoystickManager::ReleaseDirectInputDevice()

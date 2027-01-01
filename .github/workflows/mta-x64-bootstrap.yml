@@ -1,0 +1,242 @@
+name: MTA x64 bootstrap and launcher build
+
+# Rebuild trigger: validate the current x64 launch-chain changes on Windows.
+
+on:
+  push:
+    branches:
+      - dev/x64-client-port
+    paths:
+      - "Client/launch/**"
+      - "Client/core/**"
+      - "Client/loader/**"
+      - "Client/loader-proxy/**"
+      - "Client/game_sa_modern/**"
+      - "Client/sdk/game_sa_modern/**"
+      - "vendor/nvapi/**"
+      - "vendor/detours/**"
+      - "vendor/discord-rpc/**"
+      - "vendor/libpng/**"
+      - "vendor/pthreads/**"
+      - "utils/buildactions/install_discord.lua"
+      - "utils/buildactions/install_cef.lua"
+      - "utils/buildactions/install_data.lua"
+      - "premake5.lua"
+      - ".github/workflows/mta-x64-bootstrap.yml"
+  pull_request:
+    paths:
+      - "Client/launch/**"
+      - "Client/core/**"
+      - "Client/loader/**"
+      - "Client/loader-proxy/**"
+      - "Client/game_sa_modern/**"
+      - "Client/sdk/game_sa_modern/**"
+      - "vendor/nvapi/**"
+      - "vendor/detours/**"
+      - "vendor/discord-rpc/**"
+      - "vendor/libpng/**"
+      - "vendor/pthreads/**"
+      - "utils/buildactions/install_discord.lua"
+      - "utils/buildactions/install_cef.lua"
+      - "utils/buildactions/install_data.lua"
+      - "premake5.lua"
+      - ".github/workflows/mta-x64-bootstrap.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mta-x64-bootstrap-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-launch-chain:
+    name: Build launcher and loader (x64), proxy (x86/x64)
+    runs-on: windows-2025
+    timeout-minutes: 120
+    env:
+      DXSDK_DIR: ./utils/DXFiles/
+      CI: "true"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Checkout matching sa_modern x64 host
+        uses: actions/checkout@v4
+        with:
+          repository: kundlam/sa_modern
+          ref: dev/mta-x64-host-api
+          path: sa_modern
+          persist-credentials: false
+          submodules: recursive
+
+      - name: Verify sa_modern source dependencies
+        shell: pwsh
+        working-directory: sa_modern
+        run: |
+          $required = @(
+            "scm/compiler/xmake.lua",
+            "scm/sources/main.sc",
+            "datafiles/sources/README.md",
+            "thirdparty/gtasamf/CMakeLists.txt"
+          )
+          foreach ($item in $required) {
+            if (-not (Test-Path $item)) {
+              throw "Required sa_modern source dependency is missing: $item"
+            }
+          }
+
+      - name: Build sa_modern x64 host
+        working-directory: sa_modern
+        run: python tools/windows.py --arch x64
+
+      - name: Verify sa_modern host output
+        shell: pwsh
+        run: |
+          $exe = "sa_modern/build/windows-x64/gta_sa.exe"
+          $symbols = "sa_modern/build/windows-x64/gta_sa.symbols.txt"
+          foreach ($file in @($exe, $symbols)) {
+            if (-not (Test-Path $file)) {
+              throw "Expected sa_modern host output not found: $file"
+            }
+          }
+          if (-not (Select-String -Path $symbols -Pattern "MTA_SaModern_GetApi" -Quiet)) {
+            throw "MTA_SaModern_GetApi was not found in the x64 host."
+          }
+
+      - name: Upload sa_modern x64 host
+        uses: actions/upload-artifact@v4
+        with:
+          name: sa-modern-x64-host
+          path: |
+            sa_modern/build/windows-x64/gta_sa.exe
+            sa_modern/build/windows-x64/gta_sa.pdb
+            sa_modern/build/windows-x64/gta_sa.symbols.txt
+            sa_modern/build/windows-x64/*.dll
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Download DirectX SDK files
+        shell: pwsh
+        run: |
+          Invoke-WebRequest "https://mirror-cdn.multitheftauto.com/bdata/DXFiles.zip" -OutFile "utils/DXFiles.zip"
+          Expand-Archive -Path "utils/DXFiles.zip" -DestinationPath "utils/DXFiles" -Force
+
+      - name: Install CEF
+        shell: cmd
+        run: utils\\premake5.exe install_cef
+
+      - name: Install data files and network runtime
+        shell: cmd
+        run: utils\\premake5.exe install_data
+
+      - name: Install Discord RPC and RapidJSON dependencies
+        shell: cmd
+        run: utils\premake5.exe install_discord
+
+      - name: Generate Visual Studio projects
+        shell: cmd
+        run: utils\premake5.exe vs2026
+
+      - name: Report network module architecture
+        shell: pwsh
+        run: |
+          $netc = "Bin/MTA/netc.dll"
+          if (-not (Test-Path $netc)) {
+            throw "The installed network module is missing: $netc"
+          }
+          $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path $netc))
+          if ($bytes.Length -lt 64) {
+            throw "The installed network module is not a valid PE image: $netc"
+          }
+          $peOffset = [BitConverter]::ToInt32($bytes, 0x3c)
+          if ($peOffset -lt 0 -or ($peOffset + 6) -gt $bytes.Length -or
+              [BitConverter]::ToUInt32($bytes, $peOffset) -ne 0x00004550) {
+            throw "The installed network module has an invalid PE header: $netc"
+          }
+          $machine = [BitConverter]::ToUInt16($bytes, $peOffset + 4)
+          if ($machine -ne 0x8664) {
+            Write-Warning ("The supplied netc.dll is not AMD64 (machine 0x{0:X4}). The x64 loader will correctly refuse to launch until an x64 network module is available." -f $machine)
+          } else {
+            Write-Host "Verified AMD64 network module: $netc"
+          }
+
+      - name: Build x64 launcher
+        shell: cmd
+        run: msbuild "Build\Client Launcher.vcxproj" /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v145 /m /nologo /v:minimal
+
+      - name: Build x64 loader
+        shell: cmd
+        run: msbuild "Build\Loader.vcxproj" /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v145 /m /nologo /v:minimal
+
+      - name: Build x64 Client Core
+        shell: cmd
+        run: msbuild "Build\Client Core.vcxproj" /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v145 /m /nologo /v:minimal
+
+      - name: Build x64 modern game module
+        shell: cmd
+        run: msbuild "Build\Game SA Modern.vcxproj" /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v145 /m /nologo /v:minimal
+
+      - name: Build x86 loader proxy (legacy GTA host)
+        shell: cmd
+        run: msbuild "Build\Loader Proxy.vcxproj" /p:Configuration=Release /p:Platform=Win32 /p:PlatformToolset=v145 /m /nologo /v:minimal
+
+      - name: Build x64 loader proxy (modern host)
+        shell: cmd
+        run: msbuild "Build\Loader Proxy.vcxproj" /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v145 /m /nologo /v:minimal
+
+      - name: Verify x64 MTA component architecture
+        shell: pwsh
+        run: |
+          function Assert-X64Pe([string] $path) {
+            if (-not (Test-Path $path)) {
+              throw "Expected x64 MTA component not found: $path"
+            }
+
+            $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path $path))
+            if ($bytes.Length -lt 64) {
+              throw "File is too small to be a valid PE image: $path"
+            }
+
+            $peOffset = [BitConverter]::ToInt32($bytes, 0x3c)
+            if ($peOffset -lt 0 -or ($peOffset + 6) -gt $bytes.Length) {
+              throw "Invalid PE header offset in: $path"
+            }
+            if ([BitConverter]::ToUInt32($bytes, $peOffset) -ne 0x00004550) {
+              throw "Missing PE signature: $path"
+            }
+
+            $machine = [BitConverter]::ToUInt16($bytes, $peOffset + 4)
+            if ($machine -ne 0x8664) {
+              throw ("Expected AMD64 PE image for {0}, found machine 0x{1:X4}" -f $path, $machine)
+            }
+            Write-Host "Verified AMD64: $path"
+          }
+
+          @(
+            "Bin/mta/core.dll",
+            "Bin/mta/game_sa_modern.dll",
+            "Bin/mta/mtasa.dll",
+            "Bin/mta/loader.dll",
+            "Bin/mta/pthread.dll"
+          ) | ForEach-Object { Assert-X64Pe $_ }
+
+      - name: Upload x64 MTA bootstrap components
+        uses: actions/upload-artifact@v4
+        with:
+          name: mta-x64-bootstrap-components
+          path: |
+            Bin/mta/core.dll
+            Bin/mta/game_sa_modern.dll
+            Bin/mta/mtasa.dll
+            Bin/mta/loader.dll
+            Bin/mta/pthread.dll
+          if-no-files-found: error
+          retention-days: 7
+

@@ -53,6 +53,9 @@ public:
 
     void SetVisible(bool bVisible, bool bOverlay = true, bool bFrameDelay = true);
     bool IsVisible();
+    // True for the complete visible/fading lifetime, unlike IsVisible(),
+    // which follows the shorter cursor/opacity visibility window.
+    bool IsGameplayInputBlocked() const;
     bool IsFading() { return m_ucFade == FADE_IN || m_ucFade == FADE_OUT; }
 
     void SetIsIngame(bool bIsIngame);

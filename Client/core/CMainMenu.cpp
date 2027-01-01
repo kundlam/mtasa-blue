@@ -10,6 +10,7 @@
  *****************************************************************************/
 
 #include "StdInc.h"
+#include "MtaFixedServerConfig.h"
 #include <game/CGame.h>
 #include "CNewsBrowser.h"
 #include "CLanguageSelector.h"
@@ -181,7 +182,6 @@ CMainMenu::CMainMenu(CGUI* pManager)
     // And the font for the graphics is ?
     int iMenuItemIndex = 0;
     m_menuItems.push_back(CreateItem(MENU_ITEM_QUICK_CONNECT, "menu_quick_connect.png", CVector2D(0.168f, fBase + fGap * iMenuItemIndex++)));
-    m_menuItems.push_back(CreateItem(MENU_ITEM_BROWSE_SERVERS, "menu_browse_servers.png", CVector2D(0.168f, fBase + fGap * iMenuItemIndex++)));
 
     // Only add Host Game and Map Editor if server folder exists
     if (DirectoryExists(CalcMTASAPath("server")))
@@ -204,7 +204,7 @@ CMainMenu::CMainMenu(CGUI* pManager)
     // Store some mouse over bounding box positions
     m_menuAX = (0.168f * m_iMenuSizeX) + m_iXOff;                                                            // Left side of the items
     m_menuAY = m_iFirstItemCentre - fFirstItemSize * (CORE_MTA_HOVER_SCALE / CORE_MTA_NORMAL_SCALE) * 0.5f;  // Top side of the items
-    m_menuBX = m_menuAX + ((390 / NATIVE_RES_X) * m_iMenuSizeX);  // Right side of the items. We add the longest picture (browse_servers)
+    m_menuBX = m_menuAX + ((390 / NATIVE_RES_X) * m_iMenuSizeX);  // Right edge of the fixed-server menu's clickable area
     m_menuAY += BODGE_FACTOR_1;
 
     m_pMenuArea = reinterpret_cast<CGUIStaticImage*>(pManager->CreateStaticImage(m_pCanvas));
@@ -468,9 +468,26 @@ void CMainMenu::Update()
         return;
     }
 
-    // Get the game interface and the system state
+    // Read only the state needed by the menu; the modern backend does
+    // not expose a legacy CGame pointer.
+    bool isFrontend = false;
+    bool isGameplay = false;
+    bool isInitialGameplayLoad = false;
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    uint32_t gameStateFlags = 0;
+    const bool hasModernGameState = CCore::GetSingleton().GetModernGameState(&gameStateFlags);
+    // Keep the frontend usable while the host module is still attaching.
+    isFrontend = !hasModernGameState ||
+                 (gameStateFlags & MTA_SAMODERN_GAME_STATE_FRONTEND) != 0;
+    isGameplay = hasModernGameState &&
+                 (gameStateFlags & MTA_SAMODERN_GAME_STATE_GAMEPLAY_ACTIVE) != 0;
+#else
     CGame*            pGame = CCore::GetSingleton().GetGame();
     SystemState::Enum systemState = pGame->GetSystemState();
+    isFrontend = systemState == SystemState::GS_FRONTEND;
+    isGameplay = systemState == SystemState::GS_PLAYING_GAME;
+    isInitialGameplayLoad = systemState == SystemState::GS_INIT_PLAYING_GAME;
+#endif
 
     m_Credits.Update();
     m_Settings.Update();
@@ -672,7 +689,7 @@ void CMainMenu::Update()
     }
 
     // Force the mainmenu on if we're at GTA's mainmenu or not ingame
-    if ((systemState == SystemState::GS_FRONTEND || systemState == SystemState::GS_PLAYING_GAME) && !m_bIsIngame)
+    if ((isFrontend || isGameplay) && !m_bIsIngame)
     {
         if (!m_bStarted)
         {
@@ -693,10 +710,10 @@ void CMainMenu::Update()
     }
 
     // If we're visible
-    if (m_bIsVisible && systemState != SystemState::GS_INIT_PLAYING_GAME)
+    if (m_bIsVisible && !isInitialGameplayLoad)
     {
         // If we're at the game's mainmenu, or ingame when m_bIsIngame is true show the background
-        if (systemState == SystemState::GS_FRONTEND || systemState == SystemState::GS_PLAYING_GAME && !m_bIsIngame)
+        if (isFrontend || (isGameplay && !m_bIsIngame))
         {
             if (m_ucFade == FADE_INVISIBLE)
                 Show(false);
@@ -741,9 +758,11 @@ void CMainMenu::OnEscapePressedOffLine()
 
 void CMainMenu::SetVisible(bool bVisible, bool bOverlay, bool bFrameDelay)
 {
+#if !defined(MTA_SAMODERN_CORE_INPUT)
     CMultiplayer* pMultiplayer = CCore::GetSingleton().GetMultiplayer();
-    CQuestionBox* pQuestionBox = CCore::GetSingleton().GetLocalGUI()->GetMainMenu()->GetQuestionWindow();
     pMultiplayer->DisablePadHandler(bVisible);
+#endif
+    CQuestionBox* pQuestionBox = CCore::GetSingleton().GetLocalGUI()->GetMainMenu()->GetQuestionWindow();
 
     if ((m_ucFade == FADE_VISIBLE || m_ucFade == FADE_IN) && bVisible == false)
     {
@@ -787,6 +806,13 @@ void CMainMenu::SetVisible(bool bVisible, bool bOverlay, bool bFrameDelay)
 bool CMainMenu::IsVisible()
 {
     return m_bIsVisible;
+}
+
+bool CMainMenu::IsGameplayInputBlocked() const
+{
+    // Do not reopen gameplay input during fade-out or before fade-in completes.
+    // m_bIsVisible is intentionally not used: it changes before either fade ends.
+    return m_ucFade != FADE_INVISIBLE;
 }
 
 void CMainMenu::SetIsIngame(bool bIsIngame)
@@ -927,27 +953,29 @@ bool CMainMenu::OnMenuClick(CGUIMouseEventArgs Args)
 
 bool CMainMenu::OnQuickConnectButtonClick(CGUIElement* pElement, bool left)
 {
-    // Return if we haven't faded in yet
+    (void)pElement;
+    (void)left; // Both mouse buttons now use the same fixed-server action.
+
     if (m_ucFade != FADE_VISIBLE)
         return false;
 
-    if (left)
+    if (!MtaFixedServer::IsConfigured())
     {
-        if (!g_pCore->IsNetworkReady())
-        {
-            ShowNetworkNotReadyWindow();
-            return true;
-        }
-
-        g_pCore->GetConnectManager()->SetQuickConnect(true);
-        g_pCore->GetCommands()->Execute("reconnect", "");
-    }
-    else
-    {
-        m_ServerBrowser.SetVisible(true);
-        m_ServerBrowser.OnQuickConnectButtonClick();
+        CCore::GetSingleton().ShowMessageBox(
+            "Fixed server is not configured",
+            "Set the IPv4 address in Client/core/MtaFixedServerConfig.h before connecting.",
+            MB_BUTTON_OK | MB_ICON_ERROR);
+        return true;
     }
 
+    if (!g_pCore->IsNetworkReady())
+    {
+        ShowNetworkNotReadyWindow();
+        return true;
+    }
+
+    g_pCore->GetConnectManager()->SetQuickConnect(true);
+    g_pCore->GetCommands()->Execute("reconnect", "");
     return true;
 }
 
@@ -963,17 +991,9 @@ bool CMainMenu::OnResumeButtonClick(CGUIElement* pElement)
 
 bool CMainMenu::OnBrowseServersButtonClick(CGUIElement* pElement)
 {
-    // Return if we haven't faded in yet
-    if (m_ucFade != FADE_VISIBLE)
-        return false;
-
-    //    if ( !m_bIsInSubWindow )
-    {
-        m_ServerBrowser.SetVisible(true);
-        //        m_bIsInSubWindow = true;
-    }
-
-    return true;
+    (void)pElement;
+    // The fixed-server client intentionally has no server browser.
+    return false;
 }
 
 void CMainMenu::HideServerInfo()
