@@ -1,5 +1,7 @@
 name: MTA x64 bootstrap and launcher build
 
+# Rebuild trigger: validate the current x64 launch-chain changes on Windows.
+
 on:
   push:
     branches:
