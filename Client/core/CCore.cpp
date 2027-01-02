@@ -1121,10 +1121,17 @@ void CCore::OnModernFrameBegin(void* user, const MtaSaModernFrameInfo* frame)
     if (!core)
         return;
 
-    // Vulkan has no Direct3D9 Present hook. Drive the same Core update phases
-    // from the modern host's game-thread frame callback instead.
+    // Vulkan has no Direct3D9 BeginScene hook. Drive the pre-frame phase
+    // from the modern host's game-thread frame callback.
     core->DoPreFramePulse();
-    core->DoPostFramePulse();
+}
+
+void CCore::OnModernPadUpdated(void* user, const MtaSaModernFrameInfo* frame)
+{
+    (void)frame;
+    auto* core = static_cast<CCore*>(user);
+    if (core)
+        core->DoPostFramePulse();
 }
 
 bool CCore::AttachModernGameModule(const char* modulePath)
@@ -1177,7 +1184,8 @@ bool CCore::AttachModernGameModule(const char* modulePath)
     m_pModernInputRuntime = new MtaSaModernCoreInputRuntime();
     if (!m_pModernInputRuntime->Attach(
             m_ModernGameModule.GetModuleHandle(), *m_pKeyBinds, false,
-            &CCore::OnModernFrameBegin, this))
+            &CCore::OnModernFrameBegin, this,
+            &CCore::OnModernPadUpdated, this))
     {
         WriteDebugEvent("Modern game module is not ready for Core input attachment");
         if (!m_pModernInputRuntime->Shutdown())
