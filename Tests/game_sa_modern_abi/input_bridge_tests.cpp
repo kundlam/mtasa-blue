@@ -11,8 +11,10 @@ void* g_callbackUser = nullptr;
 bool g_horn = false;
 bool g_rejectCallbackRegistration = false;
 int g_handlerCalls = 0;
+int g_frameHandlerCalls = 0;
 int g_userToken = 0;
 bool g_receivedExpectedFrame = false;
+bool g_receivedExpectedCoreFrame = false;
 
 int32_t MTA_SAMODERN_GAME_MODULE_CALL Start(uint32_t*) { return MTA_SAMODERN_OK; }
 int32_t MTA_SAMODERN_GAME_MODULE_CALL Stop() { return MTA_SAMODERN_OK; }
@@ -75,6 +77,13 @@ void OnPad(void* user, MtaSaModernControllerState* state, const MtaSaModernFrame
     state->left_stick_x = 111;
     state->shock_button_l = 255;
 }
+
+void OnFrame(void* user, const MtaSaModernFrameInfo* frame)
+{
+    ++g_frameHandlerCalls;
+    g_receivedExpectedCoreFrame = user == &g_userToken && frame &&
+        frame->frame_number == 77;
+}
 }
 
 int main()
@@ -136,9 +145,10 @@ int main()
         bridge.IsRegistered())
         return 9;
     g_rejectCallbackRegistration = false;
-    if (bridge.Register(&OnPad, &g_userToken) != MTA_SAMODERN_OK)
+    if (bridge.Register(&OnPad, &g_userToken, &OnFrame, &g_userToken) != MTA_SAMODERN_OK)
         return 10;
-    if (!bridge.IsRegistered() || !g_callbacks.on_pad_updated || g_callbackUser != &bridge)
+    if (!bridge.IsRegistered() || !g_callbacks.on_pad_updated ||
+        !g_callbacks.on_frame_begin || g_callbackUser != &bridge)
         return 11;
     if (bridge.Attach(&limitedClient) != MTA_SAMODERN_IN_USE)
         return 12;
@@ -149,10 +159,13 @@ int main()
     MtaSaModernFrameInfo frame{};
     frame.struct_size = sizeof(frame);
     frame.frame_number = 77;
+    g_callbacks.on_frame_begin(g_callbackUser, &frame);
     g_callbacks.on_pad_updated(g_callbackUser, &frame);
 
     if (g_handlerCalls != 1 || !g_receivedExpectedFrame)
         return 13;
+    if (g_frameHandlerCalls != 1 || !g_receivedExpectedCoreFrame)
+        return 21;
     if (g_previous.left_stick_x != -42 || g_previous.shock_button_l != 0)
         return 14;
     if (g_current.left_stick_x != 111 || g_current.shock_button_l != 255 || !g_horn)
@@ -166,7 +179,8 @@ int main()
     g_rejectCallbackRegistration = false;
     if (bridge.Unregister() != MTA_SAMODERN_OK)
         return 18;
-    if (bridge.IsRegistered() || g_callbacks.on_pad_updated || g_callbackUser != nullptr)
+    if (bridge.IsRegistered() || g_callbacks.on_pad_updated ||
+        g_callbacks.on_frame_begin || g_callbackUser != nullptr)
         return 19;
     if (bridge.Unregister() != MTA_SAMODERN_OK)
         return 20;
