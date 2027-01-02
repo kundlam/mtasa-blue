@@ -1937,12 +1937,17 @@ int LaunchGame(SString strCmdLine)
     // legacy netc.dll remains x86 and is intentionally not loaded in this mode.
     for (const char* libraryName : {"loader.dll", "core.dll", "xmll.dll", "game_sa_modern.dll", LOADER_PROXY_DLL_NAME})
     {
-        const WString libraryPath = FromUTF8(PathJoin(mtaBinaryDirectory, libraryName));
+        SString runtimeName = libraryName;
+#ifdef MTA_DEBUG
+        if (runtimeName.find(LOADER_PROXY_DLL_NAME) == std::string::npos)
+            runtimeName = ExtractBeforeExtension(runtimeName) + "_d." + ExtractExtension(runtimeName);
+#endif
+        const WString libraryPath = FromUTF8(PathJoin(mtaBinaryDirectory, runtimeName));
         if (!Is64BitPeImage(libraryPath))
         {
-            WriteDebugEvent(SString("Loader - Missing or non-x64 MTA runtime library: %s", libraryName));
+            WriteDebugEvent(SString("Loader - Missing or non-x64 MTA runtime library: %s", runtimeName.c_str()));
             DisplayErrorMessageBox(
-                SString(_("The MTA x64 runtime library is missing or has the wrong architecture: %s"), libraryName),
+                SString(_("The MTA x64 runtime library is missing or has the wrong architecture: %s"), runtimeName.c_str()),
                 _E("CL50"), "modern-runtime-architecture");
             return 5;
         }
@@ -1955,7 +1960,11 @@ int LaunchGame(SString strCmdLine)
     // sa_modern loads this module during host startup. Propagate the exact
     // installed path before CreateProcess so both the host and the MTA Core
     // resolve the same x64 module instance.
+#ifdef MTA_DEBUG
+    const SString modernModulePath = PathJoin(strMTASAPath, "mta\\game_sa_modern_d.dll");
+#else
     const SString modernModulePath = PathJoin(strMTASAPath, "mta\\game_sa_modern.dll");
+#endif
     const WString modernModulePathWide = FromUTF8(modernModulePath);
     const DWORD modernModuleAttributes = GetFileAttributesW(modernModulePathWide.c_str());
     if (modernModuleAttributes == INVALID_FILE_ATTRIBUTES ||
