@@ -799,6 +799,14 @@ void CCore::ShowMessageBox(const char* szTitle, const char* szText, unsigned int
 {
     RemoveMessageBox();
 
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    // The modern x64 frontend does not load the legacy CEGUI module. Use a
+    // native fallback for the few Core error paths that still request a box.
+    (void)uiFlags;
+    (void)ResponseHandler;
+    MessageBoxUTF8(GetHookedWindow(), szText ? szText : "", szTitle ? szTitle : "MTA:SA",
+                   MB_OK | MB_ICONERROR | MB_TOPMOST);
+#else
     // Create the message box
     m_pMessageBox = m_pGUI->CreateMessageBox(szTitle, szText, uiFlags);
     if (ResponseHandler)
@@ -806,6 +814,7 @@ void CCore::ShowMessageBox(const char* szTitle, const char* szText, unsigned int
 
     // Make sure it doesn't auto-destroy, or we'll crash if the msgbox had buttons and the user clicks OK
     m_pMessageBox->SetAutoDestroy(false);
+#endif
 }
 
 void CCore::RemoveMessageBox(bool bNextFrame)
@@ -1678,7 +1687,8 @@ void CCore::DoPostFramePulse()
         if (allowSteamClient)
             m_steamClient->Connect();
 
-        m_pGUI->SelectInputHandlers(INPUT_CORE);
+        if (m_pGUI)
+            m_pGUI->SelectInputHandlers(INPUT_CORE);
     }
 
     // This is the first frame in the menu?
@@ -1805,10 +1815,12 @@ void CCore::DoPostFramePulse()
 // Called after MOD is unloaded
 void CCore::OnModUnload()
 {
-    // reattach the global event
-    m_pGUI->SelectInputHandlers(INPUT_CORE);
-    // remove unused events
-    m_pGUI->ClearInputHandlers(INPUT_MOD);
+    // reattach and clear legacy CEGUI events when that module is available.
+    if (m_pGUI)
+    {
+        m_pGUI->SelectInputHandlers(INPUT_CORE);
+        m_pGUI->ClearInputHandlers(INPUT_MOD);
+    }
 
     // Ensure all these have been removed
     m_pKeyBinds->RemoveAllFunctions();
