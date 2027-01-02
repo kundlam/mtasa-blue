@@ -9,7 +9,6 @@
 
 #include <algorithm>
 #include <cstring>
-#include <winsock2.h>
 #include "CNet.h"
 
 class CModernOfflineNetwork final : public CNet
