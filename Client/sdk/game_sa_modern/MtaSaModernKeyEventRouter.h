@@ -162,6 +162,11 @@ public:
         return m_controller && m_controller->SetBindingPressed(bindingId, pressed);
     }
 
+    bool SetControlState(uint32_t control, bool pressed) noexcept
+    {
+        return m_controller && m_controller->SetControlState(control, pressed);
+    }
+
     bool HandleCursorVisibilityTransition(
         bool wasForcedVisible,
         bool isForcedVisible,
