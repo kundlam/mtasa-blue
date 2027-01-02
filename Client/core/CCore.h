@@ -181,6 +181,7 @@ public:
     // Subsystems
 #if defined(MTA_SAMODERN_CORE_INPUT)
     static void OnModernFrameBegin(void* user, const MtaSaModernFrameInfo* frame);
+    static void OnModernPadUpdated(void* user, const MtaSaModernFrameInfo* frame);
     bool AttachModernGameModule(const char* modulePath);
     bool ShutdownModernGameModule();
     void SetModernGameplayActive(bool active);
