@@ -438,18 +438,6 @@ VOID OnGameLaunch()
         return;
     }
 
-#if !defined(_WIN64)
-    // Check if the netc.dll library exists in the MTA subdirectory.
-    const fs::path netcPath = mtaDirectory / NETC_DLL_NAME;
-
-    if (!fs::is_regular_file(netcPath, ec))
-    {
-        AddLaunchLog("Network library not found (%d): %s", ec.value(), ec.message().c_str());
-        std::wstring message = L"Could not find or access the network library.";
-        DisplayErrorMessageBox(MakeLauncherError(AppendSystemError(message, ec.value())), L"CL56");
-        return;
-    }
-
     // Check if the core.dll library exists in the MTA subdirectory.
     const fs::path corePath = mtaDirectory / CORE_DLL_NAME;
 
@@ -461,10 +449,20 @@ VOID OnGameLaunch()
         return;
     }
 
-    // For dll searches, this call replaces the current directory entry and turns off 'SafeDllSearchMode'.
-    // Meaning it will search the supplied path before the system and windows directory.
-    // https://msdn.microsoft.com/en-us/library/ms682586%28VS.85%29.aspx
+    // Configure the module search path before loading the Core or optional network module.
     SetDllDirectoryW(mtaDirectory.wstring().c_str());
+
+#if !defined(_WIN64)
+    // Check if the netc.dll library exists in the MTA subdirectory.
+    const fs::path netcPath = mtaDirectory / NETC_DLL_NAME;
+
+    if (!fs::is_regular_file(netcPath, ec))
+    {
+        AddLaunchLog("Network library not found (%d): %s", ec.value(), ec.message().c_str());
+        std::wstring message = L"Could not find or access the network library.";
+        DisplayErrorMessageBox(MakeLauncherError(AppendSystemError(message, ec.value())), L"CL56");
+        return;
+    }
 
     // Load and set up netc.dll library.
     g_netc = LoadLibraryW(netcPath.wstring().c_str());
