@@ -137,6 +137,11 @@ public:
         return entry && m_router.SetBindingPressed(entry->bindingId, pressed);
     }
 
+    bool SetControlState(uint32_t control, bool pressed) noexcept
+    {
+        return m_router.SetControlState(control, pressed);
+    }
+
     bool HandleCursorVisibilityTransition(
         bool wasForcedVisible,
         bool isForcedVisible,
