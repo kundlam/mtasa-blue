@@ -186,6 +186,16 @@ CCore::CCore()
 
     // Create discord rich presence
     m_pDiscordRichPresence = std::shared_ptr<CDiscordRichPresence>(new CDiscordRichPresence());
+
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    // The modern Vulkan host does not create a Direct3D9 device, so the
+    // legacy D3D hook cannot be used to initialize Core modules. Bootstrap
+    // the x64 network facade here; XML was initialized at the start of this
+    // constructor. Mark modules loaded so the legacy D3D path cannot repeat it.
+    CreateNetwork();
+    SetModulesLoaded(true);
+    WriteDebugEvent("Modern backend: x64 Core modules bootstrapped without Direct3D9");
+#endif
 }
 
 CCore::~CCore()
