@@ -19,7 +19,9 @@ MtaSaModernResult MtaSaModernInputBridge::Attach(
 
 MtaSaModernResult MtaSaModernInputBridge::Register(
     MtaSaModernPadUpdateHandler handler,
-    void* user)
+    void* user,
+    MtaSaModernFrameHandler frameHandler,
+    void* frameUser)
 {
     if (m_registered)
         return MTA_SAMODERN_IN_USE;
@@ -39,14 +41,19 @@ MtaSaModernResult MtaSaModernInputBridge::Register(
     MtaSaModernCallbacks callbacks{};
     callbacks.struct_size = sizeof(callbacks);
     callbacks.on_pad_updated = &OnPadUpdated;
+    callbacks.on_frame_begin = frameHandler ? &OnFrameBegin : nullptr;
 
     m_handler = handler;
     m_user = user;
+    m_frameHandler = frameHandler;
+    m_frameUser = frameUser;
     const MtaSaModernResult result = m_client->SetCallbacks(&callbacks, this);
     if (result != MTA_SAMODERN_OK)
     {
         m_handler = nullptr;
         m_user = nullptr;
+        m_frameHandler = nullptr;
+        m_frameUser = nullptr;
         return result;
     }
 
@@ -71,6 +78,8 @@ MtaSaModernResult MtaSaModernInputBridge::Unregister()
     m_registered = false;
     m_handler = nullptr;
     m_user = nullptr;
+    m_frameHandler = nullptr;
+    m_frameUser = nullptr;
     m_lastResult = MTA_SAMODERN_NOT_READY;
     return MTA_SAMODERN_OK;
 }
@@ -82,6 +91,22 @@ void MTA_SAMODERN_GAME_MODULE_CALL MtaSaModernInputBridge::OnPadUpdated(
     auto* bridge = static_cast<MtaSaModernInputBridge*>(user);
     if (bridge)
         bridge->ProcessPadUpdate(frame);
+}
+
+void MTA_SAMODERN_GAME_MODULE_CALL MtaSaModernInputBridge::OnFrameBegin(
+    void* user,
+    const MtaSaModernFrameInfo* frame)
+{
+    auto* bridge = static_cast<MtaSaModernInputBridge*>(user);
+    if (bridge)
+        bridge->ProcessFrameBegin(frame);
+}
+
+void MtaSaModernInputBridge::ProcessFrameBegin(
+    const MtaSaModernFrameInfo* frame)
+{
+    if (m_registered && m_frameHandler)
+        m_frameHandler(m_frameUser, frame);
 }
 
 void MtaSaModernInputBridge::ProcessPadUpdate(
