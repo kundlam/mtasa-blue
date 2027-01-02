@@ -399,7 +399,6 @@ void CheckLibVersions()
     const char* moduleList[] = {"MTA\\loader.dll",
                                 "MTA\\cgui.dll",
                                 "MTA\\core.dll",
-                                "MTA\\game_sa_modern.dll",
                                 "MTA\\xmll.dll",
                                 "MTA\\" LOADER_PROXY_DLL_NAME};
 #else
