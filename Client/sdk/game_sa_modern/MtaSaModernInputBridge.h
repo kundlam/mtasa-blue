@@ -3,8 +3,9 @@
 #include "MtaSaModernGameModuleClient.h"
 
 /*
- * Bridges the host's post-CPad::UpdatePads callback into a typed, fixed-width
- * ABI controller-state handler. The handler executes on the host game thread.
+ * Bridges the host's frame-begin and post-CPad::UpdatePads callbacks into
+ * Core frame phases and a typed, fixed-width controller-state handler. All
+ * handlers execute on the host game thread.
  *
  * The bridge does not own the module client. Unregister it successfully
  * before destroying the bridge or unloading the module.
