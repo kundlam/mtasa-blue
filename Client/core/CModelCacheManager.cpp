@@ -142,6 +142,19 @@ void CModelCacheManagerImpl::OnClientClose()
     RemoveCacheRefs(m_PedModelCacheInfoMap);
     RemoveCacheRefs(m_VehicleModelCacheInfoMap);
 
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    // Modern preload leases are not represented in the legacy cache-info maps.
+    // Release every remaining lease explicitly when the client closes; the
+    // runtime also owns a shutdown cleanup path for leases that cannot be
+    // released here because the host has already detached.
+    for (const auto& modelReferences : m_ModernModelReferences)
+    {
+        for (const MtaSaModernModelReferenceHandle reference : modelReferences.second)
+            CCore::GetSingleton().ReleaseModernModelReference(reference);
+    }
+    m_ModernModelReferences.clear();
+#endif
+
     m_IsUsingCustomPedCacheLimit = m_IsUsingCustomVehicleCacheLimit = false;
 }
 
