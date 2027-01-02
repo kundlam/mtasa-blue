@@ -20,8 +20,10 @@ MtaSaModernResult MtaSaModernInputBridge::Attach(
 MtaSaModernResult MtaSaModernInputBridge::Register(
     MtaSaModernPadUpdateHandler handler,
     void* user,
-    MtaSaModernFrameHandler frameHandler,
-    void* frameUser)
+    MtaSaModernFrameHandler frameBeginHandler,
+    void* frameBeginUser,
+    MtaSaModernFrameHandler padUpdatedHandler,
+    void* padUpdatedUser)
 {
     if (m_registered)
         return MTA_SAMODERN_IN_USE;
@@ -41,19 +43,23 @@ MtaSaModernResult MtaSaModernInputBridge::Register(
     MtaSaModernCallbacks callbacks{};
     callbacks.struct_size = sizeof(callbacks);
     callbacks.on_pad_updated = &OnPadUpdated;
-    callbacks.on_frame_begin = frameHandler ? &OnFrameBegin : nullptr;
+    callbacks.on_frame_begin = frameBeginHandler ? &OnFrameBegin : nullptr;
 
     m_handler = handler;
     m_user = user;
-    m_frameHandler = frameHandler;
-    m_frameUser = frameUser;
+    m_frameBeginHandler = frameBeginHandler;
+    m_frameBeginUser = frameBeginUser;
+    m_padUpdatedHandler = padUpdatedHandler;
+    m_padUpdatedUser = padUpdatedUser;
     const MtaSaModernResult result = m_client->SetCallbacks(&callbacks, this);
     if (result != MTA_SAMODERN_OK)
     {
         m_handler = nullptr;
         m_user = nullptr;
-        m_frameHandler = nullptr;
-        m_frameUser = nullptr;
+        m_frameBeginHandler = nullptr;
+        m_frameBeginUser = nullptr;
+        m_padUpdatedHandler = nullptr;
+        m_padUpdatedUser = nullptr;
         return result;
     }
 
@@ -78,8 +84,10 @@ MtaSaModernResult MtaSaModernInputBridge::Unregister()
     m_registered = false;
     m_handler = nullptr;
     m_user = nullptr;
-    m_frameHandler = nullptr;
-    m_frameUser = nullptr;
+    m_frameBeginHandler = nullptr;
+    m_frameBeginUser = nullptr;
+    m_padUpdatedHandler = nullptr;
+    m_padUpdatedUser = nullptr;
     m_lastResult = MTA_SAMODERN_NOT_READY;
     return MTA_SAMODERN_OK;
 }
@@ -105,8 +113,8 @@ void MTA_SAMODERN_GAME_MODULE_CALL MtaSaModernInputBridge::OnFrameBegin(
 void MtaSaModernInputBridge::ProcessFrameBegin(
     const MtaSaModernFrameInfo* frame)
 {
-    if (m_registered && m_frameHandler)
-        m_frameHandler(m_frameUser, frame);
+    if (m_registered && m_frameBeginHandler)
+        m_frameBeginHandler(m_frameBeginUser, frame);
 }
 
 void MtaSaModernInputBridge::ProcessPadUpdate(
@@ -133,4 +141,6 @@ void MtaSaModernInputBridge::ProcessPadUpdate(
         return;
 
     m_lastResult = m_client->SetLocalPadHornState(state.shock_button_l == 255);
+    if (m_lastResult == MTA_SAMODERN_OK && m_padUpdatedHandler)
+        m_padUpdatedHandler(m_padUpdatedUser, frame);
 }
