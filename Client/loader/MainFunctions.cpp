@@ -397,7 +397,6 @@ void CheckLibVersions()
     // The modern x64 host does not load the legacy game, multiplayer, netc or
     // deathmatch client modules. Validate only components in the x64 launch path.
     const char* moduleList[] = {"MTA\\loader.dll",
-                                "MTA\\cgui.dll",
                                 "MTA\\core.dll",
                                 "MTA\\xmll.dll",
                                 "MTA\\" LOADER_PROXY_DLL_NAME};
@@ -1936,7 +1935,7 @@ int LaunchGame(SString strCmdLine)
     const SString mtaBinaryDirectory = PathJoin(strMTASAPath, "mta");
     // The x64 modern frontend uses CModernOfflineNetwork; the shipped
     // legacy netc.dll remains x86 and is intentionally not loaded in this mode.
-    for (const char* libraryName : {"loader.dll", "cgui.dll", "core.dll", "xmll.dll", "game_sa_modern.dll", LOADER_PROXY_DLL_NAME})
+    for (const char* libraryName : {"loader.dll", "core.dll", "xmll.dll", "game_sa_modern.dll", LOADER_PROXY_DLL_NAME})
     {
         const WString libraryPath = FromUTF8(PathJoin(mtaBinaryDirectory, libraryName));
         if (!Is64BitPeImage(libraryPath))
