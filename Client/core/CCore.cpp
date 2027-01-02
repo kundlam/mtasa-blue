@@ -1103,6 +1103,19 @@ T* CreateModule(CModuleLoader& m_Loader, const SString& strName, const SString& 
 
 
 #if defined(MTA_SAMODERN_CORE_INPUT)
+void CCore::OnModernFrameBegin(void* user, const MtaSaModernFrameInfo* frame)
+{
+    (void)frame;
+    auto* core = static_cast<CCore*>(user);
+    if (!core)
+        return;
+
+    // Vulkan has no Direct3D9 Present hook. Drive the same Core update phases
+    // from the modern host's game-thread frame callback instead.
+    core->DoPreFramePulse();
+    core->DoPostFramePulse();
+}
+
 bool CCore::AttachModernGameModule(const char* modulePath)
 {
     if (!modulePath || !*modulePath || !m_pKeyBinds ||
@@ -1135,13 +1148,12 @@ bool CCore::AttachModernGameModule(const char* modulePath)
         MTA_SAMODERN_CAP_CONTROLLER_CONFIG |
         MTA_SAMODERN_CAP_GAME_STATE;
     uint32_t runtimeState = MTA_SAMODERN_STATE_STOPPED;
-    uint32_t gameStateFlags = 0;
-    if (!readinessProbe.BindFromModule(
+        if (!readinessProbe.BindFromModule(
             m_ModernGameModule.GetModuleHandle(), requiredCapabilities, &apiError) ||
         readinessProbe.GetRuntimeState(&runtimeState) != MTA_SAMODERN_OK ||
-        (runtimeState != MTA_SAMODERN_STATE_READY &&
-         runtimeState != MTA_SAMODERN_STATE_RUNNING) ||
-        readinessProbe.GetGameState(&gameStateFlags) != MTA_SAMODERN_OK)
+        runtimeState == MTA_SAMODERN_STATE_STOPPING ||
+        runtimeState == MTA_SAMODERN_STATE_STOPPED ||
+        runtimeState == MTA_SAMODERN_STATE_FAILED)
     {
         WriteDebugEvent("Modern game host is not ready; deferring Core input attachment");
         readinessProbe.Reset();
@@ -1154,7 +1166,8 @@ bool CCore::AttachModernGameModule(const char* modulePath)
     // evaluate both host state and MTA-owned overlays before enabling it.
     m_pModernInputRuntime = new MtaSaModernCoreInputRuntime();
     if (!m_pModernInputRuntime->Attach(
-            m_ModernGameModule.GetModuleHandle(), *m_pKeyBinds, false))
+            m_ModernGameModule.GetModuleHandle(), *m_pKeyBinds, false,
+            &CCore::OnModernFrameBegin, this))
     {
         WriteDebugEvent("Modern game module is not ready for Core input attachment");
         if (!m_pModernInputRuntime->Shutdown())
