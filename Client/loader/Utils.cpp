@@ -1601,6 +1601,13 @@ uint WaitForObject(HANDLE hProcess, HANDLE hThread, DWORD dwMilliseconds, HANDLE
 ///////////////////////////////////////////////////////////////////////////
 bool CheckService(uint uiStage)
 {
+#if defined(_WIN64)
+    // The x64 modern host does not load the legacy netc.dll module that
+    // installs the old kernel32 CheckService hook. There is no legacy
+    // network service stage to check in this offline frontend bootstrap.
+    AddReportLog(8070, SString("CheckService %d skipped for modern x64 host", uiStage));
+    return true;
+#else
     HMODULE hModule = GetLibraryHandle("kernel32.dll");
 
     if (hModule)
@@ -1617,6 +1624,7 @@ bool CheckService(uint uiStage)
     }
 
     return false;
+#endif
 }
 
 ///////////////////////////////////////////////////////////////////////////
