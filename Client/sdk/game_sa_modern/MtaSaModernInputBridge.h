@@ -13,6 +13,9 @@ using MtaSaModernPadUpdateHandler = void (*)(
     void* user,
     MtaSaModernControllerState* state,
     const MtaSaModernFrameInfo* frame);
+using MtaSaModernFrameHandler = void (*)(
+    void* user,
+    const MtaSaModernFrameInfo* frame);
 
 class MtaSaModernInputBridge
 {
@@ -28,7 +31,9 @@ public:
     MtaSaModernResult Attach(MtaSaModernGameModuleClient* client) noexcept;
     MtaSaModernResult Register(
         MtaSaModernPadUpdateHandler handler,
-        void* user);
+        void* user,
+        MtaSaModernFrameHandler frameHandler = nullptr,
+        void* frameUser = nullptr);
     MtaSaModernResult Unregister();
 
     // Call only after the module reports STOPPED: the host has already
@@ -38,6 +43,8 @@ public:
         m_registered = false;
         m_handler = nullptr;
         m_user = nullptr;
+        m_frameHandler = nullptr;
+        m_frameUser = nullptr;
         m_client = nullptr;
         m_lastResult = MTA_SAMODERN_NOT_READY;
     }
@@ -51,10 +58,13 @@ private:
         const MtaSaModernFrameInfo* frame);
 
     void ProcessPadUpdate(const MtaSaModernFrameInfo* frame);
+    void ProcessFrameBegin(const MtaSaModernFrameInfo* frame);
 
     MtaSaModernGameModuleClient* m_client = nullptr;
     MtaSaModernPadUpdateHandler m_handler = nullptr;
     void* m_user = nullptr;
+    MtaSaModernFrameHandler m_frameHandler = nullptr;
+    void* m_frameUser = nullptr;
     MtaSaModernResult m_lastResult = MTA_SAMODERN_NOT_READY;
     bool m_registered = false;
 };
