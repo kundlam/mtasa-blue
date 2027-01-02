@@ -1645,12 +1645,15 @@ void CheckDataFiles()
         }
     }
 
-    // Check for client deathmatch module
+#if !defined(_WIN64)
+    // The legacy deathmatch client is x86 and is not part of the modern x64
+    // frontend launch path.
     if (!FileExists(PathJoin(strMTASAPath, CHECK_DM_CLIENT_NAME)))
     {
         DisplayErrorMessageBox(SString(_("Load failed. Please ensure that %s is installed correctly."), CHECK_DM_CLIENT_NAME), _E("CL18"), "client-missing");
         ExitProcess(EXIT_ERROR);
     }
+#endif
 
     // Check for GTA executable
     if (!FileExists(PathJoin(strGTAPath, GTA_EXE_NAME)) && !FileExists(PathJoin(strGTAPath, STEAM_GTA_EXE_NAME)))
