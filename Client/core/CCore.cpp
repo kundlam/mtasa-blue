@@ -256,8 +256,9 @@ CCore::~CCore()
     DestroyMultiplayer();
     DestroyGame();
 
-    // Remove global events
-    g_pCore->m_pGUI->ClearInputHandlers(INPUT_CORE);
+    // Remove legacy CEGUI events when that optional module was initialized.
+    if (m_pGUI)
+        m_pGUI->ClearInputHandlers(INPUT_CORE);
 
     // Store core variables to cvars
     CVARS_SET("console_pos", m_pLocalGUI->GetConsole()->GetPosition());
