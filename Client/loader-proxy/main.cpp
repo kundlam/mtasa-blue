@@ -438,6 +438,7 @@ VOID OnGameLaunch()
         return;
     }
 
+#if !defined(_WIN64)
     // Check if the netc.dll library exists in the MTA subdirectory.
     const fs::path netcPath = mtaDirectory / NETC_DLL_NAME;
 
@@ -497,6 +498,12 @@ VOID OnGameLaunch()
     }
 
     CheckService(7 /* CHECK_SERVICE_POST_CREATE */);
+
+#else
+    // The modern x64 Core provides an offline network facade. The legacy
+    // netc.dll is x86-only and must not be required or loaded by this host.
+    AddLaunchLog("x64 modern host: skipping legacy netc.dll bootstrap");
+#endif
 
     // Load and set up core.dll library.
     g_core = LoadLibraryW(corePath.wstring().c_str());
