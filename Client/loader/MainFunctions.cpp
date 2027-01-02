@@ -1921,7 +1921,9 @@ int LaunchGame(SString strCmdLine)
         return 5;
     }
     const SString mtaBinaryDirectory = PathJoin(strMTASAPath, "mta");
-    for (const char* libraryName : {"netc.dll", "core.dll"})
+    // The x64 modern frontend uses CModernOfflineNetwork; the shipped
+    // legacy netc.dll remains x86 and is intentionally not loaded in this mode.
+    for (const char* libraryName : {"core.dll"})
     {
         const WString libraryPath = FromUTF8(PathJoin(mtaBinaryDirectory, libraryName));
         if (!Is64BitPeImage(libraryPath))
