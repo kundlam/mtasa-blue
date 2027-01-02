@@ -189,6 +189,10 @@ jobs:
         shell: cmd
         run: msbuild "Build\Game SA Modern.vcxproj" /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v145 /m /nologo /v:minimal
 
+      - name: Build x64 XML module
+        shell: cmd
+        run: msbuild "Build\XML.vcxproj" /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v145 /m /nologo /v:minimal
+
       - name: Build x86 loader proxy (legacy GTA host)
         shell: cmd
         run: msbuild "Build\Loader Proxy.vcxproj" /p:Configuration=Release /p:Platform=Win32 /p:PlatformToolset=v145 /m /nologo /v:minimal
@@ -227,6 +231,7 @@ jobs:
 
           @(
             "Bin/mta/core.dll",
+            "Bin/mta/xmll.dll",
             "Bin/mta/game_sa_modern.dll",
             "Bin/mta/mtasa.dll",
             "Bin/mta/loader.dll",
@@ -239,6 +244,7 @@ jobs:
           name: mta-x64-bootstrap-components
           path: |
             Bin/mta/core.dll
+            Bin/mta/xmll.dll
             Bin/mta/game_sa_modern.dll
             Bin/mta/mtasa.dll
             Bin/mta/loader.dll
