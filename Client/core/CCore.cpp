@@ -1355,7 +1355,9 @@ void CCore::DestroyGUI()
     {
         m_pGUI = NULL;
     }
+#if !defined(MTA_SAMODERN_CORE_INPUT)
     m_GUIModule.UnloadModule();
+#endif
 }
 
 void CCore::CreateNetwork()
