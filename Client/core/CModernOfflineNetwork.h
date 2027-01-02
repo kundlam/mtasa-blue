@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <cstdarg>
 #include "net/CNet.h"
 
 class CModernOfflineNetwork final : public CNet
