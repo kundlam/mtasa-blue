@@ -11,6 +11,9 @@
 
 #include "StdInc.h"
 #include "MtaFixedServerConfig.h"
+#if defined(MTA_SAMODERN_CORE_INPUT)
+#include "CModernOfflineNetwork.h"
+#endif
 #include <game/CGame.h>
 #include <game/CSettings.h>
 #include <Accctrl.h>
@@ -1345,6 +1348,14 @@ void CCore::DestroyGUI()
 
 void CCore::CreateNetwork()
 {
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    // The x64 modern host cannot load the legacy x86 netc.dll. Keep the Core
+    // frontend operational with an explicit offline facade until a native x64
+    // transport is implemented; this path must never claim a server connection.
+    static CModernOfflineNetwork offlineNetwork;
+    m_pNet = &offlineNetwork;
+    WriteDebugEvent("CCore::CreateNetwork - using offline x64 network facade");
+#else
     m_pNet = CreateModule<CNet>(m_NetModule, "Network", "netc", "InitNetInterface", this);
 
     // Network module compatibility check
@@ -1379,6 +1390,7 @@ void CCore::CreateNetwork()
     char szSerial[64];
     m_pNet->GetSerial(szSerial, sizeof(szSerial));
     SetApplicationSetting("serial", szSerial);
+#endif
 }
 
 void CCore::CreateXML()
