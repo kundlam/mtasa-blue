@@ -194,6 +194,17 @@ CCore::CCore()
     // constructor. Mark modules loaded so the legacy D3D path cannot repeat it.
     CreateNetwork();
     SetModulesLoaded(true);
+
+    // Attach while the host is starting so the registered frame-begin
+    // callback can drive Core once the modern engine enters its first frame.
+    char modernModulePath[MAX_PATH] = {};
+    const DWORD modernPathLength = GetEnvironmentVariableA(
+        "MTA_SAMODERN_MODULE", modernModulePath, static_cast<DWORD>(sizeof(modernModulePath)));
+    if (modernPathLength > 0 && modernPathLength < static_cast<DWORD>(sizeof(modernModulePath)))
+        AttachModernGameModule(modernModulePath);
+    else
+        WriteDebugEvent("Modern backend: module path environment variable is unavailable");
+
     WriteDebugEvent("Modern backend: x64 Core modules bootstrapped without Direct3D9");
 #endif
 }
