@@ -32,8 +32,10 @@ public:
     MtaSaModernResult Register(
         MtaSaModernPadUpdateHandler handler,
         void* user,
-        MtaSaModernFrameHandler frameHandler = nullptr,
-        void* frameUser = nullptr);
+        MtaSaModernFrameHandler frameBeginHandler = nullptr,
+        void* frameBeginUser = nullptr,
+        MtaSaModernFrameHandler padUpdatedHandler = nullptr,
+        void* padUpdatedUser = nullptr);
     MtaSaModernResult Unregister();
 
     // Call only after the module reports STOPPED: the host has already
@@ -43,8 +45,10 @@ public:
         m_registered = false;
         m_handler = nullptr;
         m_user = nullptr;
-        m_frameHandler = nullptr;
-        m_frameUser = nullptr;
+        m_frameBeginHandler = nullptr;
+        m_frameBeginUser = nullptr;
+        m_padUpdatedHandler = nullptr;
+        m_padUpdatedUser = nullptr;
         m_client = nullptr;
         m_lastResult = MTA_SAMODERN_NOT_READY;
     }
@@ -63,8 +67,10 @@ private:
     MtaSaModernGameModuleClient* m_client = nullptr;
     MtaSaModernPadUpdateHandler m_handler = nullptr;
     void* m_user = nullptr;
-    MtaSaModernFrameHandler m_frameHandler = nullptr;
-    void* m_frameUser = nullptr;
+    MtaSaModernFrameHandler m_frameBeginHandler = nullptr;
+    void* m_frameBeginUser = nullptr;
+    MtaSaModernFrameHandler m_padUpdatedHandler = nullptr;
+    void* m_padUpdatedUser = nullptr;
     MtaSaModernResult m_lastResult = MTA_SAMODERN_NOT_READY;
     bool m_registered = false;
 };
