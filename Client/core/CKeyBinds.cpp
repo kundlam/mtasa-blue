@@ -1988,7 +1988,17 @@ void CKeyBinds::SetAllFootControls(bool bState)
         SBindableGTAControl* temp = &g_bcControls[i];
 
         if (temp->controlType == CONTROL_FOOT)
+        {
             temp->bState = bState;
+#if defined(MTA_SAMODERN_CORE_INPUT)
+            if (m_pModernInputAdapter)
+            {
+                uint32_t controlIndex = 0;
+                if (GetModernControlIndex(temp, controlIndex))
+                    m_pModernInputAdapter->SetControlState(controlIndex, bState);
+            }
+#endif
+        }
     }
 }
 
@@ -1999,7 +2009,17 @@ void CKeyBinds::SetAllVehicleControls(bool bState)
         SBindableGTAControl* temp = &g_bcControls[i];
 
         if (temp->controlType == CONTROL_VEHICLE)
+        {
             temp->bState = bState;
+#if defined(MTA_SAMODERN_CORE_INPUT)
+            if (m_pModernInputAdapter)
+            {
+                uint32_t controlIndex = 0;
+                if (GetModernControlIndex(temp, controlIndex))
+                    m_pModernInputAdapter->SetControlState(controlIndex, bState);
+            }
+#endif
+        }
     }
 }
 
