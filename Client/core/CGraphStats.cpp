@@ -220,6 +220,10 @@ void CGraphStats::Draw()
     if (!m_bEnabled)
         return;
 
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    // The graph overlay uses the legacy D3D9 viewport and draw queue.
+    return;
+#else
     CGraphicsInterface* pGraphics = g_pCore->GetGraphics();
     CLocalGUI*          pLocalGUI = g_pCore->GetLocalGUI();
 
@@ -283,4 +287,5 @@ void CGraphStats::Draw()
         pGraphics->DrawStringQueued(fLabelX, fLabelY, fLabelX, fLabelY, line.color, line.strName.c_str(), 1.0f, 1.0f, DT_NOCLIP, nullptr, true);
         fLabelY += fLineHeight;
     }
+#endif
 }
