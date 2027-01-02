@@ -1935,7 +1935,7 @@ int LaunchGame(SString strCmdLine)
     const SString mtaBinaryDirectory = PathJoin(strMTASAPath, "mta");
     // The x64 modern frontend uses CModernOfflineNetwork; the shipped
     // legacy netc.dll remains x86 and is intentionally not loaded in this mode.
-    for (const char* libraryName : {"loader.dll", "core.dll", "xmll.dll", "game_sa_modern.dll", LOADER_PROXY_DLL_NAME})
+    for (const char* libraryName : {"loader.dll", "core.dll", "xmll.dll", "game_sa_modern.dll", "pthread.dll", LOADER_PROXY_DLL_NAME})
     {
         SString runtimeName = libraryName;
 #ifdef MTA_DEBUG
