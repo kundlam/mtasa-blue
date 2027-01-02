@@ -32,6 +32,11 @@ project "XML"
 			copy "mta"
 		}
 
+	filter {"system:windows", "platforms:x64"}
+		postbuildcommands {
+			copy "mta"
+		}
+
 	filter "system:linux"
 		links { "rt" }
 
