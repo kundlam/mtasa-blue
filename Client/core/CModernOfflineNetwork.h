@@ -12,6 +12,28 @@
 #include <cstdarg>
 #include "net/CNet.h"
 
+class CModernOfflineHttpDownloadManager final : public CNetHTTPDownloadManagerInterface
+{
+public:
+    uint GetDownloadSizeNow() override { return 0; }
+    void ResetDownloadSize() override {}
+    const char* GetError() override { return "HTTP networking is unavailable in the x64 offline frontend"; }
+    bool ProcessQueuedFiles() override { return true; }
+    bool QueueFile(const char*, const char*, void* = nullptr, PFN_DOWNLOAD_FINISHED_CALLBACK = nullptr,
+                   const SHttpRequestOptionsTx& = SHttpRequestOptionsTx()) override
+    {
+        return false;
+    }
+    void SetMaxConnections(int) override {}
+    void Reset() override {}
+    bool CancelDownload(void*, PFN_DOWNLOAD_FINISHED_CALLBACK) override { return false; }
+    bool GetDownloadStatus(void*, PFN_DOWNLOAD_FINISHED_CALLBACK, SDownloadStatus& status) override
+    {
+        status = {};
+        return false;
+    }
+};
+
 class CModernOfflineNetwork final : public CNet
 {
 public:
@@ -35,7 +57,11 @@ public:
             std::memset(out, 0, sizeof(*out));
         return false;
     }
-    const SPacketStat* GetPacketStats() override { return nullptr; }
+    const SPacketStat* GetPacketStats() override
+    {
+        static const SPacketStat emptyStats{};
+        return &emptyStats;
+    }
     int GetPing() override { return 0; }
     unsigned long GetTime() override { return ::GetTickCount(); }
     const char* GetLocalIP() override { return "127.0.0.1"; }
@@ -47,7 +73,11 @@ public:
     unsigned char GetConnectionError() override { return 0; }
     void SetConnectionError(unsigned char) override {}
     void Reset() override {}
-    CNetHTTPDownloadManagerInterface* GetHTTPDownloadManager(EDownloadModeType) override { return nullptr; }
+    CNetHTTPDownloadManagerInterface* GetHTTPDownloadManager(EDownloadModeType) override
+    {
+        static CModernOfflineHttpDownloadManager manager;
+        return &manager;
+    }
     void SetServerBitStreamVersion(unsigned short) override {}
     unsigned short GetServerBitStreamVersion() override { return 0; }
     void GetStatus(char* out, size_t length) override
