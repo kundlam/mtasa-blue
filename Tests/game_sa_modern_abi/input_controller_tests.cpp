@@ -143,6 +143,19 @@ int main()
         router.GetBindingCount() != 10)
         return 4;
 
+    // Bulk Core control-state changes bypass individual key bindings. Verify
+    // that the adapter forwards those direct logical states into the composer.
+    if (!router.SetControlState(MtaSaModernControlComposer::CONTROL_FORWARD, true))
+        return 61;
+    Tick(0);
+    if (g_current.left_stick_y != -128)
+        return 62;
+    if (!router.SetControlState(MtaSaModernControlComposer::CONTROL_FORWARD, false))
+        return 63;
+    Tick(0);
+    if (g_current.left_stick_y != 0)
+        return 64;
+
     uint32_t stableBindingId = 0;
     uint32_t secondBindingId = 0;
     if (!router.GetBindingId(&g_bindIdentities[100], stableBindingId) ||
