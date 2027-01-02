@@ -59,8 +59,8 @@ public:
     }
     const SPacketStat* GetPacketStats() override
     {
-        static const SPacketStat emptyStats{};
-        return &emptyStats;
+        static const SPacketStat emptyStats[256]{};
+        return emptyStats;
     }
     int GetPing() override { return 0; }
     unsigned long GetTime() override { return ::GetTickCount(); }
