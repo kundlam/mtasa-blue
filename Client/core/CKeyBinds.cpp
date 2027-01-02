@@ -1484,7 +1484,13 @@ bool CKeyBinds::SetControlEnabled(const char* szControl, bool bEnabled)
             {
                 uint32_t controlIndex = 0;
                 if (GetModernControlIndex(pControl, controlIndex))
+                {
+                    // Enabling a control rebuilds its legacy aggregate state
+                    // from active binds; mirror that state before opening the
+                    // modern control gate so stale direct input cannot return.
+                    m_pModernInputAdapter->SetControlState(controlIndex, pControl->bState);
                     m_pModernInputAdapter->SetGameplayControlEnabled(controlIndex, bEnabled);
+                }
             }
 #endif
             return true;
@@ -1521,7 +1527,16 @@ void CKeyBinds::SetAllControlsEnabled(bool bGameControls, bool bMTAControls, boo
 
 #if defined(MTA_SAMODERN_CORE_INPUT)
         if (m_pModernInputAdapter)
+        {
+            // Mirror the same reset/rebuild performed in g_bcControls above.
+            for (int i = 0; *g_bcControls[i].szControl != NULL; i++)
+            {
+                uint32_t controlIndex = 0;
+                if (GetModernControlIndex(&g_bcControls[i], controlIndex))
+                    m_pModernInputAdapter->SetControlState(controlIndex, g_bcControls[i].bState);
+            }
             m_pModernInputAdapter->SetAllGameplayControlsEnabled(bEnabled);
+        }
 #endif
     }
     if (bMTAControls)
