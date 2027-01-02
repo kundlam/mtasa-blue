@@ -1143,9 +1143,8 @@ bool CCore::AttachModernGameModule(const char* modulePath)
         return false;
     }
 
-    // The host may have loaded the DLL before its runtime is ready. Do
-    // not register a frame callback until the host reports READY or RUNNING;
-    // callers may retry this attachment after the next host state transition.
+    // The host may still be STARTING. Registering the observer while the
+    // session is attached lets its first frame callback drive Core startup.
     MtaSaModernGameModuleClient readinessProbe;
     MtaSaModernGameModuleApiError apiError = MTA_SAMODERN_GAME_MODULE_API_ERROR_NONE;
     constexpr uint64_t requiredCapabilities =
@@ -1173,7 +1172,7 @@ bool CCore::AttachModernGameModule(const char* modulePath)
     }
     readinessProbe.Reset();
 
-    // Start with gameplay input disabled. The first Core pulse will
+    // Start with gameplay input disabled. The first host frame callback will
     // evaluate both host state and MTA-owned overlays before enabling it.
     m_pModernInputRuntime = new MtaSaModernCoreInputRuntime();
     if (!m_pModernInputRuntime->Attach(
@@ -1679,8 +1678,8 @@ void CCore::DoPostFramePulse()
     // ready; otherwise m_menuFrame never reaches the network initialization.
 #if defined(MTA_SAMODERN_CORE_INPUT)
     // The sa_modern bootstrap supplies the module path to this process.
-    // Retry while the host is starting; AttachModernGameModule verifies that
-    // the host has reached READY/RUNNING before registering any callbacks.
+    // Retry if startup attachment was deferred; the observer accepts an
+    // attached STARTING session and begins pulsing when the host enters a frame.
     if (!m_pModernInputRuntime && !m_ModernGameModule.IsOk())
     {
         const ULONGLONG now = GetTickCount64_();
