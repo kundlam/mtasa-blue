@@ -1315,6 +1315,13 @@ void CCore::DeinitGUI()
 
 void CCore::InitGUI(IDirect3DDevice9* pDevice)
 {
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    // The legacy CEGUI renderer is a 32-bit Direct3D module and is not part
+    // of the modern x64/Vulkan frontend.
+    (void)pDevice;
+    WriteDebugEvent("Modern backend: skipping legacy Direct3D GUI initialization");
+    return;
+#else
     m_pGUI = InitModule<CGUI>(m_GUIModule, "GUI", "InitGUIInterface", pDevice);
 
     // Apply CPU affinity here (GTA allocates threads on startup, so we have to do it here instead of earlier)
@@ -1329,11 +1336,16 @@ void CCore::InitGUI(IDirect3DDevice9* pDevice)
 
     if (result)
         SetProcessAffinityMask(process, mask & ~1);
+#endif
 }
 
 void CCore::CreateGUI()
 {
+#if defined(MTA_SAMODERN_CORE_INPUT)
+    WriteDebugEvent("Modern backend: skipping unavailable legacy cgui module");
+#else
     LoadModule(m_GUIModule, "GUI", "cgui");
+#endif
 }
 
 void CCore::DestroyGUI()
