@@ -393,6 +393,16 @@ static constexpr std::size_t kCrashArtifactCount = 3;
 void CheckLibVersions()
 {
 #if MTASA_VERSION_TYPE >= VERSION_TYPE_UNTESTED
+#if defined(_WIN64)
+    // The modern x64 host does not load the legacy game, multiplayer, netc or
+    // deathmatch client modules. Validate only components in the x64 launch path.
+    const char* moduleList[] = {"MTA\\loader.dll",
+                                "MTA\\cgui.dll",
+                                "MTA\\core.dll",
+                                "MTA\\game_sa_modern.dll",
+                                "MTA\\xmll.dll",
+                                "MTA\\" LOADER_PROXY_DLL_NAME};
+#else
     const char* moduleList[] = {"MTA\\loader.dll",
                                 "MTA\\cgui.dll",
                                 "MTA\\core.dll",
@@ -404,6 +414,7 @@ void CheckLibVersions()
                                 "MTA\\" LOADER_PROXY_DLL_NAME,
                                 "mods\\deathmatch\\client.dll",
                                 "mods\\deathmatch\\pcre2.dll"};
+#endif
 
     SString strReqFileVersion;
     for (uint i = 0; i < NUMELMS(moduleList); i++)
