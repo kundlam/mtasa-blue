@@ -92,7 +92,7 @@ public:
     }
     unsigned short GetNetRev() override { return 0; }
     unsigned short GetNetRel() override { return 0; }
-    const char* GetNextBuffer() override { return nullptr; }
+    const char* GetNextBuffer() override { return ""; }
     const char* GetDiagnosticStatus() override { return "Legacy x86 network module unavailable"; }
     void UpdatePingStatus(const char*, size_t, ushort& dataRef, bool& verified) override
     {
