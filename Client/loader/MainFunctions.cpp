@@ -1939,7 +1939,8 @@ int LaunchGame(SString strCmdLine)
     {
         SString runtimeName = libraryName;
 #ifdef MTA_DEBUG
-        if (runtimeName.find(LOADER_PROXY_DLL_NAME) == std::string::npos)
+        if (runtimeName.find(LOADER_PROXY_DLL_NAME) == std::string::npos &&
+            runtimeName.find("pthread.dll") == std::string::npos)
             runtimeName = ExtractBeforeExtension(runtimeName) + "_d." + ExtractExtension(runtimeName);
 #endif
         const WString libraryPath = FromUTF8(PathJoin(mtaBinaryDirectory, runtimeName));
