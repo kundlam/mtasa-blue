@@ -38,8 +38,10 @@ public:
         void* loadedModuleHandle,
         CKeyBinds& keyBinds,
         bool gameplayActive,
-        MtaSaModernFrameHandler frameHandler = nullptr,
-        void* frameUser = nullptr) noexcept
+        MtaSaModernFrameHandler frameBeginHandler = nullptr,
+        void* frameBeginUser = nullptr,
+        MtaSaModernFrameHandler padUpdatedHandler = nullptr,
+        void* padUpdatedUser = nullptr) noexcept
     {
         if (m_attached || m_controller.IsRegistered() || !loadedModuleHandle)
             return false;
@@ -62,7 +64,9 @@ public:
 
         m_controller.SetGameplayActive(gameplayActive);
         if (m_controller.Attach(&m_client) != MTA_SAMODERN_OK ||
-            m_controller.Register(frameHandler, frameUser) != MTA_SAMODERN_OK)
+            m_controller.Register(
+                frameBeginHandler, frameBeginUser,
+                padUpdatedHandler, padUpdatedUser) != MTA_SAMODERN_OK)
         {
             m_client.Reset();
             return false;
