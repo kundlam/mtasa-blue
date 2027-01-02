@@ -39,11 +39,13 @@ public:
         return m_bridge.Attach(client);
     }
 
-    MtaSaModernResult Register()
+    MtaSaModernResult Register(
+        MtaSaModernFrameHandler frameHandler = nullptr,
+        void* frameUser = nullptr)
     {
         if (!m_client || !m_client->IsBound())
             return MTA_SAMODERN_NOT_READY;
-        return m_bridge.Register(&OnPadUpdated, this);
+        return m_bridge.Register(&OnPadUpdated, this, frameHandler, frameUser);
     }
 
     MtaSaModernResult Unregister()
